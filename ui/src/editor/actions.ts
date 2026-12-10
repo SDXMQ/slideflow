@@ -152,6 +152,17 @@ export async function updateSelectedText(edit: (t: TextContent) => void) {
 export const updateSelectedRuns = (fn: (r: Run) => void) =>
   updateSelectedText((t) => t.paragraphs.forEach((p) => p.runs.forEach(fn)));
 
+/** 선택 텍스트의 굵게/기울임/밑줄 토글 (모두 켜져 있으면 끄고, 아니면 켠다) */
+export async function toggleRunMark(key: "bold" | "italic" | "underline") {
+  const texts = selectedElements().filter((e) => e.content.type === "text");
+  if (!texts.length) return;
+  const allOn = texts.every((e) => e.content.type === "text" && e.content.paragraphs.every((p) => p.runs.every((r) => !!r[key])));
+  await updateSelectedRuns((r) => {
+    if (allOn) delete r[key];
+    else r[key] = true;
+  });
+}
+
 export function batch(commands: Command[]): Command {
   return commands.length === 1 ? commands[0] : { type: "batch", commands };
 }

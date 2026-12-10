@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
+import { toggleRunMark, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
 import { saveDocument } from "./file.ts";
 import { editor } from "./store.ts";
 
@@ -43,6 +43,9 @@ export function useGlobalShortcuts() {
       if (ctrl && key === "v") return run(() => paste());
       if (ctrl && key === "d") return run(duplicateSelection);
       if (ctrl && key === "a") return run(selectAll);
+      if (ctrl && key === "b") return run(() => toggleRunMark("bold"));
+      if (ctrl && key === "i") return run(() => toggleRunMark("italic"));
+      if (ctrl && key === "u") return run(() => toggleRunMark("underline"));
       if (e.key === "Delete" || e.key === "Backspace") return run(deleteSelection);
       if (e.key === "Escape") return run(() => s.setSelection([]));
       if (e.key === "Enter" && s.selection.length === 1) {

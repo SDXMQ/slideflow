@@ -433,6 +433,7 @@ export function ColorDropdown({
   onPick,
   themeColors,
   allowNone,
+  noneLabel,
   disabled,
   size = "icon",
 }: {
@@ -442,6 +443,7 @@ export function ColorDropdown({
   onPick: (c: string | null) => void;
   themeColors?: string[];
   allowNone?: boolean;
+  noneLabel?: string;
   disabled?: boolean;
   size?: "small" | "icon" | "large";
 }) {
@@ -451,6 +453,7 @@ export function ColorDropdown({
         <ColorPalette
           themeColors={themeColors}
           allowNone={allowNone}
+          noneLabel={noneLabel}
           onPick={(c) => {
             onPick(c);
             close();

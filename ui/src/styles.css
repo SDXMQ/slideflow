@@ -899,3 +899,135 @@ button {
 .error-bar .icon-btn:hover {
   background: rgb(255 255 255 / 0.2);
 }
+
+/* ---------- 홈 탭 ---------- */
+.layout-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 112px);
+  gap: 6px;
+  padding: 6px;
+}
+.layout-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+}
+.layout-item:hover {
+  background: var(--hover);
+  border-color: var(--border);
+}
+.layout-thumb {
+  position: relative;
+  width: 100px;
+  height: 56px;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+.layout-box {
+  position: absolute;
+  border: 1px dashed #9ca3af;
+}
+.layout-title {
+  background: rgb(79 70 229 / 0.12);
+}
+.shape-quick {
+  display: grid;
+  grid-template-columns: repeat(3, 26px);
+  grid-auto-rows: 26px;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  align-self: flex-start;
+}
+.shape-quick-item {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.shape-quick-item:hover {
+  background: var(--hover);
+}
+.quick-styles {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 6px;
+  padding: 6px;
+}
+.quick-style {
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 16px;
+  background: #fff;
+}
+.quick-style:hover {
+  outline: 2px solid var(--accent);
+}
+.find-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  width: 280px;
+}
+.find-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+.find-box input:not([type="checkbox"]) {
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 6px;
+  font: inherit;
+}
+.find-box .find-check {
+  flex-direction: row;
+  align-items: center;
+}
+.find-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.find-actions button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+.find-actions button[type="submit"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.find-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.find-msg {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+body.format-painter .hitbox,
+body.format-painter .canvas-viewport {
+  cursor: copy;
+}
