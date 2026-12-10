@@ -28,6 +28,10 @@ core의 HTML 내보내기는 이 두 파일을 **이 경로 그대로** 읽어 �
 ```
 
 런타임이 `.sf-deck` 의 슬라이드들을 `.sf-stage` 로 감싸고 화면 크기에 맞게 스케일한다.
+애니메이션 순서는 `data-anim-order` 가 있으면 그 값, 없으면 문서 순서. 슬라이드 배경 이미지 `img.sf-bg` 는 애니메이션 대상이 아니다.
+
+스케일 방식 기본값은 `transform: scale()` + 장치 픽셀 스냅이다. zoom/units는 화면 크기에서 다시 레이아웃해
+줄바꿈이 바뀌기 때문이다. 근거와 소프트웨어 합성 위험은 [tests/findings/scale-glass-2026-12-10.md](tests/findings/scale-glass-2026-12-10.md).
 
 | 항목 | 값 |
 |---|---|
@@ -75,3 +79,6 @@ google-chrome --headless=new --dump-dom --virtual-time-budget=3000 runtime/tests
 ```
 
 `<pre id="out">` 와 문서 제목에 `PASS n` / `FAIL n/m` 이 기록된다. 데모: `examples/demo.html`.
+
+스케일 × 글래스 회귀 테스트 (§7): `tests/scale-glass.html` 을 브라우저로 열거나
+`NODE_PATH=<playwright-core> node tests/scale-glass-capture.cjs out && python3 -I tests/scale-glass-analyze.py out`.

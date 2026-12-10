@@ -23,7 +23,8 @@
  * 런타임 전용 옵션 속성 (계약 밖, 없어도 동작):
  *   .sf-deck: data-scale-mode="transform|zoom|units", data-snap="false", data-keyboard="false",
  *             data-click="false", data-hash="false", data-debug, data-manual
- *   .sf-el:   data-anim-order, data-anim-iterations, data-anim-distance, data-anim-color
+ *   .sf-el:   data-anim-iterations, data-anim-distance, data-anim-color
+ *   (data-anim-order 와 img.sf-bg 는 core가 출력: 순서는 data-anim-order 우선, sf-bg 는 애니메이션 대상 아님)
  *   추가 프리셋: 퇴장(fade-out, slide-out-*, zoom-out, blur-out), 강조(pulse, shake, glow)
  */
 (function (global) {
@@ -226,7 +227,8 @@
       {
         width: num(root.getAttribute('data-width'), 1920),
         height: num(root.getAttribute('data-height'), 1080),
-        // 'transform' | 'zoom' | 'units' — 기본값은 tests/scale-glass.html 검증 결과로 정한다.
+        // 'transform' | 'zoom' | 'units'. transform이 기본: 모든 배율에서 줄바꿈이 1:1 레이아웃과 같다.
+        // 근거: tests/findings/scale-glass-2026-12-10.md
         scaleMode: root.getAttribute('data-scale-mode') || 'transform',
         // 스테이지 위치를 장치 픽셀 경계에 맞춘다 (소수점 경계 블러 완화).
         snap: root.getAttribute('data-snap') !== 'false',
