@@ -17,3 +17,4 @@ Thumbs.db
 debug/
 **/*.rs.bk
 *.pdb
+/.claude
