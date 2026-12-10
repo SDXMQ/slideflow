@@ -753,7 +753,7 @@ fn transition_name(k: TransitionKind) -> &'static str {
         TransitionKind::Zoom => "zoom",
         TransitionKind::Morph => "morph",
         TransitionKind::Cube => "cube",
-        TransitionKind::Flip => "flip",
+        TransitionKind::Flip3d => "flip3d",
         TransitionKind::Tilt => "tilt",
     }
 }

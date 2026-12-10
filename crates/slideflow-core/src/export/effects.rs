@@ -66,7 +66,7 @@ pub fn used_modules(doc: &Presentation) -> Vec<&'static FxModule> {
         }
         trans |= matches!(
             s.transition.kind,
-            TransitionKind::Morph | TransitionKind::Cube | TransitionKind::Flip | TransitionKind::Tilt
+            TransitionKind::Morph | TransitionKind::Cube | TransitionKind::Flip3d | TransitionKind::Tilt
         );
         for fx in s.elements.iter().flat_map(|e| &e.effects) {
             match fx {

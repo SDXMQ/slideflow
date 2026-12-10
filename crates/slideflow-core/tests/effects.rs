@@ -326,7 +326,7 @@ fn new_transition_names_are_exported() {
     for (k, n) in [
         (TransitionKind::Morph, "morph"),
         (TransitionKind::Cube, "cube"),
-        (TransitionKind::Flip, "flip"),
+        (TransitionKind::Flip3d, "flip3d"),
         (TransitionKind::Tilt, "tilt"),
     ] {
         doc.slides[0].transition.kind = k;

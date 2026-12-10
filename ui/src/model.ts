@@ -76,7 +76,7 @@ export type Background =
   | { type: "linearGradient"; angle: number; stops: GradientStop[] }
   | { type: "image"; assetId: Id };
 
-export type TransitionKind = "none" | "fade" | "slide" | "zoom" | "morph" | "cube" | "flip" | "tilt";
+export type TransitionKind = "none" | "fade" | "slide" | "zoom" | "morph" | "cube" | "flip3d" | "tilt";
 export type Easing = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
 
 export interface Transition {

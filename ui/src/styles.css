@@ -1613,7 +1613,7 @@ body.format-painter .canvas-viewport {
 .fx-trans-morph i + i { inset: 10px 4px 4px 22px; }
 .fx-trans-cube i { transform: rotateY(-35deg); transform-origin: 100% 50%; }
 .fx-trans-cube i + i { transform: rotateY(55deg); transform-origin: 0 50%; opacity: 0.8; }
-.fx-trans-flip i + i { transform: rotateY(60deg); }
+.fx-trans-flip3d i + i { transform: rotateY(60deg); }
 .fx-trans-tilt i + i { transform: translateX(10px) rotateY(-35deg) scale(0.8); }
 .fx-key-form {
   display: flex;

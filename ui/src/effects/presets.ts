@@ -87,7 +87,7 @@ export const KEYFRAME_PRESETS: { id: string; label: string; durationMs: number; 
 export const TRANSITION3D_PRESETS: { kind: TransitionKind; label: string }[] = [
   { kind: "morph", label: "모프" },
   { kind: "cube", label: "정육면체" },
-  { kind: "flip", label: "뒤집기" },
+  { kind: "flip3d", label: "3D 뒤집기" },
   { kind: "tilt", label: "기울기" },
 ];
 

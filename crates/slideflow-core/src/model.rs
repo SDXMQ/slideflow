@@ -218,8 +218,8 @@ pub enum TransitionKind {
     Morph,
     /// CSS 3D 정육면체 회전.
     Cube,
-    /// CSS 3D 카드 뒤집기.
-    Flip,
+    /// CSS 3D 카드 뒤집기 (런타임 기본 전환 `flip` 과 구분해 `flip3d`).
+    Flip3d,
     /// CSS 3D 기울며 밀려남.
     Tilt,
 }

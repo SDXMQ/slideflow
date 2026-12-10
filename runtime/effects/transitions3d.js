@@ -1,9 +1,9 @@
 /*!
- * SlideFlow effects — transitions3d (모프 · 정육면체 · 뒤집기 · 기울기 전환)
+ * SlideFlow effects — transitions3d (모프 · 정육면체 · 3D 뒤집기 · 기울기 전환)
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
  *
- * 마크업: <section class="sf-slide" data-transition="morph|cube|flip|tilt" data-transition-duration ...>
+ * 마크업: <section class="sf-slide" data-transition="morph|cube|flip3d|tilt" data-transition-duration ...>
  *         모프 짝: .sf-el[data-fx-morph="키"] (연속한 두 슬라이드에서 같은 키끼리)
  *
  * 본 런타임은 모르는 전환 이름을 fade 로 재생한다. 이 모듈은 sf:slidechange 때 그 fade 를
@@ -14,7 +14,7 @@
   var fx = global.SlideFlowFx;
   if (!fx) return;
   var num = fx.num;
-  var KINDS = { morph: 1, cube: 1, flip: 1, tilt: 1 };
+  var KINDS = { morph: 1, cube: 1, flip3d: 1, tilt: 1 };
 
   function box(el) {
     var s = el.style;
@@ -59,7 +59,7 @@
       to.style.transformOrigin = dir > 0 ? '0% 50%' : '100% 50%';
       A = [{ transform: 'none' }, { transform: 'translateX(' + -100 * dir + '%) rotateY(' + -90 * dir + 'deg)' }];
       B = [{ transform: 'translateX(' + 100 * dir + '%) rotateY(' + 90 * dir + 'deg)' }, { transform: 'none' }];
-    } else if (kind === 'flip') {
+    } else if (kind === 'flip3d') {
       A = [{ transform: 'none' }, { transform: 'rotateY(' + 90 * dir + 'deg) scale(.85)', offset: 0.5 }, { transform: 'rotateY(' + 180 * dir + 'deg)' }];
       B = [{ transform: 'rotateY(' + -180 * dir + 'deg)' }, { transform: 'rotateY(' + -90 * dir + 'deg) scale(.85)', offset: 0.5 }, { transform: 'none' }];
     } else {
