@@ -839,8 +839,30 @@
     return new Deck(root, options);
   }
 
+  /* ── 소프트웨어 렌더링 감지 ─────────────────────────────────
+   * GPU 없이 그리는 환경(SwiftShader, Microsoft Basic Render Driver, llvmpipe)에서는
+   * backdrop-filter 가 매우 느리거나 깨지므로 루트에 sf-lowfx 를 붙여 글래스를 대체한다. */
+  function detectLowEffects() {
+    try {
+      var c = global.document.createElement('canvas');
+      var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (!gl) return true;
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      var name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      var lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      return /swiftshader|basic render|llvmpipe|softpipe|software/i.test(String(name || ''));
+    } catch (err) {
+      return false;
+    }
+  }
+  var lowEffects = !!(global.document && detectLowEffects());
+  if (lowEffects) global.document.documentElement.classList.add('sf-lowfx');
+
   var api = {
     version: VERSION,
+    /** 소프트웨어 렌더링이라 무거운 효과를 줄였는지 */
+    lowEffects: lowEffects,
     init: init,
     buildSteps: buildSteps,
     resolvePreset: resolvePreset,

@@ -67,6 +67,8 @@ core의 HTML 내보내기는 이 두 파일을 **이 경로 그대로** 읽어 �
 | `sf-fx-neon` | `--sf-neon-color` (#3cf), `--sf-neon-size` (16px) |
 | `sf-fx-gradient-text` | `--sf-gradient` (linear-gradient(90deg, #7f5af0, #2cb67d)) |
 
+글래스 대체: `backdrop-filter` 를 지원하지 않거나, 런타임이 소프트웨어 렌더링(SwiftShader·Microsoft Basic Render Driver·llvmpipe, WebGL 없음)을 감지하면 `<html>` 에 `sf-lowfx` 를 붙이고 블러 없이 `--sf-glass-tint` 색을 불투명도 0.85 로 진하게 칠한다. `SlideFlow.lowEffects` 로 확인할 수 있다.
+
 ### 런타임 옵션 (계약 밖, 생략 가능)
 
 `.sf-deck` 속성: `data-scale-mode="transform|zoom|units"`, `data-snap="false"`, `data-keyboard="false"`,

@@ -108,6 +108,21 @@
   -webkit-backdrop-filter: blur(var(--sf-glass-blur, 24px)) saturate(var(--sf-glass-saturate, 1.6));
   backdrop-filter: blur(var(--sf-glass-blur, 24px)) saturate(var(--sf-glass-saturate, 1.6));
 }
+/* 글래스 대체: backdrop-filter 를 못 쓰거나(미지원) 소프트웨어 렌더링(GPU 없음, 런타임이
+ * 루트에 sf-lowfx 를 붙임)이면 블러 없이 바탕색을 진하게 해 글자가 읽히게 한다.
+ * 상대 색 문법을 모르는 브라우저는 첫 줄의 반투명 흰색을 쓴다. */
+.sf-lowfx .sf-fx-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.78);
+  background: rgb(from var(--sf-glass-tint, rgba(255, 255, 255, 0.14)) r g b / 0.85);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sf-fx-glass {
+    background: rgba(255, 255, 255, 0.78);
+    background: rgb(from var(--sf-glass-tint, rgba(255, 255, 255, 0.14)) r g b / 0.85);
+  }
+}
 
 /* 네온 글로우 (텍스트와 박스 모두)
  *   --sf-neon-color      글로우 색             (기본 #3cf)
