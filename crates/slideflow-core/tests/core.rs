@@ -623,7 +623,8 @@ fn export_transition_hidden_multi_anim_and_theme() {
     assert!(out.contains("color:#123456;"));
     assert!(out.contains("--sf-font-body:"));
     // 두 번째 슬라이드는 기본값이라 추가 속성 없음
-    assert_eq!(out.matches("data-hidden=").count(), 1);
+    // 런타임 주석에도 속성 이름이 있으므로 덱 마크업에서만 센다
+    assert_eq!(html::render_deck_markup(&doc, &NoAssets).matches("data-hidden=").count(), 1);
     assert!(out.contains(r#"data-anim="zoom-in""#));
     assert!(out.contains(
         r#"data-anims="[{&quot;preset&quot;:&quot;zoom-in&quot;,&quot;trigger&quot;:&quot;after-previous&quot;,&quot;delay&quot;:0,&quot;duration&quot;:700,&quot;easing&quot;:&quot;ease-out&quot;,&quot;order&quot;:0},{&quot;preset&quot;:&quot;pulse&quot;"#
