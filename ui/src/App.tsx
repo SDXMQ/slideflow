@@ -1,60 +1,73 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, hasBackend, type EditorStatus, type Presentation } from "./ipc.ts";
-import { Stage } from "./stage/Stage.tsx";
+import { useEffect } from "react";
+import { X } from "lucide-react";
+import { Canvas } from "./canvas/Canvas.tsx";
+import { useGlobalShortcuts } from "./editor/shortcuts.ts";
+import { editor, useEditor } from "./editor/store.ts";
+import { api, hasBackend } from "./ipc.ts";
+import { NotesPane } from "./shell/NotesPane.tsx";
+import { Ribbon } from "./shell/Ribbon.tsx";
+import { SlidePanel } from "./shell/SlidePanel.tsx";
+import { StatusBar } from "./shell/StatusBar.tsx";
+import { TitleBar } from "./shell/TitleBar.tsx";
+import { ReadingView, RightPaneHost, SorterView } from "./shell/Views.tsx";
+import { SlideShow } from "./slideshow/SlideShow.tsx";
 
 /**
- * M0 셸: 코어에서 문서를 받아 첫 슬라이드를 1920x1080 스테이지에 그린다.
- * 썸네일/툴바/속성 패널은 M1a 이후에 이 레이아웃에 추가된다.
+ * 편집기 레이아웃:
+ *   제목 줄(빠른 실행) / 탭 바 / 리본
+ *   썸네일 | 캔버스 + 노트 | 작업 창
+ *   상태 표시줄
  */
 export function App() {
-  const [doc, setDoc] = useState<Presentation | null>(null);
-  const [slideHtml, setSlideHtml] = useState("");
-  const [runtimeCss, setRuntimeCss] = useState("");
-  const [, setStatus] = useState<EditorStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const view = useEditor((s) => s.view);
+  const showNotes = useEditor((s) => s.showNotes);
+  const error = useEditor((s) => s.error);
+  const title = useEditor((s) => s.doc?.meta.title);
 
-  const slideId = doc?.slides[0]?.id;
+  useGlobalShortcuts();
 
-  const refresh = useCallback(async () => {
-    const next = await api.getDocument();
-    setDoc(next);
-    const id = next.slides[0]?.id;
-    setSlideHtml(id ? await api.renderSlide(id) : "");
+  useEffect(() => {
+    if (!hasBackend) return;
+    api
+      .runtimeCss()
+      .then((runtimeCss) => useEditor.setState({ runtimeCss }))
+      .catch((e) => editor().setError(String(e)));
+    editor().refresh();
   }, []);
 
   useEffect(() => {
-    if (!hasBackend) return;
-    Promise.all([api.runtimeCss().then(setRuntimeCss), refresh()]).catch((e) => setError(String(e)));
-  }, [refresh]);
-
-  // Ctrl+Z / Ctrl+Y(Ctrl+Shift+Z) → 코어 Undo/Redo
-  useEffect(() => {
-    if (!hasBackend) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey) return;
-      const key = e.key.toLowerCase();
-      const action = key === "z" && !e.shiftKey ? api.undo : key === "y" || key === "z" ? api.redo : null;
-      if (!action) return;
-      e.preventDefault();
-      action()
-        .then(setStatus)
-        .then(refresh)
-        .catch((err) => setError(String(err)));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [refresh]);
-
-  useEffect(() => {
-    document.title = doc ? `${doc.meta.title} - SlideFlow` : "SlideFlow";
-  }, [doc]);
+    document.title = title ? `${title} - SlideFlow` : "SlideFlow";
+  }, [title]);
 
   return (
     <div className="app">
-      <main className="workspace">
-        <Stage slideHtml={slideHtml} runtimeCss={runtimeCss} key={slideId} />
-      </main>
-      {error && <div className="error-bar">{error}</div>}
+      <TitleBar />
+      <Ribbon />
+      <div className="main">
+        {view === "normal" && <SlidePanel />}
+        <section className="center">
+          {view === "normal" && (
+            <>
+              <Canvas />
+              {showNotes && <NotesPane />}
+            </>
+          )}
+          {view === "sorter" && <SorterView />}
+          {view === "reading" && <ReadingView />}
+        </section>
+        {view === "normal" && <RightPaneHost />}
+      </div>
+      <StatusBar />
+      {error && (
+        <div className="error-bar" role="alert">
+          <span>{error}</span>
+          <button type="button" className="icon-btn" onClick={() => editor().setError(null)} title="닫기">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      {!hasBackend && <div className="error-bar">브라우저 미리보기: 코어(IPC)가 없어 문서를 불러오지 않습니다. npm run tauri dev 로 실행하세요.</div>}
+      <SlideShow />
     </div>
   );
 }

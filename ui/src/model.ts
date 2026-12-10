@@ -1,0 +1,211 @@
+/**
+ * 코어 문서 모델의 TS 미러 (원본: crates/slideflow-core/src/model.rs).
+ * JSON 필드는 camelCase, 열거형은 "type" 태그. 코어를 바꾸면 여기도 같이 바꾼다.
+ */
+
+export type Id = string;
+export type Color = string;
+
+export interface Presentation {
+  meta: Meta;
+  theme: Theme;
+  assets: Asset[];
+  slides: Slide[];
+}
+
+export interface Meta {
+  title: string;
+  schemaVersion: number;
+  size: { width: number; height: number };
+  idCounter: number;
+}
+
+export interface Theme {
+  colors: Color[];
+  fonts: { heading: FontRef; body: FontRef };
+  background: Background;
+}
+
+export interface FontRef {
+  family: string;
+  cssUrl?: string;
+  fallback: string[];
+}
+
+export interface Asset {
+  id: Id;
+  kind: "image" | "font" | "video";
+  path: string;
+  mime: string;
+  hash: string;
+  width?: number;
+  height?: number;
+}
+
+export interface Slide {
+  id: Id;
+  background?: Background;
+  transition: Transition;
+  notes: string;
+  elements: Element[];
+}
+
+export interface GradientStop {
+  color: Color;
+  offset: number;
+}
+
+export type Background =
+  | { type: "solid"; color: Color }
+  | { type: "linearGradient"; angle: number; stops: GradientStop[] }
+  | { type: "image"; assetId: Id };
+
+export type TransitionKind = "none" | "fade" | "slide" | "zoom";
+export type Easing = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
+
+export interface Transition {
+  kind: TransitionKind;
+  durationMs: number;
+  easing: Easing;
+}
+
+export interface Frame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** 도, 시계 방향 */
+  rotation: number;
+}
+
+export interface Element {
+  id: Id;
+  frame: Frame;
+  style: Style;
+  effects: Effect[];
+  animations: Animation[];
+  content: Content;
+}
+
+export interface Style {
+  fill: Fill;
+  border?: Border;
+  radius: number;
+  shadow?: Shadow;
+  opacity: number;
+  blur: number;
+  backdropBlur: number;
+}
+
+export type Fill =
+  | { type: "none" }
+  | { type: "solid"; color: Color }
+  | { type: "linearGradient"; angle: number; stops: GradientStop[] };
+
+export interface Border {
+  width: number;
+  color: Color;
+  style: "solid" | "dashed" | "dotted";
+}
+
+export interface Shadow {
+  x: number;
+  y: number;
+  blur: number;
+  spread: number;
+  color: Color;
+}
+
+export type Effect =
+  | { type: "glass"; tint: Color; blur: number }
+  | { type: "neon"; color: Color; size: number }
+  | { type: "gradientText"; angle: number; stops: GradientStop[] };
+
+export type AnimPreset =
+  | "fade-in"
+  | "slide-in-left"
+  | "slide-in-right"
+  | "slide-in-up"
+  | "slide-in-down"
+  | "zoom-in"
+  | "blur-in"
+  | "typewriter";
+export type AnimTrigger = "on-click" | "with-previous" | "after-previous";
+
+export interface Animation {
+  preset: AnimPreset;
+  trigger: AnimTrigger;
+  delayMs: number;
+  durationMs: number;
+  easing: Easing;
+}
+
+export type ShapeKind = "rect" | "ellipse";
+
+export type Content =
+  | ({ type: "text" } & TextContent)
+  | { type: "shape"; shape: ShapeKind }
+  | { type: "image"; assetId: Id; alt: string };
+
+export interface TextContent {
+  paragraphs: Paragraph[];
+  verticalAlign: "top" | "middle" | "bottom";
+}
+
+export type TextAlign = "left" | "center" | "right" | "justify";
+
+export interface Paragraph {
+  runs: Run[];
+  align: TextAlign;
+  list?: "bullet" | "ordered";
+}
+
+export interface Run {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  color?: Color;
+  /** px (스테이지 기준) */
+  size?: number;
+  font?: string;
+  link?: string;
+}
+
+/** 코어 Command (crates/slideflow-core/src/command.rs). 자주 쓰는 것만 타입을 좁혀 둔다. */
+export type Command =
+  | { type: "insertSlide"; index?: number | null; slide: Slide }
+  | { type: "deleteSlide"; slideId: Id }
+  | { type: "moveSlide"; slideId: Id; toIndex: number }
+  | { type: "setSlideBackground"; slideId: Id; background?: Background | null }
+  | { type: "setSlideTransition"; slideId: Id; transition: Transition }
+  | { type: "setSlideNotes"; slideId: Id; notes: string }
+  | { type: "insertElement"; slideId: Id; index?: number | null; element: Element }
+  | { type: "deleteElement"; elementId: Id }
+  | { type: "setFrames"; frames: [Id, Frame][] }
+  | { type: "setZIndex"; elementId: Id; index: number }
+  | { type: "setStyle"; elementId: Id; style: Style }
+  | { type: "setEffects"; elementId: Id; effects: Effect[] }
+  | { type: "setAnimations"; elementId: Id; animations: Animation[] }
+  | { type: "setTextContent"; elementId: Id; content: TextContent }
+  | { type: "batch"; commands: Command[] }
+  /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
+  | ({ type: string } & Record<string, unknown>);
+
+export const defaultStyle = (): Style => ({
+  fill: { type: "none" },
+  radius: 0,
+  opacity: 1,
+  blur: 0,
+  backdropBlur: 0,
+});
+
+export const emptySlide = (): Slide => ({
+  id: "",
+  transition: { kind: "none", durationMs: 500, easing: "ease-out" },
+  notes: "",
+  elements: [],
+});
+
+/** 문서 객체 깊은 복사 (커맨드 페이로드를 만들 때 원본을 건드리지 않도록) */
+export const clone = <T,>(v: T): T => structuredClone(v);

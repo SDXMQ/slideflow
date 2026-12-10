@@ -60,6 +60,12 @@ pub fn apply_command(state: State<'_, AppState>, command: Command) -> IpcResult<
     Ok(EditorStatus::of(&ed))
 }
 
+/// 현재 Undo/Redo/저장 상태.
+#[tauri::command]
+pub fn editor_status(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
+    Ok(EditorStatus::of(&*editor(&state)?))
+}
+
 #[tauri::command]
 pub fn undo(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
     let mut ed = editor(&state)?;

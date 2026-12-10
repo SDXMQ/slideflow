@@ -1,0 +1,357 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { editor, useEditor } from "../editor/store.ts";
+import type { Frame, Id } from "../model.ts";
+import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage/constants.ts";
+import { fitStage } from "../stage/fit.ts";
+import { boundsOf, HANDLES, resizeFrame, rotationFromPointer, roundFrame, snapBox, type Handle } from "./geometry.ts";
+import { canvasLayers } from "./registry.ts";
+import { TextEditor } from "./TextEditor.tsx";
+
+const PAD = 40;
+const SNAP_PX = 6;
+
+type Drag =
+  | { kind: "move"; ids: Id[]; start: Record<Id, Frame>; px: number; py: number; moved: boolean }
+  | { kind: "resize"; id: Id; start: Frame; handle: Handle; px: number; py: number }
+  | { kind: "rotate"; id: Id; start: Frame }
+  | { kind: "marquee"; x0: number; y0: number; x1: number; y1: number; additive: boolean; base: Id[] };
+
+/**
+ * 가운데 편집 캔버스. 코어가 렌더한 슬라이드 HTML 위에 선택 오버레이를 그린다.
+ * 드래그 중에는 DOM만 바꾸고(IPC 없음), pointerup 에서 setFrames 1회 커밋 (DESIGN §3).
+ */
+export function Canvas() {
+  const slideId = useEditor((s) => s.currentSlideId);
+  const slideHtml = useEditor((s) => (s.currentSlideId ? s.slideHtml[s.currentSlideId] : "")) ?? "";
+  const runtimeCss = useEditor((s) => s.runtimeCss);
+  const doc = useEditor((s) => s.doc);
+  const selection = useEditor((s) => s.selection);
+  const editingTextId = useEditor((s) => s.editingTextId);
+  const zoom = useEditor((s) => s.zoom);
+  const tool = useEditor((s) => s.tool);
+  const showGrid = useEditor((s) => s.showGrid);
+  const showGuides = useEditor((s) => s.showGuides);
+  const showRuler = useEditor((s) => s.showRuler);
+
+  const slide = doc?.slides.find((s) => s.id === slideId);
+  const stageW = doc?.meta.size.width ?? STAGE_WIDTH;
+  const stageH = doc?.meta.size.height ?? STAGE_HEIGHT;
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [vp, setVp] = useState({ w: 0, h: 0 });
+  const [preview, setPreviewState] = useState<Record<Id, Frame> | null>(null);
+  const previewRef = useRef<Record<Id, Frame> | null>(null);
+  const setPreview = (p: Record<Id, Frame> | null) => {
+    previewRef.current = p;
+    setPreviewState(p);
+  };
+  const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
+  const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const rafRef = useRef(0);
+
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const update = () => setVp({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const fit = fitStage(vp.w, vp.h, stageW, stageH, PAD);
+  const scale = zoom === "fit" ? fit.scale : zoom;
+  const innerW = Math.max(vp.w, stageW * scale + PAD * 2);
+  const innerH = Math.max(vp.h, stageH * scale + PAD * 2);
+  const offX = (innerW - stageW * scale) / 2;
+  const offY = (innerH - stageH * scale) / 2;
+
+  useEffect(() => {
+    if (scale > 0) editor().setEffectiveScale(scale);
+  }, [scale]);
+
+  const toStage = useCallback(
+    (cx: number, cy: number) => {
+      const r = contentRef.current?.getBoundingClientRect();
+      if (!r) return { x: 0, y: 0 };
+      return { x: (cx - r.left) / scale, y: (cy - r.top) / scale };
+    },
+    [scale],
+  );
+
+  const frames = useMemo(() => {
+    const m: Record<Id, Frame> = {};
+    slide?.elements.forEach((e) => (m[e.id] = preview?.[e.id] ?? e.frame));
+    return m;
+  }, [slide, preview]);
+
+  // 드래그 미리보기: 렌더된 요소 DOM 에 직접 frame 반영
+  useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root || !preview) return;
+    for (const [id, f] of Object.entries(preview)) {
+      const el = root.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(id)}"]`);
+      if (!el) continue;
+      el.style.left = `${f.x}px`;
+      el.style.top = `${f.y}px`;
+      el.style.width = `${f.w}px`;
+      el.style.height = `${f.h}px`;
+      el.style.transform = f.rotation ? `rotate(${f.rotation}deg)` : "";
+    }
+  }, [preview]);
+
+  // 편집 중인 텍스트 요소는 렌더본을 숨긴다
+  useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root || !editingTextId) return;
+    const el = root.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(editingTextId)}"]`);
+    if (el) el.style.visibility = "hidden";
+    return () => {
+      if (el) el.style.visibility = "";
+    };
+  }, [editingTextId, slideHtml]);
+
+  const snapLines = useCallback(
+    (exclude: Set<Id>) => {
+      const xs = [0, stageW / 2, stageW];
+      const ys = [0, stageH / 2, stageH];
+      slide?.elements.forEach((e) => {
+        if (exclude.has(e.id)) return;
+        const b = boundsOf([e.frame]);
+        xs.push(b.x, b.x + b.w / 2, b.x + b.w);
+        ys.push(b.y, b.y + b.h / 2, b.y + b.h);
+      });
+      return { xs, ys };
+    },
+    [slide, stageW, stageH],
+  );
+
+  const schedule = (fn: () => void) => {
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(fn);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const p = toStage(e.clientX, e.clientY);
+    const shift = e.shiftKey;
+    const alt = e.altKey;
+    schedule(() => {
+      if (d.kind === "move") {
+        let dx = p.x - d.px;
+        let dy = p.y - d.py;
+        if (!d.moved && Math.hypot(dx * scale, dy * scale) < 3) return;
+        d.moved = true;
+        if (shift) {
+          // 수평/수직 고정
+          if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+          else dx = 0;
+        }
+        const startFrames = d.ids.map((id) => d.start[id]);
+        const b = boundsOf(startFrames);
+        let g = { v: [] as number[], h: [] as number[] };
+        if (!alt && showGuides) {
+          const { xs, ys } = snapLines(new Set(d.ids));
+          const sn = snapBox({ ...b, x: b.x + dx, y: b.y + dy }, xs, ys, SNAP_PX / scale);
+          dx += sn.dx;
+          dy += sn.dy;
+          g = sn.guides;
+        }
+        const next: Record<Id, Frame> = {};
+        for (const id of d.ids) next[id] = { ...d.start[id], x: d.start[id].x + dx, y: d.start[id].y + dy };
+        setPreview(next);
+        setGuides(g);
+      } else if (d.kind === "resize") {
+        const f = resizeFrame(d.start, d.handle, p.x - d.px, p.y - d.py, shift, e.ctrlKey);
+        setPreview({ [d.id]: f });
+      } else if (d.kind === "rotate") {
+        setPreview({ [d.id]: { ...d.start, rotation: rotationFromPointer(d.start, p.x, p.y, shift) } });
+      } else if (d.kind === "marquee") {
+        d.x1 = p.x;
+        d.y1 = p.y;
+        const r = { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
+        setMarquee(r);
+        const hit = (slide?.elements ?? [])
+          .filter((el) => {
+            const b = boundsOf([el.frame]);
+            return b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
+          })
+          .map((el) => el.id);
+        editor().setSelection(d.additive ? [...new Set([...d.base, ...hit])] : hit);
+      }
+    });
+  };
+
+  const endDrag = async () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    cancelAnimationFrame(rafRef.current);
+    setGuides({ v: [], h: [] });
+    setMarquee(null);
+    if (!d || d.kind === "marquee") return;
+    const pv = previewRef.current;
+    if (!pv || (d.kind === "move" && !d.moved)) {
+      setPreview(null);
+      return;
+    }
+    const changed = Object.entries(pv).map(([id, f]) => [id, roundFrame(f)] as [Id, Frame]);
+    const ok = await editor().apply({ type: "setFrames", frames: changed });
+    // 실패하면 DOM 에 남은 미리보기를 지우고 원래 렌더로 롤백
+    if (!ok && contentRef.current) contentRef.current.innerHTML = slideHtml;
+    setPreview(null);
+  };
+
+  const startMove = (e: React.PointerEvent, id: Id) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const s = editor();
+    let sel = s.selection;
+    if (e.shiftKey || e.ctrlKey) {
+      sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+      s.setSelection(sel);
+      if (!sel.includes(id)) return;
+    } else if (!sel.includes(id)) {
+      sel = [id];
+      s.setSelection(sel);
+    }
+    if (s.editingTextId) s.setEditingText(null);
+    const p = toStage(e.clientX, e.clientY);
+    const start: Record<Id, Frame> = {};
+    sel.forEach((sid) => frames[sid] && (start[sid] = frames[sid]));
+    dragRef.current = { kind: "move", ids: Object.keys(start), start, px: p.x, py: p.y, moved: false };
+    viewportRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const startResize = (e: React.PointerEvent, id: Id, handle: Handle) => {
+    e.stopPropagation();
+    const p = toStage(e.clientX, e.clientY);
+    dragRef.current = { kind: "resize", id, start: frames[id], handle, px: p.x, py: p.y };
+    viewportRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const startRotate = (e: React.PointerEvent, id: Id) => {
+    e.stopPropagation();
+    dragRef.current = { kind: "rotate", id, start: frames[id] };
+    viewportRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const onBackgroundDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || tool !== "select") return;
+    const s = editor();
+    s.setEditingText(null);
+    const p = toStage(e.clientX, e.clientY);
+    const additive = e.shiftKey || e.ctrlKey;
+    if (!additive) s.setSelection([]);
+    dragRef.current = { kind: "marquee", x0: p.x, y0: p.y, x1: p.x, y1: p.y, additive, base: s.selection };
+    viewportRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const single = selection.length === 1 ? selection[0] : null;
+  const selFrames = selection.map((id) => frames[id]).filter(Boolean);
+  const groupBox = selection.length > 1 && selFrames.length ? boundsOf(selFrames) : null;
+  const handleSize = 9 / scale;
+
+  const contentStyle: CSSProperties = {
+    width: stageW,
+    height: stageH,
+    transform: `scale(${scale})`,
+    left: offX,
+    top: offY,
+    visibility: scale > 0 ? "visible" : "hidden",
+  };
+
+  return (
+    <div
+      ref={viewportRef}
+      className={`canvas-viewport${showRuler ? " with-ruler" : ""}`}
+      onPointerDown={onBackgroundDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      data-tool={tool}
+    >
+      {runtimeCss && <style>{runtimeCss}</style>}
+      <div className="canvas-inner" style={{ width: innerW, height: innerH }}>
+        <div className="canvas-stage" style={contentStyle}>
+          <div ref={contentRef} className="slide-render" key={slideId ?? ""} dangerouslySetInnerHTML={{ __html: slideHtml }} />
+          {showGrid && <div className="canvas-grid" />}
+
+          <div className="sel-layer" style={{ pointerEvents: tool === "select" ? undefined : "none" }}>
+            {slide?.elements.map((el) => {
+              const f = frames[el.id];
+              const isSel = selection.includes(el.id);
+              return (
+                <div
+                  key={el.id}
+                  className={`hitbox${isSel ? " is-selected" : ""}`}
+                  style={frameStyle(f)}
+                  onPointerDown={(e) => startMove(e, el.id)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    if (el.content.type === "text") editor().setEditingText(el.id);
+                  }}
+                >
+                  {isSel && <div className="sel-outline" style={{ borderWidth: 1.5 / scale }} />}
+                  {single === el.id && editingTextId !== el.id && (
+                    <>
+                      {HANDLES.map((h) => (
+                        <div
+                          key={`${h.dx}${h.dy}`}
+                          className="handle"
+                          style={{
+                            width: handleSize,
+                            height: handleSize,
+                            left: `calc(${(h.dx + 1) * 50}% - ${handleSize / 2}px)`,
+                            top: `calc(${(h.dy + 1) * 50}% - ${handleSize / 2}px)`,
+                            cursor: h.cursor,
+                            borderWidth: 1 / scale,
+                          }}
+                          onPointerDown={(e) => startResize(e, el.id, h)}
+                        />
+                      ))}
+                      <div
+                        className="rot-handle"
+                        title="회전 (Shift: 15° 단위)"
+                        style={{ width: handleSize * 1.4, height: handleSize * 1.4, top: -28 / scale, left: `calc(50% - ${(handleSize * 1.4) / 2}px)`, borderWidth: 1 / scale }}
+                        onPointerDown={(e) => startRotate(e, el.id)}
+                      />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            {groupBox && <div className="group-box" style={{ ...frameStyle({ ...groupBox, rotation: 0 }), borderWidth: 1 / scale }} />}
+            {marquee && <div className="marquee" style={{ ...frameStyle({ ...marquee, rotation: 0 }), borderWidth: 1 / scale }} />}
+            {guides.v.map((x) => (
+              <div key={`v${x}`} className="guide guide-v" style={{ left: x, width: 1 / scale }} />
+            ))}
+            {guides.h.map((y) => (
+              <div key={`h${y}`} className="guide guide-h" style={{ top: y, height: 1 / scale }} />
+            ))}
+          </div>
+
+          {editingTextId && slide?.elements.find((e) => e.id === editingTextId) && (
+            <TextEditor element={slide.elements.find((e) => e.id === editingTextId)!} />
+          )}
+
+          {canvasLayers.map(({ id, Component }) => (
+            <Component key={id} scale={scale} toStage={toStage} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function frameStyle(f: Frame): CSSProperties {
+  return {
+    left: f.x,
+    top: f.y,
+    width: f.w,
+    height: f.h,
+    transform: f.rotation ? `rotate(${f.rotation}deg)` : undefined,
+  };
+}

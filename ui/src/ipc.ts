@@ -1,13 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { Command, Presentation } from "./model.ts";
 
-/** 코어 Presentation 중 UI가 현재 쓰는 부분만 (전체 스키마는 crates/slideflow-core/src/model.rs). */
-export interface Presentation {
-  meta: { title: string; schemaVersion: number; size: { width: number; height: number } };
-  slides: { id: string }[];
-}
-
-/** 코어 Command (JSON, "type" 태그). 예: { type: "setFrames", frames: [["e3", {x,y,w,h,rotation}]] } */
-export type Command = { type: string } & Record<string, unknown>;
+export type { Command, Presentation } from "./model.ts";
 
 export interface EditorStatus {
   canUndo: boolean;
@@ -23,6 +17,7 @@ export const api = {
   applyCommand: (command: Command) => invoke<EditorStatus>("apply_command", { command }),
   undo: () => invoke<EditorStatus>("undo"),
   redo: () => invoke<EditorStatus>("redo"),
+  status: () => invoke<EditorStatus>("editor_status"),
   renderSlide: (slideId: string) => invoke<string>("render_slide", { slideId }),
   runtimeCss: () => invoke<string>("runtime_css"),
 };

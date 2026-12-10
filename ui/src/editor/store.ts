@@ -1,0 +1,203 @@
+import { create } from "zustand";
+import { api, hasBackend, type EditorStatus } from "../ipc.ts";
+import type { Command, Element, Id, Presentation, Slide } from "../model.ts";
+
+/**
+ * 에디터 상태 (프런트 전용). 문서의 단일 원본은 Rust 코어이고(DESIGN §3),
+ * 여기의 `doc`은 마지막으로 받아 온 사본이다. 문서를 바꾸려면 반드시 `apply(cmd)`.
+ *
+ * 리본 탭/패널/캔버스 레이어는 `useEditor`(React 훅) 또는 `editor()`(비 React)로 쓴다.
+ * 자세한 사용법: docs/UI-API.md
+ */
+
+export type ViewMode = "normal" | "sorter" | "reading";
+
+export interface EditorState {
+  doc: Presentation | null;
+  status: EditorStatus;
+  /** slideId → render_slide 결과 HTML (캔버스·썸네일 공용) */
+  slideHtml: Record<Id, string>;
+  runtimeCss: string;
+  error: string | null;
+
+  currentSlideId: Id | null;
+  /** 선택된 요소 id (현재 슬라이드 기준) */
+  selection: Id[];
+  /** 텍스트 편집 중인 요소 id */
+  editingTextId: Id | null;
+
+  activeTab: string;
+  /** 캔버스 도구. "select" 외 값은 해당 도구를 등록한 레이어가 해석한다 (예: "pen") */
+  tool: string;
+  /** 오른쪽 작업 창 id (panes/ 에 등록된 것) 또는 null */
+  rightPane: string | null;
+
+  view: ViewMode;
+  /** "fit" 또는 배율 (1 = 100%) */
+  zoom: number | "fit";
+  /** 실제 적용 중인 캔버스 배율 (fit 계산 결과 포함, 상태 표시줄용) */
+  effectiveScale: number;
+  showNotes: boolean;
+  showRuler: boolean;
+  showGrid: boolean;
+  showGuides: boolean;
+
+  /** 슬라이드 쇼 실행 중이면 시작 슬라이드 인덱스 */
+  show: { startIndex: number } | null;
+
+  /** 내부 클립보드 (요소 복사/붙여넣기) */
+  clipboard: Element[];
+}
+
+export interface EditorActions {
+  /** 문서와 렌더 결과를 코어에서 다시 받아 온다 */
+  refresh: () => Promise<void>;
+  /** 커맨드 1회 커밋(= Undo 1단계) 후 refresh. 실패 시 error 표시 후 false */
+  apply: (cmd: Command) => Promise<boolean>;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+
+  selectSlide: (id: Id) => void;
+  setSelection: (ids: Id[]) => void;
+  setEditingText: (id: Id | null) => void;
+  setActiveTab: (id: string) => void;
+  setTool: (tool: string) => void;
+  /** 같은 id면 닫는다 */
+  toggleRightPane: (id: string) => void;
+  setView: (v: ViewMode) => void;
+  setZoom: (z: number | "fit") => void;
+  setEffectiveScale: (s: number) => void;
+  toggle: (key: "showNotes" | "showRuler" | "showGrid" | "showGuides") => void;
+  startShow: (from: "start" | "current") => void;
+  endShow: () => void;
+  setClipboard: (els: Element[]) => void;
+  setError: (msg: string | null) => void;
+}
+
+const initialStatus: EditorStatus = { canUndo: false, canRedo: false, dirty: false };
+
+export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
+  doc: null,
+  status: initialStatus,
+  slideHtml: {},
+  runtimeCss: "",
+  error: null,
+  currentSlideId: null,
+  selection: [],
+  editingTextId: null,
+  activeTab: "home",
+  tool: "select",
+  rightPane: null,
+  view: "normal",
+  zoom: "fit",
+  effectiveScale: 1,
+  showNotes: true,
+  showRuler: false,
+  showGrid: false,
+  showGuides: true,
+  show: null,
+  clipboard: [],
+
+  refresh: async () => {
+    if (!hasBackend) return;
+    try {
+      const [doc, status] = await Promise.all([api.getDocument(), api.status()]);
+      const htmlList = await Promise.all(doc.slides.map((s) => api.renderSlide(s.id)));
+      const slideHtml: Record<Id, string> = {};
+      doc.slides.forEach((s, i) => (slideHtml[s.id] = htmlList[i]));
+
+      const { currentSlideId, selection } = get();
+      let cur = currentSlideId;
+      if (!cur || !doc.slides.some((s) => s.id === cur)) {
+        // 지워진 슬라이드였다면 같은 위치(없으면 마지막) 슬라이드로
+        const oldIdx = get().doc?.slides.findIndex((s) => s.id === cur) ?? 0;
+        cur = doc.slides[Math.min(Math.max(oldIdx, 0), doc.slides.length - 1)]?.id ?? null;
+      }
+      const slide = doc.slides.find((s) => s.id === cur);
+      const alive = new Set(slide?.elements.map((e) => e.id));
+      set({
+        doc,
+        status,
+        slideHtml,
+        currentSlideId: cur,
+        selection: selection.filter((id) => alive.has(id)),
+      });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  apply: async (cmd) => {
+    if (!hasBackend) return false;
+    try {
+      await api.applyCommand(cmd);
+      await get().refresh();
+      return true;
+    } catch (e) {
+      set({ error: String(e) });
+      await get().refresh();
+      return false;
+    }
+  },
+
+  undo: async () => {
+    if (!hasBackend) return;
+    await api.undo().catch((e) => set({ error: String(e) }));
+    await get().refresh();
+  },
+
+  redo: async () => {
+    if (!hasBackend) return;
+    await api.redo().catch((e) => set({ error: String(e) }));
+    await get().refresh();
+  },
+
+  selectSlide: (id) => set({ currentSlideId: id, selection: [], editingTextId: null }),
+  setSelection: (ids) => set({ selection: ids }),
+  setEditingText: (id) => set({ editingTextId: id }),
+  setActiveTab: (id) => set({ activeTab: id }),
+  setTool: (tool) => set({ tool, editingTextId: null }),
+  toggleRightPane: (id) => set((s) => ({ rightPane: s.rightPane === id ? null : id })),
+  setView: (view) => set({ view }),
+  setZoom: (zoom) => set({ zoom }),
+  setEffectiveScale: (effectiveScale) => set({ effectiveScale }),
+  toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<EditorState>),
+  startShow: (from) => {
+    const { doc, currentSlideId } = get();
+    const idx = from === "current" ? Math.max(0, doc?.slides.findIndex((s) => s.id === currentSlideId) ?? 0) : 0;
+    set({ show: { startIndex: idx } });
+  },
+  endShow: () => set({ show: null }),
+  setClipboard: (clipboard) => set({ clipboard }),
+  setError: (error) => set({ error }),
+}));
+
+/** React 밖(이벤트 핸들러 등)에서 상태와 액션에 접근 */
+export const editor = () => useEditor.getState();
+
+/** 현재 슬라이드 */
+export function currentSlide(s: EditorState = editor()): Slide | undefined {
+  return s.doc?.slides.find((sl) => sl.id === s.currentSlideId);
+}
+
+/** 선택된 요소 객체들 (현재 슬라이드의 z-order 순) */
+export function selectedElements(s: EditorState = editor()): Element[] {
+  const slide = currentSlide(s);
+  if (!slide) return [];
+  const set = new Set(s.selection);
+  return slide.elements.filter((e) => set.has(e.id));
+}
+
+/** 훅: 현재 슬라이드 */
+export const useCurrentSlide = () => useEditor((s) => currentSlide(s));
+
+/** 훅: 선택된 요소들. 배열 동일성 때문에 selection/doc가 바뀔 때만 다시 계산된다 */
+export function useSelectedElements(): Element[] {
+  const doc = useEditor((s) => s.doc);
+  const sel = useEditor((s) => s.selection);
+  const cur = useEditor((s) => s.currentSlideId);
+  const slide = doc?.slides.find((x) => x.id === cur);
+  if (!slide) return [];
+  const set = new Set(sel);
+  return slide.elements.filter((e) => set.has(e.id));
+}
