@@ -28,6 +28,51 @@ pub struct Presentation {
     /// 슬라이드 쇼 설정 (쇼 설정 대화상자).
     #[serde(default)]
     pub show: ShowSettings,
+    /// 문서가 쓰는 글꼴 목록 (웹 글꼴·가져온 글꼴 파일·PC 글꼴). 테마 글꼴은 테마에 있다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fonts: Vec<DocFont>,
+}
+
+/// 문서 글꼴 하나.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocFont {
+    /// CSS font-family 이름
+    pub family: String,
+    pub source: FontSource,
+    /// `Web`: 글꼴 CSS URL (https)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub css_url: Option<String>,
+    /// `File`: 가져온 글꼴 파일 (굵기·기울임별)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<FontFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallback: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FontSource {
+    /// 무료 웹 글꼴 (CDN)
+    Web,
+    /// 가져온 TTF/OTF (문서 에셋). 내보낼 때 쓰인 글자만 WOFF2 로 넣는다.
+    File,
+    /// 이 PC 에 설치된 글꼴. 내보낼 때 찾을 수 있으면 쓰인 글자만 넣는다.
+    System,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FontFile {
+    pub asset_id: Id,
+    #[serde(default = "normal_weight")]
+    pub weight: u16,
+    #[serde(default)]
+    pub italic: bool,
+}
+
+fn normal_weight() -> u16 {
+    400
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -876,6 +921,7 @@ impl Presentation {
             slides: vec![],
             footer: None,
             show: ShowSettings::default(),
+            fonts: vec![],
         };
         let id = p.next_id("s");
         p.slides.push(Slide::new(id));

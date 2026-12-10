@@ -7,9 +7,9 @@
 
 use base64::Engine as _;
 
-use crate::assets::MemoryAssets;
+use crate::assets::{AssetStore, MemoryAssets};
 use crate::export::html::SOURCE_SCRIPT_ID;
-use crate::model::Presentation;
+use crate::model::{AssetKind, FontSource, Presentation};
 use crate::{Error, Result};
 
 /// HTML 에서 소스 JSON 문자열만 추출.
@@ -25,11 +25,28 @@ pub fn extract_source(html: &str) -> Option<&str> {
 /// HTML 에서 문서와 에셋 복원.
 pub fn import(html: &str) -> Result<(Presentation, MemoryAssets)> {
     let json = extract_source(html).ok_or_else(|| Error::Invalid("SlideFlow 소스가 내장된 HTML 이 아님".into()))?;
-    let doc = Presentation::from_json(json)?;
+    let mut doc = Presentation::from_json(json)?;
     let mut assets = MemoryAssets::default();
     for asset in &doc.assets {
         if let Some(bytes) = find_asset_data(html, &asset.id) {
             assets.insert(asset.path.clone(), bytes);
+        }
+    }
+    // 가져온 글꼴 파일은 서브셋으로만 들어 있어 원본을 되찾을 수 없다.
+    // 이름은 남기고 PC 글꼴로 바꿔, 이 PC 에 같은 글꼴이 있으면 그대로 쓰게 한다.
+    let lost: Vec<String> = doc
+        .assets
+        .iter()
+        .filter(|a| a.kind == AssetKind::Font && assets.get(&a.path).is_none())
+        .map(|a| a.id.clone())
+        .collect();
+    if !lost.is_empty() {
+        doc.assets.retain(|a| !lost.contains(&a.id));
+        for f in &mut doc.fonts {
+            f.files.retain(|file| !lost.contains(&file.asset_id));
+            if f.source == FontSource::File && f.files.is_empty() {
+                f.source = FontSource::System;
+            }
         }
     }
     Ok((doc, assets))

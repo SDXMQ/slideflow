@@ -824,3 +824,48 @@ fn model3d_export_carries_model_once_and_roundtrips() {
     let plain = html::render_deck(&sample::demo(), &NoAssets, &ExportOptions::default());
     assert!(!plain.contains("SlideFlowModel3D"));
 }
+
+#[test]
+fn imported_font_is_embedded_as_subset_only_when_used() {
+    let Ok(bytes) = std::fs::read("C:/Windows/Fonts/arial.ttf") else {
+        return;
+    };
+    let mut doc = sample::demo();
+    let mut store = MemoryAssets::default();
+    let a = slideflow_core::assets::register_asset(&mut doc, &mut store, AssetKind::Font, "font/ttf", bytes.clone(), None);
+    doc.fonts = vec![DocFont {
+        family: "My Font".into(),
+        source: FontSource::File,
+        css_url: None,
+        files: vec![FontFile {
+            asset_id: a.id.clone(),
+            weight: 400,
+            italic: false,
+        }],
+        fallback: vec![],
+    }];
+    let unused = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());
+    assert!(!unused.contains("@font-face"));
+    let mut el = text_el("Hello");
+    if let Content::Text(t) = &mut el.content {
+        t.paragraphs[0].runs[0].font = Some("My Font".into());
+    }
+    doc.slides[0].elements.push(el);
+    let out = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());
+    let face = out
+        .find("@font-face{font-family:'My Font';src:url(data:font/woff2;base64,")
+        .expect("font-face");
+    let end = out[face..].find(')').unwrap();
+    assert!(end < bytes.len() / 2, "서브셋이라 원본보다 훨씬 작아야 함");
+    // HTML 을 다시 열면 글꼴 원본은 없으니 PC 글꼴로 바뀌고, 저장도 된다
+    let (back, back_assets) = import::html::import(&out).unwrap();
+    assert_eq!(back.fonts[0].source, FontSource::System);
+    assert!(back.assets.iter().all(|x| x.kind != AssetKind::Font));
+    sflow::save(Cursor::new(Vec::new()), &back, &back_assets).unwrap();
+    // 글꼴 목록 교체는 Undo 된다
+    let mut ed = Editor::new(doc);
+    ed.apply(Command::SetFonts { fonts: vec![] }).unwrap();
+    assert!(ed.doc().fonts.is_empty());
+    assert!(ed.undo());
+    assert_eq!(ed.doc().fonts.len(), 1);
+}

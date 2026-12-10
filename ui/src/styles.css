@@ -2472,3 +2472,76 @@ body.format-painter .canvas-viewport {
   cursor: grab;
   touch-action: none;
 }
+
+/* 글꼴 창 */
+.font-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.font-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.font-badge {
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+.font-warn {
+  color: #d97706;
+  vertical-align: -2px;
+  margin-left: 3px;
+}
+.font-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0;
+  padding: 4px 6px;
+  font: inherit;
+}
+.font-list {
+  max-height: 420px;
+  overflow: auto;
+}
+.font-group {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+}
+.font-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+.font-item:hover {
+  background: #f3f4f6;
+}
+.font-label {
+  font-size: 11px;
+  color: #6b7280;
+}
+.font-sample {
+  font-size: 18px;
+  line-height: 1.3;
+}

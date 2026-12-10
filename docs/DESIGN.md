@@ -139,7 +139,7 @@ Presentation
 - 기본: 웹폰트 CDN `<link>` (예: Google Fonts / jsDelivr의 Pretendard 등 — CDN 쪽에서 `unicode-range` 분할을 이미 해 주므로 한글도 필요한 조각만 로드됨) + `font-family` 시스템 폴백 체인.
 - 폰트 피커는 MVP에서 **CDN 제공 폰트 + 표준 시스템 폰트 목록**으로 제한해 "발표 PC에 폰트 없음" 문제를 줄인다.
 - 텍스트 박스 넘침 완화: 내보낸 런타임이 로드 후 텍스트 박스 overflow를 감지해 콘솔 경고(디버그 모드) — 측정용.
-- **후순위(v0.2)**: 오프라인 완전 자립용 폰트 서브세팅 + WOFF2 인라인. 왕복 편집 시엔 서브셋이 아니라 소스 JSON의 폰트 이름으로 원본 폰트를 다시 찾으므로 글리프 누락 문제를 피할 수 있다. 순수 Rust 후보(예: `subsetter`, `allsorts` + `brotli`)를 먼저 검토하고 HarfBuzz 바인딩은 차선.
+- **구현됨**: 가져온 TTF/OTF 와 PC 설치 글꼴은 문서에 쓰인 글자만 서브셋해 WOFF2 로 인라인한다 (`fontcull` + `ttf2woff2`, 순수 Rust). OS/2 `fsType` 이 임베딩을 막는 글꼴은 넣지 않고 글꼴 창에서 경고한다. 원래 계획: 왕복 편집 시엔 서브셋이 아니라 소스 JSON의 폰트 이름으로 원본 폰트를 다시 찾으므로 글리프 누락 문제를 피할 수 있다. 순수 Rust 후보(예: `subsetter`, `allsorts` + `brotli`)를 먼저 검토하고 HarfBuzz 바인딩은 차선.
 
 ### 이미지
 - 프로젝트 파일: 원본 보존.

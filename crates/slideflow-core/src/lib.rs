@@ -4,6 +4,7 @@
 pub mod assets;
 pub mod command;
 pub mod export;
+pub mod fonts;
 pub mod format;
 pub mod import;
 pub mod latex;

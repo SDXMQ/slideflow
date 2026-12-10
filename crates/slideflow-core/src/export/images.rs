@@ -49,6 +49,9 @@ impl AssetResolver for OptimizedImages<'_> {
         let bytes = self.store.get(&asset.path)?;
         Some(data_uri(&asset.mime, bytes))
     }
+    fn bytes(&self, asset: &Asset) -> Option<&[u8]> {
+        self.store.get(&asset.path)
+    }
 }
 
 fn data_uri(mime: &str, bytes: &[u8]) -> String {

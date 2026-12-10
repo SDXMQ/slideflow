@@ -15,6 +15,17 @@ export interface Presentation {
   footer?: Footer;
   /** 슬라이드 쇼 설정 */
   show: ShowSettings;
+  /** 문서 글꼴 (웹 글꼴·가져온 파일·PC 글꼴) */
+  fonts?: DocFont[];
+}
+
+export type FontSource = "web" | "file" | "system";
+export interface DocFont {
+  family: string;
+  source: FontSource;
+  cssUrl?: string | null;
+  files?: { assetId: Id; weight: number; italic: boolean }[];
+  fallback?: string[];
 }
 
 export interface ShowSettings {
@@ -457,6 +468,7 @@ export type Command =
   | { type: "setSlideGroups"; slideId: Id; groups: Id[][] }
   | { type: "setSlideAmbient"; slideId: Id; ambient?: AmbientEffect | null }
   | { type: "setContent"; elementId: Id; content: Content }
+  | { type: "setFonts"; fonts: DocFont[] }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

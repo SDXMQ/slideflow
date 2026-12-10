@@ -21,6 +21,10 @@ pub const SOURCE_SCRIPT_ID: &str = "slideflow-source";
 /// 에셋을 마크업에서 참조할 URL 로 바꾼다.
 pub trait AssetResolver {
     fn url(&self, asset: &Asset) -> Option<String>;
+    /// 원본 바이트 (가져온 글꼴을 서브셋으로 넣을 때). 바이트가 없는 해석기는 None.
+    fn bytes(&self, _asset: &Asset) -> Option<&[u8]> {
+        None
+    }
 }
 
 /// 에셋 바이트를 data URI 로 인라인 (단일 HTML 내보내기용).
@@ -31,6 +35,9 @@ impl AssetResolver for DataUriResolver<'_> {
         let bytes = self.0.get(&asset.path)?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
         Some(format!("data:{};base64,{b64}", asset.mime))
+    }
+    fn bytes(&self, asset: &Asset) -> Option<&[u8]> {
+        self.0.get(&asset.path)
     }
 }
 
@@ -52,6 +59,18 @@ pub struct ExportOptions {
     /// 슬라이드 메모를 HTML 주석으로 남길지 (기본 true). false 면 주석도,
     /// 내장 소스 JSON 의 메모도 모두 뺀다.
     pub include_memos: bool,
+    /// 문서가 쓰는 PC 글꼴(`FontSource::System`)의 파일. 앱이 이 PC 에서 찾아 넘긴다.
+    /// 여기 없는 PC 글꼴은 넣지 않는다 (보는 PC 에 있으면 그 글꼴, 없으면 대체 글꼴).
+    pub system_fonts: Vec<SystemFontFile>,
+}
+
+/// 내보낼 때 넣을 PC 글꼴 파일 하나.
+#[derive(Debug, Clone)]
+pub struct SystemFontFile {
+    pub family: String,
+    pub weight: u16,
+    pub italic: bool,
+    pub bytes: Vec<u8>,
 }
 
 impl Default for ExportOptions {
@@ -59,6 +78,7 @@ impl Default for ExportOptions {
         Self {
             embed_source: true,
             include_runtime: true,
+            system_fonts: vec![],
             include_memos: true,
         }
     }
@@ -82,6 +102,7 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         let _ = writeln!(out, "<link rel=\"stylesheet\" href=\"{}\">", esc_attr(&url));
     }
     out.push_str("<style>\n");
+    push_font_faces(&mut out, doc, assets, &opts.system_fonts);
     out.push_str(RUNTIME_CSS);
     super::effects::push_css(&mut out, doc);
     let _ = writeln!(
@@ -796,11 +817,87 @@ pub(crate) fn linear_gradient(angle: f32, stops: &[GradientStop]) -> String {
 }
 
 fn font_css_urls(doc: &Presentation) -> BTreeSet<String> {
+    let used = used_families(doc);
     [&doc.theme.fonts.heading, &doc.theme.fonts.body]
         .into_iter()
         .filter_map(|f| f.css_url.clone())
+        .chain(
+            doc.fonts
+                .iter()
+                .filter(|f| f.source == FontSource::Web && used.contains(&f.family))
+                .filter_map(|f| f.css_url.clone()),
+        )
         .filter(|u| u.starts_with("https://"))
         .collect()
+}
+
+/// 문서 JSON 을 훑어 `font` 로 지정된 글꼴 이름과 모든 글자를 모은다.
+fn walk_text(v: &serde_json::Value, families: &mut BTreeSet<String>, chars: &mut std::collections::HashSet<char>) {
+    match v {
+        serde_json::Value::String(t) => chars.extend(t.chars()),
+        serde_json::Value::Array(a) => a.iter().for_each(|x| walk_text(x, families, chars)),
+        serde_json::Value::Object(o) => {
+            for (k, x) in o {
+                if k == "font"
+                    && let Some(f) = x.as_str()
+                {
+                    families.insert(f.to_string());
+                }
+                walk_text(x, families, chars);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// 쓰이는 글꼴: 테마 제목·본문 글꼴과 글자마다 고른 글꼴.
+fn used_families(doc: &Presentation) -> BTreeSet<String> {
+    let mut fams = BTreeSet::new();
+    let mut chars = std::collections::HashSet::new();
+    walk_text(&serde_json::to_value(&doc.slides).unwrap_or_default(), &mut fams, &mut chars);
+    fams.insert(doc.theme.fonts.heading.family.clone());
+    fams.insert(doc.theme.fonts.body.family.clone());
+    fams
+}
+
+/// 가져온 글꼴·PC 글꼴: 문서에 쓰인 글자만 남긴 WOFF2 를 `@font-face` 로 인라인.
+fn push_font_faces(out: &mut String, doc: &Presentation, assets: &dyn AssetResolver, system: &[SystemFontFile]) {
+    use base64::Engine as _;
+    let mut used = BTreeSet::new();
+    let mut chars = crate::fonts::base_chars();
+    walk_text(&serde_json::to_value(&doc.slides).unwrap_or_default(), &mut used, &mut chars);
+    chars.extend(doc.meta.title.chars());
+    used.insert(doc.theme.fonts.heading.family.clone());
+    used.insert(doc.theme.fonts.body.family.clone());
+    let mut face = |family: &str, weight: u16, italic: bool, bytes: &[u8]| {
+        let Some(woff2) = crate::fonts::web_font(bytes, &chars) else {
+            return;
+        };
+        let _ = writeln!(
+            out,
+            "@font-face{{font-family:{};src:url(data:font/woff2;base64,{}) format('woff2');font-weight:{weight};font-style:{};font-display:swap}}",
+            css_font_name(family),
+            base64::engine::general_purpose::STANDARD.encode(woff2),
+            if italic { "italic" } else { "normal" }
+        );
+    };
+    for f in doc.fonts.iter().filter(|f| used.contains(&f.family)) {
+        match f.source {
+            FontSource::System => {
+                for s in system.iter().filter(|s| s.family == f.family) {
+                    face(&f.family, s.weight, s.italic, &s.bytes);
+                }
+            }
+            FontSource::File => {
+                for file in &f.files {
+                    if let Some(bytes) = doc.asset(&file.asset_id).and_then(|a| assets.bytes(a)) {
+                        face(&f.family, file.weight, file.italic, bytes);
+                    }
+                }
+            }
+            FontSource::Web => {}
+        }
+    }
 }
 
 fn font_stack(f: &FontRef) -> String {

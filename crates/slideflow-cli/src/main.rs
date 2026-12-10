@@ -89,6 +89,7 @@ fn main() -> Result<()> {
                 embed_source: !no_source,
                 include_runtime: !no_runtime,
                 include_memos: !no_memos,
+                ..ExportOptions::default()
             };
             let out = html::render_deck(&doc, &DataUriResolver(&assets), &opts);
             std::fs::write(&output, &out).with_context(|| format!("쓰기 실패: {}", output.display()))?;

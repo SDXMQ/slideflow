@@ -31,6 +31,7 @@ import {
   SquareDashedMousePointer,
   Type,
   Underline,
+  FolderOpen,
 } from "lucide-react";
 import { useEffect, useReducer } from "react";
 import {
@@ -47,6 +48,7 @@ import {
   updateSelectedRuns,
   updateSelectedText,
 } from "../../editor/actions.ts";
+import { fontOptions, registerFont } from "../../design/fonts.ts";
 import { buildLayout, LAYOUTS, type LayoutPreset } from "../../editor/layouts.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
 import { clone, type Element, type Run, type Style, type TextAlign } from "../../model.ts";
@@ -67,22 +69,6 @@ import type { RibbonTabDef } from "../registry.ts";
 import { ArrangeMenu } from "./home/arrange.tsx";
 import { FindReplace } from "./home/findReplace.tsx";
 
-/** 글꼴 목록: CDN 웹폰트 + 표준 시스템 폰트 (DESIGN §6) */
-export const FONTS = [
-  "Pretendard",
-  "Noto Sans KR",
-  "Noto Serif KR",
-  "Nanum Gothic",
-  "Nanum Myeongjo",
-  "Gowun Dodum",
-  "Malgun Gothic",
-  "Batang",
-  "Arial",
-  "Georgia",
-  "Times New Roman",
-  "Verdana",
-  "Consolas",
-];
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
 const DEFAULT_SIZE = 32;
 const DEFAULT_COLOR = "#111827";
@@ -203,6 +189,8 @@ function HomeTab() {
   const sel = useSelectedElements();
   const clipboard = useEditor((s) => s.clipboard);
   const theme = useEditor((s) => s.doc?.theme.colors ?? NO_COLORS);
+  const bodyFont = useEditor((s) => s.doc?.theme.fonts.body.family);
+  useEditor((s) => s.doc?.fonts); // 글꼴 목록이 바뀌면 다시 그린다
   const has = sel.length > 0;
   const texts = textElements(sel);
   const hasText = texts.length > 0;
@@ -310,9 +298,13 @@ function HomeTab() {
               title="글꼴"
               editable
               disabled={!hasText}
-              value={run?.font ?? "Pretendard"}
-              options={FONTS.map((f) => ({ value: f }))}
-              onChange={(v) => v.trim() && updateSelectedRuns((r) => (r.font = v.trim()))}
+              value={run?.font ?? bodyFont ?? "Pretendard"}
+              options={fontOptions()}
+              onChange={(v) => {
+                const name = v.trim();
+                if (!name) return;
+                void registerFont(name).then(() => updateSelectedRuns((r) => (r.font = name)));
+              }}
             />
             <RibbonSelect
               width={56}
@@ -332,6 +324,7 @@ function HomeTab() {
               disabled={!hasText}
               onClick={() => updateSelectedRuns((r) => ["bold", "italic", "underline", "color", "size", "font"].forEach((k) => delete r[k as keyof Run]))}
             />
+            <RibbonButton size="icon" icon={FolderOpen} label="글꼴 관리 (웹 글꼴·PC 글꼴·글꼴 파일 가져오기)" onClick={() => editor().toggleRightPane("fonts")} />
           </RibbonRow>
           <RibbonRow>
             <RibbonButton size="icon" icon={Bold} label="굵게 (Ctrl+B)" active={allRuns((r) => !!r.bold)} disabled={!hasText} onClick={() => toggleMark("bold")} />

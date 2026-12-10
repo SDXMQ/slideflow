@@ -3,6 +3,7 @@
 
 mod commands;
 mod file_commands;
+mod fonts;
 mod session;
 
 use std::path::PathBuf;
@@ -75,6 +76,8 @@ pub fn run() {
             file_commands::export_html,
             commands::add_asset,
             commands::get_asset,
+            fonts::list_system_fonts,
+            fonts::import_font,
             commands::render_show_deck,
             session::autosave,
             session::recovery_info,

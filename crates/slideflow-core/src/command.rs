@@ -140,6 +140,10 @@ pub enum Command {
         element_id: Id,
         content: Content,
     },
+    /// 문서 글꼴 목록 교체 (글꼴 추가·가져오기·빼기).
+    SetFonts {
+        fonts: Vec<crate::model::DocFont>,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -401,6 +405,20 @@ impl Command {
                 }
                 let old = std::mem::replace(&mut el.content, content);
                 SetContent { element_id, content: old }
+            }
+            SetFonts { fonts } => {
+                for f in &fonts {
+                    if f.family.trim().is_empty() || f.family.len() > 120 {
+                        return Err(Error::Invalid("글꼴 이름이 비었거나 너무 깁니다".into()));
+                    }
+                    for file in &f.files {
+                        if doc.asset(&file.asset_id).is_none() {
+                            return Err(Error::Invalid(format!("글꼴 파일 에셋 없음: {}", file.asset_id)));
+                        }
+                    }
+                }
+                let old = std::mem::replace(&mut doc.fonts, fonts);
+                SetFonts { fonts: old }
             }
         })
     }

@@ -121,7 +121,10 @@ pub fn export_html(state: State<'_, AppState>, path: String, image_quality: Opti
     let target = with_ext(PathBuf::from(path), "html");
     let ed = lock(&state.editor)?;
     let assets = lock(&state.assets)?;
-    let opts = ExportOptions::default();
+    let opts = ExportOptions {
+        system_fonts: crate::fonts::system_font_files(ed.doc()),
+        ..ExportOptions::default()
+    };
     let html = match image_quality {
         Some(q) => render_deck(ed.doc(), &OptimizedImages::new(ed.doc(), &*assets, q), &opts),
         None => render_deck(ed.doc(), &DataUriResolver(&*assets), &opts),
