@@ -1,6 +1,8 @@
 //! JS 효과 (runtime/effects): 모델 직렬화, 커맨드, 내보내기 모듈 포함 여부.
 
 use pretty_assertions::assert_eq;
+use slideflow_core::export::effects::{self, used_modules};
+use slideflow_core::export::html::{self, ExportOptions, NoAssets};
 use slideflow_core::model::*;
 use slideflow_core::{Command, Editor, Presentation};
 
@@ -163,4 +165,171 @@ fn set_slide_ambient_is_undoable() {
     .unwrap();
     ed.apply(cmd).unwrap();
     assert_eq!(ed.doc().slides[0].ambient, None);
+}
+
+fn export(doc: &Presentation) -> String {
+    html::render_deck(doc, &NoAssets, &ExportOptions::default())
+}
+
+fn names(doc: &Presentation) -> Vec<&'static str> {
+    used_modules(doc).iter().map(|m| m.name).collect()
+}
+
+#[test]
+fn no_effects_means_no_effect_modules() {
+    let doc = doc_with(vec![], None);
+    assert!(names(&doc).is_empty());
+    let out = export(&doc);
+    assert!(!out.contains("SlideFlowFx"));
+    assert!(!out.contains("sf-ambient"));
+    assert!(!out.contains("data-fx-"));
+}
+
+#[test]
+fn only_used_modules_are_inlined() {
+    // 앰비언트(2D)만: base + ambient, 3D·텍스트·모션·전환 없음
+    let doc = doc_with(vec![], Some(aurora()));
+    assert_eq!(names(&doc), vec!["fx-base", "ambient"]);
+    let out = export(&doc);
+    assert!(out.contains("SlideFlow effects — ambient"));
+    assert!(!out.contains("SlideFlow effects — scene3d"));
+    assert!(!out.contains("SlideFlow effects — text"));
+
+    let mut doc = doc_with(
+        vec![Effect::TextEffect {
+            kind: TextEffectKind::SplitLetters,
+            stagger_ms: 30,
+            duration_ms: 1000,
+        }],
+        Some(AmbientEffect {
+            kind: AmbientKind::Shapes3d,
+            ..aurora()
+        }),
+    );
+    doc.slides[0].transition.kind = TransitionKind::Morph;
+    assert_eq!(names(&doc), vec!["fx-base", "ambient", "scene3d", "text", "transitions3d"]);
+
+    // 회전 없는 돌출 텍스트는 인라인 그림자만 — 모듈 불필요
+    let doc = doc_with(
+        vec![Effect::Extrude {
+            depth: 4.0,
+            color: "#123456".into(),
+            spin: false,
+        }],
+        None,
+    );
+    assert!(names(&doc).is_empty());
+    let out = export(&doc);
+    assert!(out.contains("sf-fx-extrude"));
+    assert!(out.contains("text-shadow:1px 1px 0 #123456"));
+}
+
+#[test]
+fn modules_only_with_runtime() {
+    let doc = doc_with(vec![], Some(aurora()));
+    let out = html::render_deck(
+        &doc,
+        &NoAssets,
+        &ExportOptions {
+            include_runtime: false,
+            ..Default::default()
+        },
+    );
+    assert!(!out.contains("SlideFlowFx"));
+    // 정지 화면은 그대로
+    assert!(out.contains("class=\"sf-ambient\""));
+}
+
+#[test]
+fn ambient_markup_has_static_fallback_and_contract_attrs() {
+    let mut a = aurora();
+    a.parallax = true;
+    a.colors = vec!["#112233".into(), "red;}x{".into()];
+    let doc = doc_with(vec![], Some(a));
+    let sid = doc.slides[0].id.clone();
+    let frag = html::render_slide_fragment(&doc, &sid, &NoAssets).unwrap();
+    assert!(frag.contains("data-ambient=\"aurora\""));
+    // 잘못된 색은 transparent 로
+    assert!(frag.contains("data-ambient-colors=\"#112233,transparent\""));
+    assert!(frag.contains("data-ambient-grain"));
+    assert!(frag.contains("data-ambient-parallax"));
+    assert!(frag.contains("radial-gradient(60% 80% at 15% 10%,#112233"));
+    assert!(frag.contains("sf-ambient-grain"));
+    // 앰비언트는 요소보다 앞
+    assert!(frag.find("sf-ambient").unwrap() < frag.find("data-el-id").unwrap());
+    assert_eq!(effects::default_colors(AmbientKind::Snow), &["#ffffff"]);
+}
+
+#[test]
+fn element_effects_become_data_attributes() {
+    let doc = doc_with(
+        vec![
+            Effect::Motion {
+                kind: MotionKind::Glow,
+                speed: 2.0,
+                amount: 0.8,
+                color: Some("#ff0000".into()),
+            },
+            Effect::Keyframes {
+                duration_ms: 1500,
+                repeat: false,
+                easing: Easing::EaseOut,
+                frames: vec![
+                    MotionKeyframe {
+                        offset: 0.0,
+                        x: 0.0,
+                        y: 0.0,
+                        scale: 1.0,
+                        rotate: 0.0,
+                        opacity: 0.0,
+                    },
+                    MotionKeyframe {
+                        offset: 1.0,
+                        x: 120.5,
+                        y: 0.0,
+                        scale: 1.0,
+                        rotate: 0.0,
+                        opacity: 1.0,
+                    },
+                ],
+            },
+            Effect::MotionPath {
+                points: vec![[0.0, 0.0], [100.0, 50.0]],
+                duration_ms: 2000,
+                repeat: true,
+                auto_rotate: false,
+                easing: Easing::Linear,
+            },
+            Effect::MorphKey {
+                key: "a\"b".into(),
+            },
+            Effect::Tilt { max_deg: 99.0 },
+            Effect::DrawOn { duration_ms: 900 },
+        ],
+        None,
+    );
+    let out = export(&doc);
+    assert!(out.contains("data-fx-motion=\"glow\" data-fx-motion-speed=\"2\" data-fx-motion-amount=\"0.8\" data-fx-motion-color=\"#ff0000\""));
+    assert!(out.contains(
+        "data-fx-keyframes=\"{&quot;d&quot;:1500,&quot;e&quot;:&quot;ease-out&quot;,&quot;f&quot;:[[0.0,0.0,0.0,1.0,0.0,0.0],[1.0,120.5,0.0,1.0,0.0,1.0]],&quot;r&quot;:false}\""
+    ));
+    assert!(out.contains("data-fx-path=\"{&quot;a&quot;:false"));
+    assert!(out.contains("data-fx-morph=\"a&quot;b\""));
+    assert!(out.contains("data-fx-tilt=\"45\""));
+    assert!(out.contains("data-fx-draw=\"900\""));
+    assert_eq!(names(&doc), vec!["fx-base", "motion", "text"]);
+}
+
+#[test]
+fn new_transition_names_are_exported() {
+    let mut doc = doc_with(vec![], None);
+    for (k, n) in [
+        (TransitionKind::Morph, "morph"),
+        (TransitionKind::Cube, "cube"),
+        (TransitionKind::Flip, "flip"),
+        (TransitionKind::Tilt, "tilt"),
+    ] {
+        doc.slides[0].transition.kind = k;
+        assert!(export(&doc).contains(&format!("data-transition=\"{n}\"")));
+    }
 }

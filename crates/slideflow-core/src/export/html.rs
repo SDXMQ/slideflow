@@ -84,6 +84,7 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
     }
     out.push_str("<style>\n");
     out.push_str(RUNTIME_CSS);
+    super::effects::push_css(&mut out, doc);
     let _ = writeln!(
         out,
         "\n.sf-deck{{--sf-font-heading:{};--sf-font-body:{};font-family:var(--sf-font-body)}}",
@@ -108,6 +109,7 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         // `</script` 가 런타임 안에 있으면 깨지므로 방어.
         out.push_str(&RUNTIME_JS.replace("</script", "<\\/script"));
         out.push_str("\n</script>\n");
+        super::effects::push_js(&mut out, doc);
     }
     out.push_str("</body>\n</html>\n");
     out
@@ -153,6 +155,7 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
             esc_attr(&url)
         );
     }
+    super::effects::render_ambient(out, slide);
     let mut anim_order = 0u32;
     for el in &slide.elements {
         render_element(out, doc, el, assets, &mut anim_order);
@@ -176,6 +179,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = frame_css(&el.frame);
+    let mut fx_attrs = String::new();
     style_css(&mut css, &el.style, &el.content);
     let shape_d = match &el.content {
         Content::Shape { shape } => shape_path(*shape, el.frame.w, el.frame.h),
@@ -207,7 +211,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
                 let _ = write!(css, "text-shadow:{}px {}px {}px {};", num(*x), num(*y), num(*blur), color(c));
             }
             // JS 효과 (runtime/effects): export/effects.rs
-            _ => {}
+            _ => super::effects::element_fx(fx, &mut fx_attrs, &mut css, &mut classes),
         }
     }
     let _ = write!(
@@ -217,6 +221,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         esc_attr(&el.id),
         esc_attr(&css)
     );
+    out.push_str(&fx_attrs);
     // 계약상 요소당 애니메이션 1개 (첫 번째). 여러 개 지원은 후속.
     if let Some(a) = el.animations.first() {
         let _ = write!(
@@ -678,7 +683,7 @@ fn background_css(bg: &Background) -> String {
     }
 }
 
-fn linear_gradient(angle: f32, stops: &[GradientStop]) -> String {
+pub(crate) fn linear_gradient(angle: f32, stops: &[GradientStop]) -> String {
     let mut s = format!("linear-gradient({}deg", num(angle));
     for st in stops {
         let _ = write!(s, ",{} {}%", color(&st.color), num(st.offset.clamp(0.0, 1.0) * 100.0));
@@ -717,7 +722,7 @@ fn css_font_name(name: &str) -> String {
 }
 
 /// 색 문자열 화이트리스트. 허용되지 않는 문자가 있으면 `transparent`.
-fn color(c: &str) -> String {
+pub(crate) fn color(c: &str) -> String {
     let ok = !c.is_empty()
         && c.len() <= 64
         && c.chars()
@@ -731,7 +736,7 @@ fn safe_link(l: &str) -> bool {
 }
 
 /// 소수점 2자리, 불필요한 0 제거.
-fn num(v: f32) -> String {
+pub(crate) fn num(v: f32) -> String {
     if !v.is_finite() {
         return "0".into();
     }

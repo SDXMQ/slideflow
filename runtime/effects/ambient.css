@@ -79,3 +79,6 @@
     animation: none !important;
   }
 }
+.sf-ambient.sf-amb-run > .sf-ambient-static {
+  display: none;
+}

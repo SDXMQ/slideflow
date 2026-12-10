@@ -16,4 +16,24 @@ fn main() {
         fs::write(out.join(name), content).unwrap();
     }
     println!("cargo:rerun-if-changed={}", runtime_dir.display());
+
+    // 선택형 효과 모듈 (runtime/effects). 없으면 빈 파일 — 내보내기는 그 모듈만 빠진다.
+    let fx_out = out.join("effects");
+    fs::create_dir_all(&fx_out).unwrap();
+    for name in [
+        "fx-base.js",
+        "ambient.js",
+        "ambient.css",
+        "scene3d.js",
+        "motion.js",
+        "motion.css",
+        "text.js",
+        "text.css",
+        "transitions3d.js",
+        "transitions3d.css",
+    ] {
+        let src = runtime_dir.join("effects").join(name);
+        println!("cargo:rerun-if-changed={}", src.display());
+        fs::write(fx_out.join(name), fs::read_to_string(&src).unwrap_or_default()).unwrap();
+    }
 }
