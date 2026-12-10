@@ -8,7 +8,7 @@
 
 [한국어](README.md) · [Live demo](https://sdxmq.github.io/slideflow/demo/) · [Download](https://github.com/SDXMQ/slideflow/releases)
 
-<img src="docs/media/screenshot.png" width="860" alt="SlideFlow editor">
+<img src="docs/media/demo-cover.png" width="420" alt="Demo deck cover exported by SlideFlow"> <img src="docs/media/demo-cards.png" width="420" alt="Demo slide with glass cards and animations">
 
 </div>
 

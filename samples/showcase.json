@@ -230,11 +230,11 @@
      "animations": [
       {
        "preset": "slide-in-up",
-       "trigger": "after-previous",
-       "delayMs": 0,
+       "trigger": "with-previous",
+       "delayMs": 300,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 1
+       "order": 0
       }
      ],
      "content": {
@@ -255,11 +255,11 @@
      "animations": [
       {
        "preset": "fade-in",
-       "trigger": "after-previous",
-       "delayMs": 150,
+       "trigger": "with-previous",
+       "delayMs": 420,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 1
+       "order": 0
       }
      ],
      "content": {
@@ -293,11 +293,11 @@
      "animations": [
       {
        "preset": "fade-in",
-       "trigger": "after-previous",
-       "delayMs": 250,
+       "trigger": "with-previous",
+       "delayMs": 540,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 1
+       "order": 0
       }
      ],
      "content": {
@@ -348,11 +348,11 @@
      "animations": [
       {
        "preset": "slide-in-up",
-       "trigger": "after-previous",
-       "delayMs": 0,
+       "trigger": "with-previous",
+       "delayMs": 550,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 2
+       "order": 0
       }
      ],
      "content": {
@@ -373,11 +373,11 @@
      "animations": [
       {
        "preset": "fade-in",
-       "trigger": "after-previous",
-       "delayMs": 150,
+       "trigger": "with-previous",
+       "delayMs": 670,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 2
+       "order": 0
       }
      ],
      "content": {
@@ -411,11 +411,11 @@
      "animations": [
       {
        "preset": "fade-in",
-       "trigger": "after-previous",
-       "delayMs": 250,
+       "trigger": "with-previous",
+       "delayMs": 790,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 2
+       "order": 0
       }
      ],
      "content": {
@@ -466,11 +466,11 @@
      "animations": [
       {
        "preset": "slide-in-up",
-       "trigger": "after-previous",
-       "delayMs": 0,
+       "trigger": "with-previous",
+       "delayMs": 800,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 3
+       "order": 0
       }
      ],
      "content": {
@@ -491,11 +491,11 @@
      "animations": [
       {
        "preset": "fade-in",
-       "trigger": "after-previous",
-       "delayMs": 150,
+       "trigger": "with-previous",
+       "delayMs": 920,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 3
+       "order": 0
       }
      ],
      "content": {
@@ -529,11 +529,11 @@
      "animations": [
       {
        "preset": "fade-in",
-       "trigger": "after-previous",
-       "delayMs": 250,
+       "trigger": "with-previous",
+       "delayMs": 1040,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 3
+       "order": 0
       }
      ],
      "content": {
@@ -1075,7 +1075,7 @@
          {
           "text": "무료 오픈소스",
           "size": 110,
-          "color": "#ffffff",
+          "color": "#1e1b4b",
           "bold": true
          }
         ],
@@ -1102,7 +1102,7 @@
        "delayMs": 200,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 1
+       "order": 0
       }
      ],
      "content": {
@@ -1113,7 +1113,7 @@
          {
           "text": "편집기는 GPL-3.0, 내보낸 HTML 의 런타임은 MIT.\n만든 발표 자료는 어디에나 자유롭게 쓰세요.",
           "size": 40,
-          "color": "#f5f3ff",
+          "color": "#312e81",
           "bold": false
          }
         ],
@@ -1140,7 +1140,7 @@
        "delayMs": 100,
        "durationMs": 700,
        "easing": "ease-out",
-       "order": 2
+       "order": 0
       }
      ],
      "content": {
@@ -1151,7 +1151,7 @@
          {
           "text": "github.com/SDXMQ/slideflow",
           "size": 44,
-          "color": "#fde68a",
+          "color": "#6d28d9",
           "bold": true,
           "link": "https://github.com/SDXMQ/slideflow"
          }
