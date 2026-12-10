@@ -82,7 +82,7 @@ pub fn font_info_read<R: std::io::Read + std::io::Seek>(r: &mut R) -> Option<Fon
     let mut dir = vec![0u8; n.min(200) * 16];
     r.read_exact(&mut dir).ok()?;
     let mut read = |tag: &[u8; 4]| -> Option<Vec<u8>> {
-        let rec = dir.chunks_exact(16).find(|c| &c[0..4] == tag)?;
+        let rec = dir.as_chunks::<16>().0.iter().find(|c| &c[0..4] == tag)?;
         let (o, len) = (u32_at(rec, 8)? as u64, u32_at(rec, 12)? as usize);
         if len > 4 << 20 {
             return None;
@@ -114,7 +114,7 @@ fn info_from_tables(name: &[u8], os2: Option<&[u8]>) -> Option<FontInfo> {
         let (len, off) = (u16_at(name, r + 8)? as usize, u16_at(name, r + 10)? as usize);
         let raw = name.get(strings + off..strings + off + len)?;
         let text = if platform == 3 || platform == 0 {
-            let units: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+            let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect();
             String::from_utf16_lossy(&units)
         } else if platform == 1 && encoding == 0 {
             raw.iter().map(|&c| c as char).collect()

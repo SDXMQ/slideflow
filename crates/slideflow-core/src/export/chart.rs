@@ -89,6 +89,7 @@ impl Ctx<'_> {
     fn series_color(&self, i: usize) -> String {
         color(self.c.series[i].color.as_deref().unwrap_or(&self.colors[i % self.colors.len()]))
     }
+    #[allow(clippy::too_many_arguments)]
     fn label(&self, out: &mut String, x: f32, y: f32, anchor: &str, size: f32, s: &str, extra: &str) {
         let _ = write!(
             out,
