@@ -539,9 +539,15 @@ pub fn comment_safe(s: &str) -> String {
 /// (리사이즈 시 선 굵기도 함께 스케일 — `vector-effect` 는 부모 CSS transform 처리가
 /// 브라우저마다 달라 쓰지 않는다). 획 끝이 frame 밖으로 약간 나가도 보이게 overflow:visible.
 fn render_ink(out: &mut String, vw: f32, vh: f32, strokes: &[Stroke]) {
+    // 형광펜은 아래 내용과 곱하기 혼합. <svg> 루트는 격리 그룹이라 path 가 아닌 svg 에 건다.
+    let blend = if strokes.iter().any(|s| s.highlighter) {
+        "mix-blend-mode:multiply;"
+    } else {
+        ""
+    };
     let _ = write!(
         out,
-        "<svg class=\"sf-ink-svg\" viewBox=\"0 0 {} {}\" preserveAspectRatio=\"none\" width=\"100%\" height=\"100%\" style=\"display:block;overflow:visible\" aria-hidden=\"true\">",
+        "<svg class=\"sf-ink-svg\" viewBox=\"0 0 {} {}\" preserveAspectRatio=\"none\" width=\"100%\" height=\"100%\" style=\"display:block;overflow:visible;{blend}\" aria-hidden=\"true\">",
         num(vw.max(1.0)),
         num(vh.max(1.0))
     );
@@ -557,7 +563,7 @@ fn render_ink(out: &mut String, vw: f32, vh: f32, strokes: &[Stroke]) {
             let _ = write!(out, " stroke-opacity=\"{}\"", num(s.opacity.clamp(0.0, 1.0)));
         }
         if s.highlighter {
-            out.push_str(" class=\"sf-ink-hl\" style=\"mix-blend-mode:multiply\"");
+            out.push_str(" class=\"sf-ink-hl\"");
         }
         out.push_str("/>");
     }
