@@ -629,6 +629,36 @@
   };
   global.SlideFlow = api;
 
+  /* ── 삽입 탭: 미디어 재생 / 자동 날짜 ───────────────────────────
+   * 슬라이드가 바뀌면 다른 슬라이드의 비디오·오디오를 멈추고,
+   * 현재 슬라이드의 data-sf-autoplay 미디어를 처음부터 재생한다. */
+  function syncMedia(e) {
+    var root = e.target;
+    if (!root || !root.querySelectorAll || !e.detail) return;
+    toArray(root.querySelectorAll('.sf-slide')).forEach(function (slide, i) {
+      toArray(slide.querySelectorAll('video, audio')).forEach(function (m) {
+        if (i !== e.detail.index) {
+          if (!m.paused) m.pause();
+        } else if (m.hasAttribute('data-sf-autoplay') && m.paused) {
+          try { m.currentTime = 0; } catch (err) { /* 메타데이터 전 */ }
+          var p = m.play();
+          if (p && p.catch) p.catch(function () { /* 자동 재생 차단 */ });
+        }
+      });
+    });
+  }
+  function fillAutoDates() {
+    var text = new Date().toLocaleDateString(global.document.documentElement.lang || undefined);
+    toArray(global.document.querySelectorAll('[data-sf-date="auto"]')).forEach(function (el) {
+      el.textContent = text;
+    });
+  }
+  if (global.document) {
+    global.document.addEventListener('sf:slidechange', syncMedia);
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', fillAutoDates);
+    else fillAutoDates();
+  }
+
   // data-manual 이 없는 .sf-deck 은 자동 초기화 (에디터 미리보기는 manual로 두고 직접 init)
   function autoInit() {
     toArray(global.document.querySelectorAll('.sf-deck:not([data-manual])')).forEach(function (el) {

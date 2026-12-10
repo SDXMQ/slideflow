@@ -416,3 +416,42 @@ fn sflow_rejects_path_traversal_and_missing_assets() {
         Err(Error::MissingAsset(_))
     ));
 }
+
+#[test]
+fn footer_commands_undo_and_registered_assets_save() {
+    let mut ed = Editor::new(sample::demo());
+    let before = ed.doc().clone();
+    let sid = before.slides[0].id.clone();
+    let footer = Footer {
+        show_slide_number: true,
+        ..Footer::default()
+    };
+    ed.apply(Command::Batch {
+        commands: vec![
+            Command::SetDeckFooter {
+                footer: Some(footer.clone()),
+            },
+            Command::SetSlideFooter {
+                slide_id: sid.clone(),
+                footer: Some(Footer::default()),
+            },
+        ],
+    })
+    .unwrap();
+    assert_eq!(ed.doc().footer, Some(footer));
+    assert_eq!(ed.doc().slides[0].footer, Some(Footer::default()));
+    assert!(ed.undo());
+    assert_eq!(ed.doc(), &before);
+
+    // 에셋 등록은 Undo 기록 없이 문서에 남고, .sflow 저장·로드로 보존된다
+    let mut store = MemoryAssets::default();
+    let asset = ed
+        .mutate_untracked(|doc| slideflow_core::assets::register_asset(doc, &mut store, AssetKind::Audio, "audio/mpeg", vec![7, 8], None));
+    assert!(ed.is_dirty());
+    let mut buf = Cursor::new(Vec::new());
+    sflow::save(&mut buf, ed.doc(), &store).unwrap();
+    buf.set_position(0);
+    let (back, back_assets) = sflow::load(buf).unwrap();
+    assert_eq!(back.asset(&asset.id).map(|a| a.kind), Some(AssetKind::Audio));
+    assert_eq!(back_assets, store);
+}
