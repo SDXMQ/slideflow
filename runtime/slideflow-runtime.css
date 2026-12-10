@@ -1,0 +1,154 @@
+/*!
+ * SlideFlow runtime v0.0.1 — stylesheet
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 이 파일은 SlideFlow가 내보낸 HTML에 그대로 삽입된다.
+ * 앱 본체(GPL-3.0)와 달리 MIT이므로 사용자의 출력물에는 GPL이 적용되지 않는다.
+ */
+
+/* ── 뷰포트(덱) ───────────────────────────────────────────── */
+.sf-deck {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--sf-letterbox, #000);
+  /* 키보드 포커스 표시 없이 키 입력을 받는다 */
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.sf-deck.sf-embedded {
+  /* 에디터 미리보기처럼 부모 박스 안에 넣을 때 */
+  position: absolute;
+}
+
+/* ── 스테이지: 고정 크기(기본 1920x1080) 좌표계 ───────────────── */
+.sf-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sf-w, 1920px);
+  height: var(--sf-h, 1080px);
+  overflow: hidden;
+  contain: layout paint;
+}
+.sf-deck[data-scale-mode="transform"] .sf-stage {
+  transform-origin: 0 0;
+}
+.sf-deck[data-scale-mode="units"] .sf-stage {
+  /* units 모드: 스테이지는 실제 화면 크기, 내부 요소는 calc(var(--sf-u) * N) 로 그린다 */
+  width: calc(var(--sf-u, 1px) * var(--sf-w-n, 1920));
+  height: calc(var(--sf-u, 1px) * var(--sf-h-n, 1080));
+}
+
+/* ── 슬라이드 ─────────────────────────────────────────────── */
+.sf-slide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.sf-slide.sf-current,
+.sf-slide.sf-leaving {
+  visibility: visible;
+}
+.sf-slide.sf-leaving {
+  pointer-events: none;
+}
+
+/* ── 요소: 절대 좌표 ──────────────────────────────────────── */
+.sf-el {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+/* 아직 재생되지 않은 등장 애니메이션 대상 */
+.sf-el.sf-pending {
+  visibility: hidden;
+}
+/* 퇴장 애니메이션이 끝난 요소 */
+.sf-el.sf-gone {
+  visibility: hidden;
+}
+
+/* 발표자 노트는 화면에 그리지 않는다 */
+.sf-notes {
+  display: none !important;
+}
+
+/* ── 효과 프리셋 (DESIGN.md §2.2, §9) ─────────────────────────
+ * core는 클래스만 붙이고 파라미터는 요소 inline style의 CSS 변수로 넘긴다.
+ * 변수를 생략하면 아래 기본값이 쓰인다.
+ */
+
+/* 글래스모피즘
+ *   --sf-glass-blur      배경 블러 반경        (기본 24px)
+ *   --sf-glass-saturate  배경 채도 배율        (기본 1.6)
+ *   --sf-glass-tint      카드 바탕색           (기본 rgba(255,255,255,.14))
+ *   --sf-glass-border    1px 테두리 색         (기본 rgba(255,255,255,.38))
+ *   --sf-glass-radius    모서리 반경           (기본 24px)
+ *   --sf-glass-shadow    그림자                (기본 0 24px 60px rgba(0,0,0,.25))
+ */
+.sf-fx-glass {
+  background: var(--sf-glass-tint, rgba(255, 255, 255, 0.14));
+  border: 1px solid var(--sf-glass-border, rgba(255, 255, 255, 0.38));
+  border-radius: var(--sf-glass-radius, 24px);
+  box-shadow: var(--sf-glass-shadow, 0 24px 60px rgba(0, 0, 0, 0.25));
+  -webkit-backdrop-filter: blur(var(--sf-glass-blur, 24px)) saturate(var(--sf-glass-saturate, 1.6));
+  backdrop-filter: blur(var(--sf-glass-blur, 24px)) saturate(var(--sf-glass-saturate, 1.6));
+}
+
+/* 네온 글로우 (텍스트와 박스 모두)
+ *   --sf-neon-color      글로우 색             (기본 #3cf)
+ *   --sf-neon-size       글로우 크기           (기본 16px)
+ */
+.sf-fx-neon {
+  color: #fff;
+  text-shadow:
+    0 0 calc(var(--sf-neon-size, 16px) * 0.25) #fff,
+    0 0 var(--sf-neon-size, 16px) var(--sf-neon-color, #3cf),
+    0 0 calc(var(--sf-neon-size, 16px) * 2.5) var(--sf-neon-color, #3cf);
+  box-shadow:
+    0 0 var(--sf-neon-size, 16px) var(--sf-neon-color, #3cf),
+    inset 0 0 calc(var(--sf-neon-size, 16px) * 0.6) var(--sf-neon-color, #3cf);
+}
+.sf-fx-neon.sf-text {
+  box-shadow: none;
+}
+
+/* 그라디언트 텍스트
+ *   --sf-gradient        배경 그라디언트       (기본 linear-gradient(90deg, #7f5af0, #2cb67d))
+ */
+.sf-fx-gradient-text {
+  background: var(--sf-gradient, linear-gradient(90deg, #7f5af0, #2cb67d));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* ── 인쇄: 슬라이드를 한 장씩 ─────────────────────────────── */
+@media print {
+  .sf-deck {
+    position: static;
+    background: none;
+  }
+  .sf-stage {
+    position: relative;
+    transform: none !important;
+    zoom: 1 !important;
+    overflow: visible;
+    height: auto;
+  }
+  .sf-slide {
+    position: relative;
+    visibility: visible;
+    width: var(--sf-w, 1920px);
+    height: var(--sf-h, 1080px);
+    break-after: page;
+  }
+  .sf-el.sf-pending,
+  .sf-el.sf-gone {
+    visibility: visible;
+  }
+}

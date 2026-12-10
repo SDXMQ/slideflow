@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!--
+  SlideFlow 런타임 단위 테스트. 브라우저로 열거나 헤드리스로 실행:
+    chrome --headless=new --dump-dom --virtual-time-budget=5000 runtime/tests/runtime.test.html
+  결과는 <pre id="out"> 와 document.title ("PASS n" / "FAIL n/m") 에 기록된다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SlideFlow runtime tests</title>
+<link rel="stylesheet" href="../slideflow-runtime.css">
+<style>
+  body { margin: 0; font: 14px monospace; }
+  .host { position: relative; width: 960px; height: 600px; }
+  #out { position: fixed; right: 0; top: 0; width: 50%; white-space: pre-wrap; background: #fff; }
+</style>
+</head>
+<body>
+<div class="host">
+  <div id="deck" class="sf-deck sf-embedded" data-width="1920" data-height="1080" data-manual data-hash="false">
+    <section class="sf-slide" data-slide-id="s1">
+      <div class="sf-el" id="a1" data-anim="fade-in" data-anim-trigger="after-previous" data-anim-duration="400"></div>
+      <div class="sf-el" id="a2" data-anim="zoom-in" data-anim-trigger="after-previous" data-anim-duration="300" data-anim-delay="50"></div>
+      <aside class="sf-notes" hidden>notes</aside>
+    </section>
+    <section class="sf-slide" data-slide-id="s2" data-transition="fade">
+      <div class="sf-el sf-text" id="b0">static</div>
+      <div class="sf-el" id="b1" data-anim="slide-in-left" data-anim-duration="500"></div>
+      <div class="sf-el" id="b2" data-anim="blur-in" data-anim-trigger="with-previous" data-anim-delay="100" data-anim-duration="200"></div>
+      <div class="sf-el" id="b3" data-anim="typewriter" data-anim-trigger="after-previous" data-anim-duration="250"></div>
+      <div class="sf-el" id="b4" data-anim="fade-out" data-anim-trigger="on-click" data-anim-duration="100"></div>
+      <div class="sf-el" id="b5" data-anim="pulse" data-anim-trigger="on-click"></div>
+    </section>
+    <section class="sf-slide" data-slide-id="s3" data-transition="slide">
+      <div class="sf-el" id="c1" data-anim="bogus-preset"></div>
+    </section>
+  </div>
+</div>
+<pre id="out"></pre>
+<script src="../slideflow-runtime.js"></script>
+<script>
+(function () {
+  var results = [];
+  function ok(cond, name, extra) { results.push((cond ? 'ok   ' : 'FAIL ') + name + (cond || extra === undefined ? '' : '  → ' + JSON.stringify(extra))); }
+  function eq(a, b, name) { ok(JSON.stringify(a) === JSON.stringify(b), name, { got: a, want: b }); }
+  function near(a, b, name, eps) { ok(Math.abs(a - b) <= (eps || 0.01), name, { got: a, want: b }); }
+  var $ = function (id) { return document.getElementById(id); };
+  var pending = function (id) { return $(id).classList.contains('sf-pending'); };
+
+  try {
+    // ── 프리셋 해석
+    eq(SlideFlow.resolvePreset('fade-in').kind, 'entrance', 'fade-in → entrance');
+    eq(SlideFlow.resolvePreset('slide-in-left', document.body).keyframes[0].transform, 'translate(-120px, 0)', 'slide-in-left 오프셋');
+    eq(SlideFlow.resolvePreset('slide-in-down', document.body).keyframes[0].transform, 'translate(0, -120px)', 'slide-in-down 오프셋');
+    eq(SlideFlow.resolvePreset('typewriter', document.body).kind, 'entrance', 'typewriter → entrance');
+    eq(SlideFlow.resolvePreset('zoom-out').kind, 'exit', 'zoom-out → exit');
+    eq(SlideFlow.resolvePreset('zoom-out').keyframes[1].opacity, 0, 'zoom-out 끝 opacity 0');
+    eq(SlideFlow.resolvePreset('pulse').kind, 'emphasis', 'pulse → emphasis');
+    eq(SlideFlow.resolvePreset('slide-in'), null, '방향 없는 slide-in 거부');
+    eq(SlideFlow.resolvePreset('fade-in-left'), null, '방향 붙은 fade-in 거부');
+    eq(SlideFlow.resolvePreset('bogus'), null, '알 수 없는 프리셋 null');
+
+    // ── 시퀀스 구성
+    var slides = document.querySelectorAll('#deck .sf-slide');
+    var s1 = SlideFlow.buildSteps(slides[0]);
+    eq(s1.length, 1, 's1: 단계 1개');
+    eq(s1[0].auto, true, 's1: 자동 재생 단계');
+    eq(s1[0].items.map(function (i) { return i.start; }), [0, 450], 's1: after-previous 시작 시각 (400 + 지연 50)');
+    var s2 = SlideFlow.buildSteps(slides[1]);
+    eq(s2.length, 3, 's2: 클릭 단계 3개');
+    eq(s2[0].auto, false, 's2: 첫 단계는 클릭');
+    eq(s2[0].items.map(function (i) { return i.start; }), [0, 100, 300], 's2: with(+100) / after(100+200) 시작 시각');
+    eq(SlideFlow.buildSteps(slides[2]).length, 0, 's3: 알 수 없는 프리셋은 건너뜀');
+
+    // ── 초기화와 스테이지
+    var deck = SlideFlow.init('#deck');
+    var root = $('deck');
+    var stage = root.querySelector(':scope > .sf-stage');
+    ok(!!stage, '.sf-stage 자동 생성');
+    eq(stage.querySelectorAll(':scope > .sf-slide').length, 3, '슬라이드가 stage 안으로 이동');
+    ok(SlideFlow.init(root) === deck, 'init 두 번 호출 시 같은 인스턴스');
+    eq(getComputedStyle(root.querySelector('.sf-notes')).display, 'none', '발표자 노트 숨김');
+
+    // 960x600 박스 → scale 0.5, 세로 레터박스 (600-540)/2 = 30
+    near(deck.state().scale, 0.5, 'contain 스케일 0.5');
+    var r = stage.getBoundingClientRect();
+    near(r.width, 960, 'transform: 화면 폭 960', 0.5);
+    near(r.top, 30, 'transform: 세로 가운데 정렬', 0.5);
+
+    // ── 네비게이션 (instant 시작 → s1 auto 단계 완료 상태)
+    eq(deck.state().index, 0, '시작 슬라이드 0');
+    eq(deck.state().step, 1, 's1: 자동 단계 완료');
+    ok(slides[0].classList.contains('sf-current'), 's1 current');
+    deck.next();                                      // s2 로
+    eq(deck.state().index, 1, 'next → 슬라이드 1');
+    ok(pending('b1') && pending('b2') && pending('b3') && !pending('b0'), 's2: 등장 요소만 대기 상태');
+    ok(!pending('b4'), '퇴장 요소는 처음부터 보임');
+    deck.next();                                      // 단계 1 재생 시작
+    ok(!pending('b1') && !pending('b2') && !pending('b3'), '단계 1: 세 요소 재생 시작');
+    ok($('b1').getAnimations().some(function (a) { return a.playState === 'running'; }), '단계 1: 애니메이션 실행 중');
+    deck.next();                                      // 실행 중이면 끝까지 건너뛰기만
+    eq(deck.state().step, 1, '재생 중 next 는 건너뛰기만 (단계 유지)');
+    ok($('b1').getAnimations().every(function (a) { return a.playState === 'finished'; }), '건너뛰기 후 애니메이션 완료');
+    deck.next();                                      // 단계 2: fade-out
+    deck.next();                                      // 건너뛰기
+    ok($('b4').classList.contains('sf-gone'), '퇴장 완료 → sf-gone');
+    deck.prev();                                      // 단계 2 되돌림
+    eq(deck.state().step, 1, 'prev → 단계 1');
+    ok(!$('b4').classList.contains('sf-gone') && !pending('b1'), 'prev: 퇴장 취소, 등장 유지');
+    deck.prev();
+    deck.prev();                                      // 단계 0 → 이전 슬라이드 끝 상태
+    eq(deck.state().index, 0, 'prev 끝 → 이전 슬라이드');
+    eq(deck.state().step, 1, '이전 슬라이드는 끝 상태');
+    ok(!pending('a1') && !pending('a2'), 's1 요소 보임');
+    deck.prev();
+    eq(deck.state().index, 0, '첫 슬라이드에서 prev 는 그대로');
+
+    deck.goTo(1, { atEnd: true, instant: true });
+    eq(deck.state().step, 3, 'goTo atEnd → 모든 단계 완료');
+    deck.render(1, 1);
+    eq([deck.state().index, deck.state().step], [1, 1], 'render(1,1)');
+    ok(!pending('b3') && !$('b4').classList.contains('sf-gone'), 'render: 단계 1 상태');
+    deck.last();
+    eq(deck.state().index, 2, 'last');
+    deck.next();
+    eq(deck.state().index, 2, '마지막 슬라이드에서 next 는 그대로');
+
+    // ── 이벤트
+    var got = null;
+    root.addEventListener('sf:slidechange', function (e) { got = e.detail; });
+    deck.first();
+    eq(got && got.index, 0, 'sf:slidechange 이벤트');
+
+    // ── 스케일 모드: zoom / units 도 같은 화면 위치에 놓이는지
+    ['zoom', 'units'].forEach(function (mode) {
+      deck.destroy();
+      root.removeAttribute('data-scale-mode');
+      var d = SlideFlow.init(root, { scaleMode: mode });
+      var rr = stage.getBoundingClientRect();
+      near(rr.left, 0, mode + ': left 0', 0.5);
+      near(rr.top, 30, mode + ': top 30', 0.5);
+      near(rr.width, 960, mode + ': 폭 960', 0.5);
+      near(rr.height, 540, mode + ': 높이 540', 0.5);
+      deck = d;
+    });
+    eq(root.style.getPropertyValue('--sf-u'), '0.5px', 'units: --sf-u 설정');
+  } catch (e) {
+    results.push('FAIL 예외: ' + e.message + '\n' + e.stack);
+  }
+
+  var fails = results.filter(function (l) { return l.indexOf('FAIL') === 0; }).length;
+  document.title = fails ? 'FAIL ' + fails + '/' + results.length : 'PASS ' + results.length;
+  $('out').textContent = document.title + '\n' + results.join('\n');
+})();
+</script>
+</body>
+</html>
