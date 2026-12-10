@@ -13,11 +13,13 @@ import "../../../runtime/effects/motion.js";
 import "../../../runtime/effects/text.js";
 import "../../../runtime/effects/transitions3d.js";
 import "../../../runtime/effects/model3d.js";
+import "../../../runtime/effects/interact.js";
 import "../../../runtime/effects/ambient.css";
 import "../../../runtime/effects/motion.css";
 import "../../../runtime/effects/text.css";
 import "../../../runtime/effects/transitions3d.css";
 import "../../../runtime/effects/model3d.css";
+import "../../../runtime/effects/interact.css";
 
 interface SlideFlowFxApi {
   attach(deck: HTMLElement): void;

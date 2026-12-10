@@ -314,6 +314,9 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
             _ => super::effects::element_fx(fx, &mut fx_attrs, &mut css, &mut classes),
         }
     }
+    if el.start_hidden {
+        classes.push("sf-int-hidden");
+    }
     let _ = write!(
         out,
         "<div class=\"{}\" data-el-id=\"{}\" style=\"{}\"",
@@ -322,6 +325,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         esc_attr(&css)
     );
     out.push_str(&fx_attrs);
+    push_interactions(out, el);
     // data-anim* 단일 속성 = 요소에서 가장 먼저 재생되는 애니메이션 (하위 호환).
     // 2개 이상이면 data-anims 에 전체 목록(JSON)을 더 넣고, 런타임은 그쪽을 우선한다.
     if let Some((ai, a)) = el.animations.iter().enumerate().min_by_key(|(i, _)| seq[*i]) {
@@ -995,6 +999,23 @@ fn sound_name(s: TransitionSound) -> &'static str {
     }
 }
 
+/// 인터랙션: data-int (JSON). 키보드로도 쓰도록 초점을 받고, 클릭 동작이 있으면 버튼 역할.
+/// 클릭이 슬라이드 넘김으로 새지 않게 data-noadvance.
+fn push_interactions(out: &mut String, el: &Element) {
+    if el.start_hidden {
+        out.push_str(" data-int-hidden");
+    }
+    let list: Vec<&Interaction> = el.interactions.iter().filter(|i| i.action.is_valid()).collect();
+    if list.is_empty() {
+        return;
+    }
+    let json = serde_json::to_string(&list).unwrap_or_default();
+    let _ = write!(out, " data-int=\"{}\" data-noadvance tabindex=\"0\"", esc_attr(&json));
+    if list.iter().any(|i| i.trigger == InteractionTrigger::Click) {
+        out.push_str(" role=\"button\"");
+    }
+}
+
 fn anim_name(p: AnimPreset) -> &'static str {
     match p {
         AnimPreset::FadeIn => "fade-in",
@@ -1222,6 +1243,8 @@ mod tests {
             effects: vec![],
             animations: vec![],
             content,
+            interactions: vec![],
+            start_hidden: false,
         });
         doc
     }

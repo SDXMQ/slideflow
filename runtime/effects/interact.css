@@ -1,0 +1,24 @@
+/* SlideFlow effects — interact (MIT). 처음에 숨긴 요소는 쇼·내보낸 HTML 에서만 숨긴다 (편집 화면은 .sf-deck 밖) */
+.sf-deck .sf-int-hidden {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+.sf-deck .sf-int-fade {
+  transition: opacity 0.3s ease, visibility 0.3s;
+}
+.sf-deck [data-int][role='button'] {
+  cursor: pointer;
+}
+.sf-deck [data-int]:focus {
+  outline: none;
+}
+.sf-deck [data-int]:focus-visible {
+  outline: calc(3px / var(--sf-scale, 1)) solid #3b82f6;
+  outline-offset: calc(3px / var(--sf-scale, 1));
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-deck .sf-int-fade {
+    transition: none;
+  }
+}

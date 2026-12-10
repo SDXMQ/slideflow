@@ -134,6 +134,25 @@ export interface Element {
   effects: Effect[];
   animations: Animation[];
   content: Content;
+  /** 클릭·마우스 올리기 동작 (쇼·내보낸 HTML) */
+  interactions?: Interaction[];
+  /** 처음에 숨겨 두고 인터랙션으로 보인다 */
+  startHidden?: boolean;
+}
+
+export type InteractionTrigger = "click" | "hover";
+export type InteractionAction =
+  | { type: "show"; targets: Id[] }
+  | { type: "hide"; targets: Id[] }
+  | { type: "toggle"; targets: Id[] }
+  | { type: "play"; target: Id; preset: AnimPreset }
+  | { type: "goToSlide"; slideId: Id }
+  | { type: "nextSlide" }
+  | { type: "prevSlide" }
+  | { type: "openLink"; url: string };
+export interface Interaction {
+  trigger: InteractionTrigger;
+  action: InteractionAction;
 }
 
 export interface Style {
@@ -482,6 +501,7 @@ export type Command =
   | { type: "setSlideAmbient"; slideId: Id; ambient?: AmbientEffect | null }
   | { type: "setContent"; elementId: Id; content: Content }
   | { type: "setFonts"; fonts: DocFont[] }
+  | { type: "setInteractions"; elementId: Id; interactions: Interaction[]; startHidden: boolean }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

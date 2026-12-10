@@ -5,6 +5,9 @@ import {
   ArrowUp,
   Ban,
   ChevronsDown,
+  CircleHelp,
+  MousePointerClick,
+  PanelTop,
   ChevronsUp,
   Eye,
   ListOrdered,
@@ -33,6 +36,7 @@ import { previewAnimations } from "../../slideshow/preview.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonRow, RibbonSelect, RibbonStack } from "../components.tsx";
 import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
+import { insertQuiz, insertTabs } from "../../interaction/interact.ts";
 
 /** 방향 접미사별 이름. 런타임에서 slide-out-x 는 slide-in-x 를 거꾸로 재생한다 */
 const DIRS: { suffix: string; in: string; out: string; inIcon: LucideIcon; outIcon: LucideIcon }[] = [
@@ -209,6 +213,20 @@ function AnimationsTab() {
           <span className="sfx-label">애니메이션 순서 바꾸기</span>
           <RibbonButton icon={ChevronsUp} label="앞으로 이동" disabled={!a} onClick={() => moveTarget(-1)} />
           <RibbonButton icon={ChevronsDown} label="뒤로 이동" disabled={!a} onClick={() => moveTarget(1)} />
+        </RibbonStack>
+      </RibbonGroup>
+      <RibbonGroup label="인터랙션">
+        <RibbonButton
+          size="large"
+          icon={MousePointerClick}
+          label="인터랙션"
+          title="누르거나 마우스를 올리면 보이기·숨기기, 효과 재생, 슬라이드 이동, 링크"
+          active={pane === "interaction"}
+          onClick={() => editor().toggleRightPane("interaction")}
+        />
+        <RibbonStack>
+          <RibbonButton icon={PanelTop} label="탭 넣기" onClick={() => void insertTabs()} />
+          <RibbonButton icon={CircleHelp} label="퀴즈 넣기" onClick={() => void insertQuiz()} />
         </RibbonStack>
       </RibbonGroup>
       <ElementMotionGroup />

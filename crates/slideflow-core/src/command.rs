@@ -144,6 +144,12 @@ pub enum Command {
     SetFonts {
         fonts: Vec<crate::model::DocFont>,
     },
+    /// 요소의 인터랙션 목록과 "처음에 숨기기" 교체.
+    SetInteractions {
+        element_id: Id,
+        interactions: Vec<crate::model::Interaction>,
+        start_hidden: bool,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -419,6 +425,25 @@ impl Command {
                 }
                 let old = std::mem::replace(&mut doc.fonts, fonts);
                 SetFonts { fonts: old }
+            }
+            SetInteractions {
+                element_id,
+                interactions,
+                start_hidden,
+            } => {
+                if interactions.len() > 50 || interactions.iter().any(|i| !i.action.is_valid()) {
+                    return Err(Error::Invalid(
+                        "인터랙션이 너무 많거나 링크가 올바르지 않습니다 (http·https·mailto 만)".into(),
+                    ));
+                }
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.interactions, interactions);
+                let old_hidden = std::mem::replace(&mut el.start_hidden, start_hidden);
+                SetInteractions {
+                    element_id,
+                    interactions: old,
+                    start_hidden: old_hidden,
+                }
             }
         })
     }

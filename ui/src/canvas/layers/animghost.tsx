@@ -11,6 +11,7 @@ const DEFAULT_SIZE = { width: 1920, height: 1080 };
  * 애니메이션 표·움직임을 캔버스에 보여 준다.
  * - 표의 행에 마우스를 올린 요소에 테두리
  * - "움직이기" 도착 상태를 점선 상자와 클릭 번호로 (선택 요소, 녹화 중이면 모든 요소)
+ * - 인터랙션으로 처음에 숨긴 요소는 회색 점선과 "처음에 숨김"
  * - 표나 목록에서 고른 움직임은 상자를 끌어 옮기고, 모서리를 끌어 크기를 바꾼다 (직접 편집)
  */
 function AnimGhostLayer({ scale, toStage }: CanvasLayerProps) {
@@ -35,7 +36,8 @@ function AnimGhostLayer({ scale, toStage }: CanvasLayerProps) {
     (it) => it.anim.preset === "move-to" && it.anim.to && (recording || selection.includes(it.elementId) || (sel && sel.elementId === it.elementId)),
   );
   const hovered = hover ? slide.elements.find((e) => e.id === hover) : undefined;
-  if (!moves.length && !hovered) return null;
+  const hiddenEls = slide.elements.filter((e) => e.startHidden);
+  if (!moves.length && !hovered && !hiddenEls.length) return null;
 
   const sw = 2 / scale;
   const chains = new Map<string, [number, number][]>();
@@ -104,6 +106,14 @@ function AnimGhostLayer({ scale, toStage }: CanvasLayerProps) {
             transform={`rotate(${hovered.frame.rotation} ${hovered.frame.x + hovered.frame.w / 2} ${hovered.frame.y + hovered.frame.h / 2})`}
           />
         )}
+        {hiddenEls.map((e) => (
+          <g key={e.id} className="ag-hidden" transform={`rotate(${e.frame.rotation} ${e.frame.x + e.frame.w / 2} ${e.frame.y + e.frame.h / 2})`}>
+            <rect x={e.frame.x} y={e.frame.y} width={e.frame.w} height={e.frame.h} strokeWidth={sw / 2} strokeDasharray={`${3 / scale} ${3 / scale}`} />
+            <text x={e.frame.x + 4 / scale} y={e.frame.y - 4 / scale} fontSize={11 / scale}>
+              처음에 숨김
+            </text>
+          </g>
+        ))}
         {[...chains.values()].map((c, i) => (
           <polyline key={i} className="ag-chain" points={c.map((p) => p.join(",")).join(" ")} strokeWidth={sw} strokeDasharray={`${6 / scale} ${5 / scale}`} />
         ))}

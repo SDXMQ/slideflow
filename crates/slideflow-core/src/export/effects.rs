@@ -55,6 +55,11 @@ pub const MODEL3D: FxModule = FxModule {
     js: fx_file!("model3d.js"),
     css: fx_file!("model3d.css"),
 };
+pub const INTERACT: FxModule = FxModule {
+    name: "interact",
+    js: fx_file!("interact.js"),
+    css: fx_file!("interact.css"),
+};
 pub const TRANSITIONS3D: FxModule = FxModule {
     name: "transitions3d",
     js: fx_file!("transitions3d.js"),
@@ -65,6 +70,7 @@ pub const TRANSITIONS3D: FxModule = FxModule {
 pub fn used_modules(doc: &Presentation) -> Vec<&'static FxModule> {
     let (mut ambient, mut scene3d, mut motion, mut text, mut trans) = (false, false, false, false, false);
     let mut model = false;
+    let mut interact = false;
     for s in &doc.slides {
         if let Some(a) = &s.ambient {
             ambient = true;
@@ -75,6 +81,7 @@ pub fn used_modules(doc: &Presentation) -> Vec<&'static FxModule> {
             TransitionKind::Morph | TransitionKind::Cube | TransitionKind::Flip3d | TransitionKind::Tilt
         );
         model |= s.elements.iter().any(|e| matches!(e.content, Content::Model3d(_)));
+        interact |= s.elements.iter().any(|e| e.start_hidden || !e.interactions.is_empty());
         for fx in s.elements.iter().flat_map(|e| &e.effects) {
             match fx {
                 Effect::Motion { .. }
@@ -94,6 +101,7 @@ pub fn used_modules(doc: &Presentation) -> Vec<&'static FxModule> {
         (text, &TEXT),
         (trans, &TRANSITIONS3D),
         (model, &MODEL3D),
+        (interact, &INTERACT),
     ]
     .into_iter()
     .filter_map(|(on, m)| on.then_some(m))

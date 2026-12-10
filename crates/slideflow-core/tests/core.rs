@@ -28,6 +28,8 @@ fn text_el(t: &str) -> Element {
             }],
             ..Default::default()
         }),
+        interactions: vec![],
+        start_hidden: false,
     }
 }
 
@@ -345,6 +347,8 @@ fn html_roundtrip_restores_document_and_assets() {
                 asset_id: "a1".into(),
                 alt: "로고".into(),
             },
+            interactions: vec![],
+            start_hidden: false,
         },
     }
     .apply(&mut doc)
@@ -662,6 +666,61 @@ fn move_to_animation_exports_target_and_roundtrips() {
 }
 
 #[test]
+fn interactions_export_keyboard_attrs_and_reject_script_links() {
+    let mut ed = Editor::new(sample::demo());
+    let slide = ed.doc().slides[0].clone();
+    let (button, target) = (slide.elements[0].id.clone(), slide.elements[1].id.clone());
+    ed.apply(Command::SetInteractions {
+        element_id: button.clone(),
+        interactions: vec![Interaction {
+            trigger: InteractionTrigger::Click,
+            action: InteractionAction::Show {
+                targets: vec![target.clone()],
+            },
+        }],
+        start_hidden: false,
+    })
+    .unwrap();
+    ed.apply(Command::SetInteractions {
+        element_id: target.clone(),
+        interactions: vec![],
+        start_hidden: true,
+    })
+    .unwrap();
+    // 스크립트 링크는 거절
+    assert!(
+        ed.apply(Command::SetInteractions {
+            element_id: button.clone(),
+            interactions: vec![Interaction {
+                trigger: InteractionTrigger::Hover,
+                action: InteractionAction::OpenLink {
+                    url: "javascript:alert(1)".into()
+                },
+            }],
+            start_hidden: false,
+        })
+        .is_err()
+    );
+    let out = html::render_deck(ed.doc(), &NoAssets, &ExportOptions::default());
+    assert!(out.contains(
+        "data-int=\"[{&quot;trigger&quot;:&quot;click&quot;,&quot;action&quot;:{&quot;type&quot;:&quot;show&quot;,&quot;targets&quot;:"
+    ));
+    assert!(out.contains("data-noadvance tabindex=\"0\" role=\"button\""));
+    assert!(out.contains("sf-int-hidden") && out.contains(" data-int-hidden"));
+    assert!(out.contains("SlideFlow effects — interact"));
+    // 편집 화면 조각에는 런타임 모듈이 없고, 숨김은 .sf-deck 안에서만 (CSS)
+    let json = serde_json::to_string(ed.doc()).unwrap();
+    assert!(json.contains("\"startHidden\":true"));
+    assert!(ed.undo() && ed.undo());
+    assert!(
+        ed.doc().slides[0]
+            .elements
+            .iter()
+            .all(|e| e.interactions.is_empty() && !e.start_hidden)
+    );
+}
+
+#[test]
 fn export_transition_hidden_multi_anim_and_theme() {
     let mut doc = sample::demo();
     doc.show.loop_until_esc = true;
@@ -761,6 +820,8 @@ fn set_content_replaces_table_and_rejects_kind_change() {
         effects: vec![],
         animations: vec![],
         content: Content::Table(TableContent::new(2, 2)),
+        interactions: vec![],
+        start_hidden: false,
     };
     ed.apply(Command::InsertElement {
         slide_id,
@@ -830,6 +891,8 @@ fn model3d_export_carries_model_once_and_roundtrips() {
             effects: vec![],
             animations: vec![],
             content: content.clone(),
+            interactions: vec![],
+            start_hidden: false,
         });
     }
     let out = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());

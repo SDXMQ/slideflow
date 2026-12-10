@@ -2742,3 +2742,47 @@ body.format-painter .canvas-viewport {
   background: rgb(220 38 38 / 0.9);
   color: #fff;
 }
+
+/* 인터랙션 창 */
+.int-check {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 4px 0 8px;
+}
+.int-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 6px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.int-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.int-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 160px;
+  overflow: auto;
+}
+.int-targets label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ag-hidden rect {
+  fill: none;
+  stroke: #9ca3af;
+}
+.ag-hidden text {
+  fill: #6b7280;
+}

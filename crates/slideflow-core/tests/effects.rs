@@ -26,6 +26,8 @@ fn text_el(text: &str, effects: Vec<Effect>) -> Element {
             }],
             ..Default::default()
         }),
+        interactions: vec![],
+        start_hidden: false,
     }
 }
 

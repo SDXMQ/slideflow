@@ -83,6 +83,8 @@ pub fn demo() -> Presentation {
                 effects: vec![],
                 animations: vec![],
                 content: Content::Shape { shape: ShapeKind::Ellipse },
+                interactions: vec![],
+                start_hidden: false,
             },
             Element {
                 id: ids[1].clone(),
@@ -108,6 +110,8 @@ pub fn demo() -> Presentation {
                 }],
                 animations: vec![anim(AnimPreset::ZoomIn, AnimTrigger::AfterPrevious, 0)],
                 content: Content::Shape { shape: ShapeKind::Rect },
+                interactions: vec![],
+                start_hidden: false,
             },
             Element {
                 id: ids[2].clone(),
@@ -128,6 +132,8 @@ pub fn demo() -> Presentation {
                     vec![para(vec![styled("SlideFlow", 140.0, "#ffffff", true)], TextAlign::Left)],
                     VerticalAlign::Middle,
                 ),
+                interactions: vec![],
+                start_hidden: false,
             },
             Element {
                 id: ids[3].clone(),
@@ -151,6 +157,8 @@ pub fn demo() -> Presentation {
                     )],
                     VerticalAlign::Top,
                 ),
+                interactions: vec![],
+                start_hidden: false,
             },
         ];
     }
@@ -180,6 +188,8 @@ pub fn demo() -> Presentation {
                 vec![para(vec![styled("쉬운 애니메이션", 88.0, "#0f172a", true)], TextAlign::Left)],
                 VerticalAlign::Middle,
             ),
+            interactions: vec![],
+            start_hidden: false,
         },
         Element {
             id: ids[5].clone(),
@@ -219,6 +229,8 @@ pub fn demo() -> Presentation {
                 .collect(),
                 VerticalAlign::Middle,
             ),
+            interactions: vec![],
+            start_hidden: false,
         },
     ];
     p.slides.push(slide2);

@@ -733,6 +733,10 @@
       }
     };
 
+    /** data-slide-id 로 이동 (숨긴 슬라이드는 목록에 없어 무시) */
+    this.goToId = function (id) {
+      for (var k = 0; k < slides.length; k++) if (slides[k].getAttribute('data-slide-id') === id) return self.goTo(k);
+    };
     this.first = function () { self.goTo(0); };
     this.last = function () { self.goTo(slides.length - 1); };
     this.layout = layout;

@@ -356,6 +356,74 @@ pub struct Element {
     #[serde(default)]
     pub animations: Vec<Animation>,
     pub content: Content,
+    /// 클릭·마우스 올리기로 실행하는 동작 (슬라이드 쇼·내보낸 HTML)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<Interaction>,
+    /// 처음에는 숨겨 두고 인터랙션으로 보여 준다 (편집 화면에는 보인다)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub start_hidden: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum InteractionTrigger {
+    #[default]
+    Click,
+    /// 마우스를 올리거나 키보드 초점이 오면 실행, 떠나면 되돌린다 (보이기·숨기기·바꾸기)
+    Hover,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Interaction {
+    #[serde(default)]
+    pub trigger: InteractionTrigger,
+    pub action: InteractionAction,
+}
+
+/// 인터랙션 동작. 대상은 같은 슬라이드의 요소 id.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum InteractionAction {
+    Show {
+        targets: Vec<Id>,
+    },
+    Hide {
+        targets: Vec<Id>,
+    },
+    Toggle {
+        targets: Vec<Id>,
+    },
+    /// 대상에 애니메이션 효과 하나 재생 (등장이면 보이고, 퇴장이면 끝나고 숨긴다)
+    Play {
+        target: Id,
+        preset: AnimPreset,
+    },
+    GoToSlide {
+        slide_id: Id,
+    },
+    NextSlide,
+    PrevSlide,
+    /// http(s)·mailto 만 연다
+    OpenLink {
+        url: String,
+    },
+}
+
+impl InteractionAction {
+    pub fn is_valid(&self) -> bool {
+        match self {
+            Self::Show { targets } | Self::Hide { targets } | Self::Toggle { targets } => targets.len() <= 200,
+            Self::OpenLink { url } => url.len() <= 2000 && safe_link(url),
+            _ => true,
+        }
+    }
+}
+
+/// 열어도 되는 링크 (스크립트 URL 막기)
+pub fn safe_link(url: &str) -> bool {
+    let u = url.trim().to_ascii_lowercase();
+    u.starts_with("https://") || u.starts_with("http://") || u.starts_with("mailto:")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

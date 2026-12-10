@@ -154,6 +154,8 @@ mod tests {
                 asset_id: a.id.clone(),
                 alt: String::new(),
             },
+            interactions: vec![],
+            start_hidden: false,
         });
 
         let r = OptimizedImages::new(&doc, &store, 85.0);
