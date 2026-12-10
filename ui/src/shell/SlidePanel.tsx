@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, EyeOff, Plus, Trash2 } from "lucide-react";
 import { addSlide, deleteSlides, duplicateSlide, moveSlide } from "../editor/actions.ts";
 import { editor, useEditor } from "../editor/store.ts";
 import { ContextMenu, type ContextMenuState } from "./ContextMenu.tsx";
 import { SlideThumb } from "./SlideThumb.tsx";
+import { MemoBadge } from "../panes/memos.tsx";
 
 const THUMB_W = 168;
 
@@ -40,7 +41,7 @@ export function SlidePanel() {
       {doc.slides.map((s, i) => (
         <div
           key={s.id}
-          className={`thumb-row${dropIndex === i ? " drop-before" : ""}${dropIndex === i + 1 && i === doc.slides.length - 1 ? " drop-after" : ""}`}
+          className={`thumb-row${s.hidden ? " sf-thumb-hidden" : ""}${dropIndex === i ? " drop-before" : ""}${dropIndex === i + 1 && i === doc.slides.length - 1 ? " drop-after" : ""}`}
           draggable
           onDragStart={(e) => {
             setDragId(s.id);
@@ -77,11 +78,19 @@ export function SlidePanel() {
                 { label: "새 슬라이드", icon: Plus, onClick: () => addSlide() },
                 { label: "슬라이드 복제", icon: Copy, onClick: () => duplicateSlide(s.id) },
                 { label: "슬라이드 삭제", icon: Trash2, onClick: () => deleteSlides([s.id]), disabled: doc.slides.length <= 1 },
+                {
+                  label: s.hidden ? "슬라이드 숨기기 해제" : "슬라이드 숨기기",
+                  icon: EyeOff,
+                  onClick: () => editor().apply({ type: "setSlideHidden", slideId: s.id, hidden: !s.hidden }),
+                },
               ],
             });
           }}
         >
-          <span className="thumb-num">{i + 1}</span>
+          <span className="thumb-num">
+            {i + 1}
+            <MemoBadge slideId={s.id} />
+          </span>
           <div className={`thumb${s.id === current ? " is-current" : ""}`}>
             <SlideThumb html={html[s.id] ?? ""} width={THUMB_W} stageW={size.width} stageH={size.height} />
           </div>
