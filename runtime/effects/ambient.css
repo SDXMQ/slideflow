@@ -82,3 +82,7 @@
 .sf-ambient.sf-amb-run > .sf-ambient-static {
   display: none;
 }
+/* 불투명한 앰비언트 아래 슬라이드 배경이 스케일 경계에서 비치지 않게 */
+.sf-slide:has(> .sf-ambient:is([data-ambient="gradient"], [data-ambient="aurora"], [data-ambient="mesh"], [data-ambient="stars"], [data-ambient="shapes3d"], [data-ambient="particles3d"])) {
+  background: transparent !important;
+}
