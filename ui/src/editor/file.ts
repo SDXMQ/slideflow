@@ -17,7 +17,8 @@ function setInfo(info: FileInfo) {
   useEditor.setState({ fileInfo: info });
 }
 
-async function afterLoad(info: FileInfo) {
+/** 코어가 문서를 바꾼 뒤 화면 상태를 맞춘다 (열기·새로 만들기·복구) */
+export async function applyLoaded(info: FileInfo) {
   setInfo(info);
   useEditor.setState({ currentSlideId: null, selection: [], editingTextId: null });
   await editor().refresh();
@@ -36,15 +37,19 @@ export async function loadFileInfo() {
 
 export async function newDocument() {
   if (!hasBackend || !(await confirmDiscard())) return;
-  await afterLoad(await invoke<FileInfo>("new_document"));
+  await applyLoaded(await invoke<FileInfo>("new_document"));
 }
 
 export async function openDocument() {
   if (!hasBackend || !(await confirmDiscard())) return;
   const path = await open({ multiple: false, directory: false, filters: [{ name: "SlideFlow 파일", extensions: ["sflow", "html", "htm"] }, SFLOW, HTML] });
-  if (typeof path !== "string") return;
+  if (typeof path === "string") await openDocumentAt(path);
+}
+
+/** 경로의 문서를 연다 (대화상자 없이: 파일 연결·복구 등) */
+export async function openDocumentAt(path: string) {
   try {
-    await afterLoad(await invoke<FileInfo>("open_document", { path }));
+    await applyLoaded(await invoke<FileInfo>("open_document", { path }));
   } catch (e) {
     editor().setError(String(e));
   }

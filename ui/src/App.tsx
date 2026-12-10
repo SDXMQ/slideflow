@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import { Canvas } from "./canvas/Canvas.tsx";
 import { loadFileInfo } from "./editor/file.ts";
+import { startSession } from "./editor/session.ts";
 import { useGlobalShortcuts } from "./editor/shortcuts.ts";
 import { editor, useEditor } from "./editor/store.ts";
 import { api, hasBackend } from "./ipc.ts";
@@ -35,6 +36,7 @@ export function App() {
       .catch((e) => editor().setError(String(e)));
     editor().refresh();
     loadFileInfo().catch(() => {});
+    return startSession();
   }, []);
 
   useEffect(() => {

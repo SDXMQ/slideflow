@@ -4,9 +4,15 @@
   "version": "0.0.1",
   "identifier": "app.slideflow.desktop",
   "build": {
-    "beforeDevCommand": { "script": "npm run dev", "cwd": "../ui" },
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../ui"
+    },
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": { "script": "npm run build", "cwd": "../ui" },
+    "beforeBuildCommand": {
+      "script": "npm run build",
+      "cwd": "../ui"
+    },
     "frontendDist": "../ui/dist"
   },
   "app": {
@@ -27,7 +33,26 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+    "targets": [
+      "msi",
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "sflow"
+        ],
+        "name": "SlideFlow 프레젠테이션",
+        "description": "SlideFlow 프레젠테이션",
+        "role": "Editor",
+        "mimeType": "application/x-slideflow"
+      }
+    ]
   }
 }

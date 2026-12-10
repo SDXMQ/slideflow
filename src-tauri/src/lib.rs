@@ -3,11 +3,13 @@
 
 mod commands;
 mod file_commands;
+mod session;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use slideflow_core::{Editor, MemoryAssets, sample};
+use tauri::{Emitter, Manager};
 
 /// 앱 전체에서 공유하는 편집 상태. 영속 상태의 단일 원본 (DESIGN.md §3).
 pub struct AppState {
@@ -21,6 +23,8 @@ pub struct AppState {
 pub struct FileState {
     pub path: Option<PathBuf>,
     pub from_html: bool,
+    /// 시작 인자로 받은 파일 (파일 연결). 프런트가 한 번 가져간다.
+    pub startup: Option<PathBuf>,
 }
 
 impl AppState {
@@ -29,7 +33,10 @@ impl AppState {
             // 첫 실행 시 데모 덱을 연다. 파일 열기는 M1b에서 추가.
             editor: Mutex::new(Editor::new(sample::demo())),
             assets: Mutex::new(MemoryAssets::default()),
-            file: Mutex::new(FileState::default()),
+            file: Mutex::new(FileState {
+                startup: session::startup_arg(),
+                ..FileState::default()
+            }),
         }
     }
 }
@@ -39,6 +46,24 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new())
+        // 저장하지 않은 변경이 있으면 닫기를 막고 프런트에 묻게 한다 (저장/버리기/취소 뒤 quit_app)
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let dirty = window
+                    .state::<AppState>()
+                    .editor
+                    .lock()
+                    .map(|ed| ed.is_dirty())
+                    .unwrap_or(false);
+                if dirty {
+                    api.prevent_close();
+                    let _ = window.emit("sf:close-requested", ());
+                } else {
+                    // 저장할 것이 없으니 복구본도 필요 없다
+                    let _ = session::clear_recovery(window.app_handle().clone());
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::get_document,
@@ -55,6 +80,12 @@ pub fn run() {
             file_commands::export_html,
             commands::add_asset,
             commands::render_show_deck,
+            session::autosave,
+            session::recovery_info,
+            session::restore_recovery,
+            session::clear_recovery,
+            session::startup_path,
+            session::quit_app,
         ])
         .run(tauri::generate_context!())
         .expect("SlideFlow 실행 중 오류");

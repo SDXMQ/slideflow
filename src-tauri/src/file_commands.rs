@@ -20,18 +20,18 @@ type IpcResult<T> = Result<T, String>;
 /// 현재 문서의 파일 정보.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FileInfo {
+pub(crate) struct FileInfo {
     /// 저장된 .sflow 경로 (없으면 아직 저장 안 함)
     path: Option<String>,
     /// HTML 에서 연 문서면 true (이미지가 압축본일 수 있음, DESIGN §5)
     from_html: bool,
 }
 
-fn lock<T>(m: &std::sync::Mutex<T>) -> IpcResult<std::sync::MutexGuard<'_, T>> {
+pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> IpcResult<std::sync::MutexGuard<'_, T>> {
     m.lock().map_err(|_| "상태 잠금 실패".to_string())
 }
 
-fn info(state: &AppState) -> IpcResult<FileInfo> {
+pub(crate) fn info(state: &AppState) -> IpcResult<FileInfo> {
     let file = lock(&state.file)?;
     Ok(FileInfo {
         path: file.path.as_ref().map(|p| p.display().to_string()),
@@ -79,7 +79,7 @@ pub fn open_document(state: State<'_, AppState>, path: String) -> IpcResult<File
 
 /// `.sflow` 저장. path 가 없으면 마지막 경로에 저장, 그것도 없으면 "NO_PATH" 오류.
 #[tauri::command]
-pub fn save_document(state: State<'_, AppState>, path: Option<String>) -> IpcResult<FileInfo> {
+pub fn save_document(app: tauri::AppHandle, state: State<'_, AppState>, path: Option<String>) -> IpcResult<FileInfo> {
     let target = match path {
         Some(p) => with_ext(PathBuf::from(p), sflow::EXTENSION),
         None => lock(&state.file)?.path.clone().ok_or("NO_PATH")?,
@@ -102,6 +102,8 @@ pub fn save_document(state: State<'_, AppState>, path: Option<String>) -> IpcRes
         file.path = Some(target);
         file.from_html = false;
     }
+    // 저장했으니 복구본은 낡았다
+    let _ = crate::session::clear_recovery(app);
     info(&state)
 }
 
