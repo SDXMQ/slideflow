@@ -36,9 +36,25 @@ core의 HTML 내보내기는 이 두 파일을 **이 경로 그대로** 읽어 �
 | 항목 | 값 |
 |---|---|
 | 등장 프리셋 | `fade-in`, `slide-in-left\|right\|up\|down`, `zoom-in`, `blur-in`, `typewriter` |
-| 퇴장/강조 (런타임 추가분) | `fade-out`, `slide-out-*`, `zoom-out`, `blur-out`, `typewriter-out` / `pulse`, `shake`, `glow` |
+| 퇴장/강조 | `fade-out`, `slide-out-*`, `zoom-out`, `blur-out`, `typewriter-out` / `pulse`, `shake`, `glow`, `spin`, `grow` |
 | 트리거 | `on-click`(새 클릭 단계), `with-previous`(직전과 동시), `after-previous`(직전이 끝난 뒤) |
-| 전환 | `none`, `fade`, `slide`, `zoom` (`data-transition-easing` 선택) |
+| 전환 | `none`, `fade`, `slide`(밀어내기), `zoom`, `wipe`, `cover`, `reveal`, `flip`, `blur` (`data-transition-easing` 선택) |
+
+### 계약 확장 (v0.0.2, 모두 선택 — 없으면 v0.0.1과 같게 동작)
+
+| 위치 | 속성 | 의미 |
+|---|---|---|
+| `.sf-deck` | `data-loop="true"` | 마지막 슬라이드 다음에 처음으로 (Esc 까지 반복). 없으면 끝에서 `sf:end` 이벤트 |
+| `.sf-slide` | `data-hidden="true"` | 숨긴 슬라이드. 탐색 목록에서 빠진다 (DOM과 소스 JSON에는 남음) |
+| `.sf-slide` | `data-transition-direction` | 새 슬라이드가 들어오는 쪽: `from-right`(기본) `from-left` `from-bottom` `from-top`. 뒤로 가기면 반대. slide/cover/reveal/wipe/flip 에 적용 |
+| `.sf-slide` | `data-transition-sound` | `chime` `click` `whoosh` `pop` `bell` — WebAudio 로 합성 (음원 파일 없음) |
+| `.sf-slide` | `data-advance-click="false"` | 마우스 클릭으로 넘기지 않음 (키보드는 동작) |
+| `.sf-slide` | `data-advance-after="ms"` | 슬라이드 진입(전환·자동 단계 포함) 뒤, 그리고 각 클릭 단계가 끝난 뒤 ms 가 지나면 자동으로 `next()` |
+| `.sf-el` | `data-anims='[…]'` | 요소 하나에 애니메이션 여러 개: `[{"preset","trigger","delay","duration","easing","order"}]`. 있으면 단일 `data-anim*` 보다 우선 |
+
+애니메이션 순서: core 는 슬라이드 안 모든 애니메이션을 (`Animation.order`, 요소 z 순서, 요소 안 인덱스) 로 정렬한 **순번**을
+`data-anim-order`(단일 속성, 요소에서 가장 먼저 재생되는 애니메이션) 와 `data-anims[].order` 에 넣는다. 런타임은 순번으로
+요소를 가로질러 정렬한다. 요소의 대기 상태(`sf-pending`)는 그 요소의 첫 애니메이션이 등장일 때만 붙는다.
 
 첫 `on-click` 이전의 `with/after-previous` 항목은 슬라이드에 들어올 때 자동 재생된다.
 `prefers-reduced-motion: reduce` 이면 전환과 애니메이션 없이 끝 상태로 바로 보인다.
@@ -67,9 +83,10 @@ core의 HTML 내보내기는 이 두 파일을 **이 경로 그대로** 읽어 �
 const deck = SlideFlow.init(el, { scaleMode: 'transform', keyboard: false, hash: false });
 deck.next(); deck.prev(); deck.goTo(2, { atEnd: true, instant: true });
 deck.render(slideIndex, stepsDone);   // 특정 단계 상태를 즉시 표시
-deck.state();                          // { index, step, steps, total, scale }
+deck.state();                          // { index, step, steps, total, scale, slideId }
+SlideFlow.init(el, { autoAdvance: false, sound: false, loop: true }); // 자동 넘김·소리 끄기, 반복
 deck.layout(); deck.destroy();
-el.addEventListener('sf:slidechange', e => e.detail);   // 그 밖에 sf:step, sf:layout
+el.addEventListener('sf:slidechange', e => e.detail);   // 그 밖에 sf:step, sf:layout, sf:end
 ```
 
 ## 테스트
