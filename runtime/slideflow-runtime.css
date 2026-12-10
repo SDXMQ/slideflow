@@ -333,3 +333,15 @@
   margin: 0;
   font-size: 1em;
 }
+/* 수식 (Content::Equation, MathML) */
+.sf-eq {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.sf-eq math {
+  margin: 0;
+  font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math;
+}

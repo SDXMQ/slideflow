@@ -296,3 +296,39 @@ impl DiagramContent {
         Ok(())
     }
 }
+
+// ---------- 수식 ----------
+
+/// 수식 (LaTeX 로 입력, 내보낼 때 MathML).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EquationContent {
+    pub latex: String,
+    /// 없으면 검정에 가까운 기본 글자색
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    #[serde(default = "eq_size")]
+    pub font_size: f32,
+    #[serde(default = "eq_align")]
+    pub align: TextAlign,
+}
+
+fn eq_align() -> TextAlign {
+    TextAlign::Center
+}
+
+fn eq_size() -> f32 {
+    48.0
+}
+
+impl EquationContent {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.latex.chars().count() > crate::latex::MAX_LATEX {
+            return Err(format!("수식은 {}자까지", crate::latex::MAX_LATEX));
+        }
+        if !(6.0..=300.0).contains(&self.font_size) {
+            return Err("글자 크기는 6~300px".into());
+        }
+        Ok(())
+    }
+}

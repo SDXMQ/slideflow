@@ -2434,3 +2434,23 @@ body.format-painter .canvas-viewport {
 .dg-pane select {
   flex: 1;
 }
+
+/* 수식 창 */
+.eq-input {
+  font-family: Consolas, "Cascadia Mono", monospace;
+}
+.eq-snips {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+}
+.eq-snips-wide {
+  grid-template-columns: repeat(3, 1fr);
+}
+.eq-snips .fmt-btn {
+  padding: 3px 2px;
+  font-size: 12px;
+}
+.eq-pane select {
+  flex: 1;
+}

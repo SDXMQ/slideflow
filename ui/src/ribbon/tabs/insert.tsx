@@ -25,7 +25,7 @@ import {
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { TablePicker } from "../insert/TablePicker.tsx";
-import { CHART_KINDS, DIAGRAM_LAYOUTS, insertChart, insertDiagram, insertTable } from "../../editor/objects.ts";
+import { CHART_KINDS, DIAGRAM_LAYOUTS, EQUATION_PRESETS, insertChart, insertDiagram, insertEquation, insertTable } from "../../editor/objects.ts";
 import { LAYOUTS, buildLayout } from "../../editor/layouts.ts";
 import { addSlide } from "../../editor/actions.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
@@ -327,7 +327,28 @@ function InsertTab() {
       </RibbonGroup>
 
       <RibbonGroup label="기호">
-        <RibbonButton size="large" icon={Sigma} label="수식" disabled title={SOON} />
+        <RibbonDropdown size="large" icon={Sigma} label="수식" disabled={!hasDoc} title="LaTeX 로 수식 삽입">
+          {(close) => [
+            <MenuItem
+              key="new"
+              label="새 수식"
+              onClick={() => {
+                close();
+                void insertEquation("");
+              }}
+            />,
+            ...EQUATION_PRESETS.map(([name, latex]) => (
+              <MenuItem
+                key={name}
+                label={name}
+                onClick={() => {
+                  close();
+                  void insertEquation(latex);
+                }}
+              />
+            )),
+          ]}
+        </RibbonDropdown>
         <RibbonDropdown size="large" icon={Omega} label="기호" disabled={!hasDoc} title="선택한 텍스트 상자 끝(없으면 새 텍스트 상자)에 기호 삽입">
           {(close) => (
             <div className="ins-symbols">

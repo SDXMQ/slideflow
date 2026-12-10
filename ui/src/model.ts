@@ -275,7 +275,16 @@ export type Content =
   | { type: "audio"; assetId: Id; media: MediaOptions }
   | ({ type: "table" } & TableContent)
   | ({ type: "chart" } & ChartContent)
-  | ({ type: "diagram" } & DiagramContent);
+  | ({ type: "diagram" } & DiagramContent)
+  | ({ type: "equation" } & EquationContent);
+
+/** 수식 (LaTeX, 내보낼 때 MathML) */
+export interface EquationContent {
+  latex: string;
+  color?: Color | null;
+  fontSize: number;
+  align: TextAlign;
+}
 
 export type DiagramLayout = "process" | "chevron" | "cycle" | "hierarchy" | "list" | "pyramid" | "funnel" | "venn" | "radial" | "timeline";
 export type DiagramPalette = "accent" | "gradient" | "colorful" | "outline";

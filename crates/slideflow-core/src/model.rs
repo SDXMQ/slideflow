@@ -684,6 +684,7 @@ pub enum Content {
     Table(TableContent),
     Chart(ChartContent),
     Diagram(DiagramContent),
+    Equation(EquationContent),
 }
 
 fn default_icon_stroke() -> f32 {

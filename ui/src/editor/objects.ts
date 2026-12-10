@@ -357,3 +357,74 @@ export function outlineToDiagram(text: string): DiagramContent["items"] {
     })
     .filter((i) => i.text !== "");
 }
+
+// ---------- 수식 ----------
+
+export async function insertEquation(latex = "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}") {
+  const content: ContentOf<"equation"> = { type: "equation", latex, fontSize: 56, align: "center" };
+  const id = await insertElement(newElement(content, centered(900, 220)));
+  if (id) openObjectPane("equation");
+}
+
+/** 수식 창 서식 단추: [이름, 넣을 LaTeX, 커서를 둘 위치(넣은 글 안 오프셋, 없으면 끝)] */
+export const EQUATION_SNIPPETS: { group: string; items: [string, string, number?][] }[] = [
+  {
+    group: "구조",
+    items: [
+      ["분수", "\\frac{}{}", 6],
+      ["위 첨자", "^{}", 2],
+      ["아래 첨자", "_{}", 2],
+      ["제곱근", "\\sqrt{}", 6],
+      ["n제곱근", "\\sqrt[n]{}", 9],
+      ["합", "\\sum_{i=1}^{n} ", undefined],
+      ["적분", "\\int_{a}^{b} ", undefined],
+      ["극한", "\\lim_{x \\to \\infty} ", undefined],
+      ["괄호", "\\left( \\right)", 7],
+      ["행렬", "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}", undefined],
+      ["경우", "\\begin{cases} a & x > 0 \\\\ b & \\text{그 외} \\end{cases}", undefined],
+      ["글자", "\\text{}", 6],
+    ],
+  },
+  {
+    group: "기호",
+    items: [
+      ["±", "\\pm "],
+      ["×", "\\times "],
+      ["÷", "\\div "],
+      ["·", "\\cdot "],
+      ["≤", "\\le "],
+      ["≥", "\\ge "],
+      ["≠", "\\ne "],
+      ["≈", "\\approx "],
+      ["∞", "\\infty "],
+      ["→", "\\to "],
+      ["∈", "\\in "],
+      ["∂", "\\partial "],
+      ["∇", "\\nabla "],
+      ["∀", "\\forall "],
+      ["∃", "\\exists "],
+      ["⇒", "\\Rightarrow "],
+    ],
+  },
+  {
+    group: "그리스 문자",
+    items: ["alpha:α", "beta:β", "gamma:γ", "delta:δ", "epsilon:ε", "theta:θ", "lambda:λ", "mu:μ", "pi:π", "sigma:σ", "phi:φ", "omega:ω", "Delta:Δ", "Sigma:Σ", "Omega:Ω"].map(
+      (g) => {
+        const [name, sym] = g.split(":");
+        return [sym, `\\${name} `] as [string, string];
+      },
+    ),
+  },
+];
+
+/** 자주 쓰는 수식 */
+export const EQUATION_PRESETS: [string, string][] = [
+  ["근의 공식", "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"],
+  ["피타고라스 정리", "a^2 + b^2 = c^2"],
+  ["원의 넓이", "A = \\pi r^2"],
+  ["이항 정리", "(x + y)^n = \\sum_{k=0}^{n} \\binom{n}{k} x^{n-k} y^k"],
+  ["오일러 등식", "e^{i\\pi} + 1 = 0"],
+  ["정규 분포", "f(x) = \\frac{1}{\\sigma\\sqrt{2\\pi}} e^{-\\frac{(x-\\mu)^2}{2\\sigma^2}}"],
+  ["미분의 정의", "f'(x) = \\lim_{h \\to 0} \\frac{f(x+h) - f(x)}{h}"],
+  ["질량-에너지", "E = mc^2"],
+];

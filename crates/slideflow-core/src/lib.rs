@@ -6,6 +6,7 @@ pub mod command;
 pub mod export;
 pub mod format;
 pub mod import;
+pub mod latex;
 pub mod model;
 pub mod objects;
 pub mod sample;

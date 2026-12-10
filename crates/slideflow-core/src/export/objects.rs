@@ -81,6 +81,22 @@ pub(crate) fn render_table(out: &mut String, t: &TableContent, theme: &Theme) {
     out.push_str("</tbody></table>");
 }
 
+/// 수식: 브라우저가 그리는 MathML. 런타임 JS 없음.
+pub(crate) fn render_equation(out: &mut String, e: &EquationContent) {
+    let justify = match e.align {
+        TextAlign::Left => "flex-start",
+        TextAlign::Right => "flex-end",
+        _ => "center",
+    };
+    let _ = write!(
+        out,
+        "<div class=\"sf-eq\" style=\"justify-content:{justify};font-size:{}px;color:{}\">{}</div>",
+        num(e.font_size),
+        color(e.color.as_deref().unwrap_or("#111827")),
+        crate::latex::to_mathml(&e.latex)
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
