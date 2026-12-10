@@ -63,3 +63,19 @@ body,
   user-select: none;
   pointer-events: none;
 }
+
+/* 에디터 캔버스에서는 발표 상태와 무관하게 슬라이드와 모든 요소를 보인다 */
+.stage .sf-slide {
+  visibility: visible;
+}
+.stage .sf-el.sf-pending,
+.stage .sf-el.sf-gone {
+  visibility: visible;
+}
+
+.error-bar {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #fff;
+  background: #b42318;
+}
