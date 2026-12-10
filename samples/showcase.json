@@ -1,0 +1,1168 @@
+{
+ "meta": {
+  "title": "SlideFlow 소개",
+  "schemaVersion": 1,
+  "size": {
+   "width": 1920,
+   "height": 1080
+  },
+  "idCounter": 127
+ },
+ "slides": [
+  {
+   "id": "s1",
+   "transition": {
+    "kind": "none",
+    "durationMs": 900,
+    "easing": "ease-in-out"
+   },
+   "notes": "",
+   "ambient": {
+    "kind": "aurora",
+    "colors": [],
+    "speed": 1,
+    "density": 0.5,
+    "grain": true,
+    "parallax": true
+   },
+   "elements": [
+    {
+     "id": "e101",
+     "frame": {
+      "x": 160,
+      "y": 300,
+      "w": 1600,
+      "h": 240,
+      "rotation": 0
+     },
+     "effects": [
+      {
+       "type": "textEffect",
+       "kind": "split-letters",
+       "staggerMs": 0,
+       "durationMs": 1400
+      },
+      {
+       "type": "extrude",
+       "depth": 6,
+       "color": "#3730a3",
+       "spin": false
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "SlideFlow",
+          "size": 180,
+          "color": "#ffffff",
+          "bold": true
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e102",
+     "frame": {
+      "x": 160,
+      "y": 560,
+      "w": 1600,
+      "h": 100,
+      "rotation": 0
+     },
+     "effects": [
+      {
+       "type": "textEffect",
+       "kind": "typewriter",
+       "staggerMs": 45,
+       "durationMs": 1600
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "슬라이드를 만들고, HTML 파일 하나로 발표하세요",
+          "size": 48,
+          "color": "#dbeafe",
+          "bold": false
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e103",
+     "frame": {
+      "x": 160,
+      "y": 900,
+      "w": 1600,
+      "h": 60,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "→ 키, 스페이스, 클릭으로 넘깁니다 · 이 페이지가 바로 SlideFlow 로 내보낸 HTML 입니다",
+          "size": 26,
+          "color": "#c7d2fe",
+          "bold": false
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "transition": {
+    "kind": "fade",
+    "durationMs": 800,
+    "easing": "ease-in-out"
+   },
+   "notes": "카드는 글래스 효과 + 마우스 기울기입니다.",
+   "background": {
+    "type": "linearGradient",
+    "angle": 135,
+    "stops": [
+     {
+      "color": "#312e81",
+      "offset": 0
+     },
+     {
+      "color": "#7c3aed",
+      "offset": 0.55
+     },
+     {
+      "color": "#db2777",
+      "offset": 1
+     }
+    ]
+   },
+   "elements": [
+    {
+     "id": "e104",
+     "frame": {
+      "x": 160,
+      "y": 120,
+      "w": 1600,
+      "h": 120,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 0,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 0
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "파일 하나면 충분합니다",
+          "size": 72,
+          "color": "#ffffff",
+          "bold": true
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e105",
+     "frame": {
+      "x": 160,
+      "y": 360,
+      "w": 500,
+      "h": 420,
+      "rotation": 0
+     },
+     "style": {
+      "fill": {
+       "type": "none"
+      },
+      "radius": 28,
+      "opacity": 1
+     },
+     "effects": [
+      {
+       "type": "glass",
+       "tint": "rgba(255,255,255,0.16)",
+       "blur": 24
+      },
+      {
+       "type": "tilt",
+       "maxDeg": 10
+      }
+     ],
+     "animations": [
+      {
+       "preset": "slide-in-up",
+       "trigger": "after-previous",
+       "delayMs": 0,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 1
+      }
+     ],
+     "content": {
+      "type": "shape",
+      "shape": "roundRect"
+     }
+    },
+    {
+     "id": "e106",
+     "frame": {
+      "x": 200,
+      "y": 420,
+      "w": 420,
+      "h": 90,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 150,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 1
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "HTML 한 파일",
+          "size": 48,
+          "color": "#ffffff",
+          "bold": true
+         }
+        ],
+        "align": "left"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e107",
+     "frame": {
+      "x": 200,
+      "y": 530,
+      "w": 420,
+      "h": 200,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 250,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 1
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "이미지·글꼴 링크·런타임까지 들어 있어 메일에 첨부하거나 웹에 올리면 끝.",
+          "size": 30,
+          "color": "#e0e7ff",
+          "bold": false
+         }
+        ],
+        "align": "left"
+       }
+      ],
+      "verticalAlign": "top"
+     }
+    },
+    {
+     "id": "e108",
+     "frame": {
+      "x": 720,
+      "y": 360,
+      "w": 500,
+      "h": 420,
+      "rotation": 0
+     },
+     "style": {
+      "fill": {
+       "type": "none"
+      },
+      "radius": 28,
+      "opacity": 1
+     },
+     "effects": [
+      {
+       "type": "glass",
+       "tint": "rgba(255,255,255,0.16)",
+       "blur": 24
+      },
+      {
+       "type": "tilt",
+       "maxDeg": 10
+      }
+     ],
+     "animations": [
+      {
+       "preset": "slide-in-up",
+       "trigger": "after-previous",
+       "delayMs": 0,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 2
+      }
+     ],
+     "content": {
+      "type": "shape",
+      "shape": "roundRect"
+     }
+    },
+    {
+     "id": "e109",
+     "frame": {
+      "x": 760,
+      "y": 420,
+      "w": 420,
+      "h": 90,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 150,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 2
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "다시 열어 편집",
+          "size": 48,
+          "color": "#ffffff",
+          "bold": true
+         }
+        ],
+        "align": "left"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e110",
+     "frame": {
+      "x": 760,
+      "y": 530,
+      "w": 420,
+      "h": 200,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 250,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 2
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "내보낸 HTML 을 SlideFlow 로 열면 슬라이드와 애니메이션이 그대로 돌아옵니다.",
+          "size": 30,
+          "color": "#e0e7ff",
+          "bold": false
+         }
+        ],
+        "align": "left"
+       }
+      ],
+      "verticalAlign": "top"
+     }
+    },
+    {
+     "id": "e111",
+     "frame": {
+      "x": 1280,
+      "y": 360,
+      "w": 500,
+      "h": 420,
+      "rotation": 0
+     },
+     "style": {
+      "fill": {
+       "type": "none"
+      },
+      "radius": 28,
+      "opacity": 1
+     },
+     "effects": [
+      {
+       "type": "glass",
+       "tint": "rgba(255,255,255,0.16)",
+       "blur": 24
+      },
+      {
+       "type": "tilt",
+       "maxDeg": 10
+      }
+     ],
+     "animations": [
+      {
+       "preset": "slide-in-up",
+       "trigger": "after-previous",
+       "delayMs": 0,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 3
+      }
+     ],
+     "content": {
+      "type": "shape",
+      "shape": "roundRect"
+     }
+    },
+    {
+     "id": "e112",
+     "frame": {
+      "x": 1320,
+      "y": 420,
+      "w": 420,
+      "h": 90,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 150,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 3
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "설치 없이 발표",
+          "size": 48,
+          "color": "#ffffff",
+          "bold": true
+         }
+        ],
+        "align": "left"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e113",
+     "frame": {
+      "x": 1320,
+      "y": 530,
+      "w": 420,
+      "h": 200,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 250,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 3
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "어느 브라우저에서나 전체 화면, 전환, 애니메이션, 발표자 노트까지.",
+          "size": 30,
+          "color": "#e0e7ff",
+          "bold": false
+         }
+        ],
+        "align": "left"
+       }
+      ],
+      "verticalAlign": "top"
+     }
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "transition": {
+    "kind": "cube",
+    "durationMs": 900,
+    "easing": "ease-in-out"
+   },
+   "notes": "",
+   "ambient": {
+    "kind": "stars",
+    "colors": [],
+    "speed": 1,
+    "density": 0.7
+   },
+   "elements": [
+    {
+     "id": "e114",
+     "frame": {
+      "x": 160,
+      "y": 200,
+      "w": 1600,
+      "h": 240,
+      "rotation": 0
+     },
+     "effects": [
+      {
+       "type": "textEffect",
+       "kind": "count-up",
+       "staggerMs": 0,
+       "durationMs": 2000
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "1,234,567",
+          "size": 160,
+          "color": "#ffe8a3",
+          "bold": true
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e115",
+     "frame": {
+      "x": 160,
+      "y": 460,
+      "w": 1600,
+      "h": 90,
+      "rotation": 0
+     },
+     "effects": [
+      {
+       "type": "textEffect",
+       "kind": "scramble",
+       "staggerMs": 0,
+       "durationMs": 1400
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "카운트업 · 별밤 · 정육면체 전환",
+          "size": 44,
+          "color": "#cde7ff",
+          "bold": false
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e116",
+     "frame": {
+      "x": 860,
+      "y": 700,
+      "w": 200,
+      "h": 200,
+      "rotation": 0
+     },
+     "style": {
+      "fill": {
+       "type": "solid",
+       "color": "#ffd166"
+      },
+      "radius": 0,
+      "opacity": 1
+     },
+     "effects": [
+      {
+       "type": "morphKey",
+       "key": "logo"
+      },
+      {
+       "type": "motion",
+       "kind": "float",
+       "speed": 1,
+       "amount": 0.6
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "shape",
+      "shape": "ellipse"
+     }
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "transition": {
+    "kind": "morph",
+    "durationMs": 1000,
+    "easing": "ease-in-out"
+   },
+   "notes": "",
+   "ambient": {
+    "kind": "shapes3d",
+    "colors": [],
+    "speed": 1,
+    "density": 0.5
+   },
+   "elements": [
+    {
+     "id": "e117",
+     "frame": {
+      "x": 120,
+      "y": 120,
+      "w": 360,
+      "h": 360,
+      "rotation": 0
+     },
+     "style": {
+      "fill": {
+       "type": "solid",
+       "color": "#ffd166"
+      },
+      "radius": 0,
+      "opacity": 1
+     },
+     "effects": [
+      {
+       "type": "morphKey",
+       "key": "logo"
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "shape",
+      "shape": "ellipse"
+     }
+    },
+    {
+     "id": "e118",
+     "frame": {
+      "x": 700,
+      "y": 220,
+      "w": 420,
+      "h": 260,
+      "rotation": 0
+     },
+     "style": {
+      "fill": {
+       "type": "solid",
+       "color": "#7f5af0"
+      },
+      "radius": 24,
+      "opacity": 1
+     },
+     "effects": [
+      {
+       "type": "tilt",
+       "maxDeg": 16
+      },
+      {
+       "type": "keyframes",
+       "durationMs": 2400,
+       "repeat": true,
+       "easing": "ease-in-out",
+       "frames": [
+        {
+         "offset": 0,
+         "x": 0,
+         "y": 0,
+         "scale": 1,
+         "rotate": 0,
+         "opacity": 1
+        },
+        {
+         "offset": 0.5,
+         "x": 0,
+         "y": -40,
+         "scale": 1.08,
+         "rotate": 4,
+         "opacity": 1
+        },
+        {
+         "offset": 1,
+         "x": 0,
+         "y": 0,
+         "scale": 1,
+         "rotate": 0,
+         "opacity": 1
+        }
+       ]
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "shape",
+      "shape": "rect"
+     }
+    },
+    {
+     "id": "e119",
+     "frame": {
+      "x": 300,
+      "y": 760,
+      "w": 120,
+      "h": 120,
+      "rotation": 0
+     },
+     "style": {
+      "fill": {
+       "type": "solid",
+       "color": "#2cb67d"
+      },
+      "radius": 16,
+      "opacity": 1
+     },
+     "effects": [
+      {
+       "type": "motionPath",
+       "points": [
+        [
+         0,
+         0
+        ],
+        [
+         400,
+         -200
+        ],
+        [
+         900,
+         0
+        ],
+        [
+         1300,
+         -150
+        ]
+       ],
+       "durationMs": 4000,
+       "repeat": true,
+       "autoRotate": true,
+       "easing": "linear"
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "shape",
+      "shape": "rect"
+     }
+    },
+    {
+     "id": "e120",
+     "frame": {
+      "x": 1200,
+      "y": 600,
+      "w": 640,
+      "h": 140,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "모프 · 3D 도형 · 키프레임 · 이동 경로",
+          "size": 40,
+          "color": "#ffffff",
+          "bold": false
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "transition": {
+    "kind": "flip3d",
+    "durationMs": 900,
+    "easing": "ease-in-out"
+   },
+   "notes": "",
+   "ambient": {
+    "kind": "confetti",
+    "colors": [],
+    "speed": 1,
+    "density": 0.8
+   },
+   "background": {
+    "type": "solid",
+    "color": "#fff7ed"
+   },
+   "elements": [
+    {
+     "id": "e121",
+     "frame": {
+      "x": 160,
+      "y": 380,
+      "w": 1600,
+      "h": 240,
+      "rotation": 0
+     },
+     "effects": [
+      {
+       "type": "textEffect",
+       "kind": "split-words",
+       "staggerMs": 120,
+       "durationMs": 1000
+      },
+      {
+       "type": "motion",
+       "kind": "pulse",
+       "speed": 1,
+       "amount": 0.5
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "축하합니다!",
+          "size": 140,
+          "color": "#9a3412",
+          "bold": true
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "transition": {
+    "kind": "tilt",
+    "durationMs": 900,
+    "easing": "ease-in-out"
+   },
+   "notes": "",
+   "ambient": {
+    "kind": "particles3d",
+    "colors": [],
+    "speed": 1,
+    "density": 0.6
+   },
+   "elements": [
+    {
+     "id": "e122",
+     "frame": {
+      "x": 560,
+      "y": 240,
+      "w": 800,
+      "h": 400,
+      "rotation": 0
+     },
+     "effects": [
+      {
+       "type": "drawOn",
+       "durationMs": 2000
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "ink",
+      "viewWidth": 800,
+      "viewHeight": 400,
+      "strokes": [
+       {
+        "points": [
+         [
+          40,
+          300
+         ],
+         [
+          160,
+          80
+         ],
+         [
+          280,
+          300
+         ],
+         [
+          400,
+          80
+         ],
+         [
+          520,
+          300
+         ],
+         [
+          640,
+          80
+         ],
+         [
+          760,
+          300
+         ]
+        ],
+        "color": "#3da9fc",
+        "width": 12,
+        "opacity": 1
+       }
+      ]
+     }
+    },
+    {
+     "id": "e123",
+     "frame": {
+      "x": 160,
+      "y": 760,
+      "w": 1600,
+      "h": 100,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "선 그리기 · 3D 입자 · 기울기 전환",
+          "size": 44,
+          "color": "#e0e7ff",
+          "bold": false
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "transition": {
+    "kind": "zoom",
+    "durationMs": 900,
+    "easing": "ease-in-out"
+   },
+   "notes": "",
+   "ambient": {
+    "kind": "mesh",
+    "colors": [],
+    "speed": 1,
+    "density": 0.5
+   },
+   "elements": [
+    {
+     "id": "e124",
+     "frame": {
+      "x": 160,
+      "y": 250,
+      "w": 1600,
+      "h": 160,
+      "rotation": 0
+     },
+     "effects": [
+      {
+       "type": "textEffect",
+       "kind": "split-words",
+       "staggerMs": 120,
+       "durationMs": 900
+      }
+     ],
+     "animations": [],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "무료 오픈소스",
+          "size": 110,
+          "color": "#ffffff",
+          "bold": true
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e125",
+     "frame": {
+      "x": 160,
+      "y": 450,
+      "w": 1600,
+      "h": 180,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "fade-in",
+       "trigger": "after-previous",
+       "delayMs": 200,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 1
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "편집기는 GPL-3.0, 내보낸 HTML 의 런타임은 MIT.\n만든 발표 자료는 어디에나 자유롭게 쓰세요.",
+          "size": 40,
+          "color": "#f5f3ff",
+          "bold": false
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    },
+    {
+     "id": "e126",
+     "frame": {
+      "x": 160,
+      "y": 760,
+      "w": 1600,
+      "h": 80,
+      "rotation": 0
+     },
+     "effects": [],
+     "animations": [
+      {
+       "preset": "zoom-in",
+       "trigger": "after-previous",
+       "delayMs": 100,
+       "durationMs": 700,
+       "easing": "ease-out",
+       "order": 2
+      }
+     ],
+     "content": {
+      "type": "text",
+      "paragraphs": [
+       {
+        "runs": [
+         {
+          "text": "github.com/SDXMQ/slideflow",
+          "size": 44,
+          "color": "#fde68a",
+          "bold": true,
+          "link": "https://github.com/SDXMQ/slideflow"
+         }
+        ],
+        "align": "center"
+       }
+      ],
+      "verticalAlign": "middle"
+     }
+    }
+   ]
+  }
+ ]
+}

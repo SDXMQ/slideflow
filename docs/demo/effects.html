@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="SlideFlow 0.0.1">
+<title>SlideFlow 효과 데모</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/*!
+ * SlideFlow runtime v0.0.1 — stylesheet
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 이 파일은 SlideFlow가 내보낸 HTML에 그대로 삽입된다.
+ * 앱 본체(GPL-3.0)와 달리 MIT이므로 사용자의 출력물에는 GPL이 적용되지 않는다.
+ */
+
+/* ── 뷰포트(덱) ───────────────────────────────────────────── */
+.sf-deck {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--sf-letterbox, #000);
+  /* 키보드 포커스 표시 없이 키 입력을 받는다 */
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.sf-deck.sf-embedded {
+  /* 에디터 미리보기처럼 부모 박스 안에 넣을 때 */
+  position: absolute;
+}
+
+/* ── 스테이지: 고정 크기(기본 1920x1080) 좌표계 ───────────────── */
+.sf-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sf-w, 1920px);
+  height: var(--sf-h, 1080px);
+  overflow: hidden;
+  contain: layout paint;
+}
+.sf-deck[data-scale-mode="transform"] .sf-stage {
+  transform-origin: 0 0;
+}
+.sf-deck[data-scale-mode="units"] .sf-stage {
+  /* units 모드: 스테이지는 실제 화면 크기, 내부 요소는 calc(var(--sf-u) * N) 로 그린다 */
+  width: calc(var(--sf-u, 1px) * var(--sf-w-n, 1920));
+  height: calc(var(--sf-u, 1px) * var(--sf-h-n, 1080));
+}
+
+/* ── 슬라이드 ─────────────────────────────────────────────── */
+.sf-slide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.sf-slide.sf-current,
+.sf-slide.sf-leaving {
+  visibility: visible;
+}
+.sf-slide.sf-leaving {
+  pointer-events: none;
+}
+
+/* ── 요소: 절대 좌표 ──────────────────────────────────────── */
+.sf-el {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+/* 슬라이드 배경 이미지 (core가 섹션 첫 자식으로 출력, 애니메이션 대상 아님) */
+.sf-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 아직 재생되지 않은 등장 애니메이션 대상 */
+.sf-el.sf-pending {
+  visibility: hidden;
+}
+/* 퇴장 애니메이션이 끝난 요소 */
+.sf-el.sf-gone {
+  visibility: hidden;
+}
+
+/* 발표자 노트는 화면에 그리지 않는다 */
+.sf-notes {
+  display: none !important;
+}
+
+/* ── 효과 프리셋 (DESIGN.md §2.2, §9) ─────────────────────────
+ * core는 클래스만 붙이고 파라미터는 요소 inline style의 CSS 변수로 넘긴다.
+ * 변수를 생략하면 아래 기본값이 쓰인다.
+ */
+
+/* 글래스모피즘
+ *   --sf-glass-blur      배경 블러 반경        (기본 24px)
+ *   --sf-glass-saturate  배경 채도 배율        (기본 1.6)
+ *   --sf-glass-tint      카드 바탕색           (기본 rgba(255,255,255,.14))
+ *   --sf-glass-border    1px 테두리 색         (기본 rgba(255,255,255,.38))
+ *   --sf-glass-radius    모서리 반경           (기본 24px)
+ *   --sf-glass-shadow    그림자                (기본 0 24px 60px rgba(0,0,0,.25))
+ */
+.sf-fx-glass {
+  background: var(--sf-glass-tint, rgba(255, 255, 255, 0.14));
+  border: 1px solid var(--sf-glass-border, rgba(255, 255, 255, 0.38));
+  border-radius: var(--sf-glass-radius, 24px);
+  box-shadow: var(--sf-glass-shadow, 0 24px 60px rgba(0, 0, 0, 0.25));
+  -webkit-backdrop-filter: blur(var(--sf-glass-blur, 24px)) saturate(var(--sf-glass-saturate, 1.6));
+  backdrop-filter: blur(var(--sf-glass-blur, 24px)) saturate(var(--sf-glass-saturate, 1.6));
+}
+/* 글래스 대체: backdrop-filter 를 못 쓰거나(미지원) 소프트웨어 렌더링(GPU 없음, 런타임이
+ * 루트에 sf-lowfx 를 붙임)이면 블러 없이 바탕색을 진하게 해 글자가 읽히게 한다.
+ * 상대 색 문법을 모르는 브라우저는 첫 줄의 반투명 흰색을 쓴다. */
+.sf-lowfx .sf-fx-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.78);
+  background: rgb(from var(--sf-glass-tint, rgba(255, 255, 255, 0.14)) r g b / 0.85);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sf-fx-glass {
+    background: rgba(255, 255, 255, 0.78);
+    background: rgb(from var(--sf-glass-tint, rgba(255, 255, 255, 0.14)) r g b / 0.85);
+  }
+}
+
+/* 네온 글로우 (텍스트와 박스 모두)
+ *   --sf-neon-color      글로우 색             (기본 #3cf)
+ *   --sf-neon-size       글로우 크기           (기본 16px)
+ */
+.sf-fx-neon {
+  color: #fff;
+  text-shadow:
+    0 0 calc(var(--sf-neon-size, 16px) * 0.25) #fff,
+    0 0 var(--sf-neon-size, 16px) var(--sf-neon-color, #3cf),
+    0 0 calc(var(--sf-neon-size, 16px) * 2.5) var(--sf-neon-color, #3cf);
+  box-shadow:
+    0 0 var(--sf-neon-size, 16px) var(--sf-neon-color, #3cf),
+    inset 0 0 calc(var(--sf-neon-size, 16px) * 0.6) var(--sf-neon-color, #3cf);
+}
+.sf-fx-neon.sf-text {
+  box-shadow: none;
+}
+
+/* 그라디언트 텍스트
+ *   --sf-gradient        배경 그라디언트       (기본 linear-gradient(90deg, #7f5af0, #2cb67d))
+ */
+.sf-fx-gradient-text {
+  background: var(--sf-gradient, linear-gradient(90deg, #7f5af0, #2cb67d));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* ── 인쇄: 슬라이드를 한 장씩 ─────────────────────────────── */
+@media print {
+  .sf-deck {
+    position: static;
+    background: none;
+  }
+  .sf-stage {
+    position: relative;
+    transform: none !important;
+    zoom: 1 !important;
+    overflow: visible;
+    height: auto;
+  }
+  .sf-slide {
+    position: relative;
+    visibility: visible;
+    width: var(--sf-w, 1920px);
+    height: var(--sf-h, 1080px);
+    break-after: page;
+  }
+  .sf-el.sf-pending,
+  .sf-el.sf-gone {
+    visibility: visible;
+  }
+}
+
+/* ── 삽입 탭: 머리글/바닥글, 미디어 자리 표시 ────────────────── */
+.sf-footer {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 2.5%;
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+  font-size: 22px;
+  color: #6b7280;
+  pointer-events: none;
+}
+.sf-footer-date {
+  grid-column: 1;
+  text-align: left;
+}
+.sf-footer-text {
+  grid-column: 2;
+  text-align: center;
+}
+.sf-footer-num {
+  grid-column: 3;
+  text-align: right;
+}
+.sf-media-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #1f2937;
+  color: #e5e7eb;
+  font-size: 24px;
+}
+
+/*!
+ * SlideFlow effects — ambient
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ */
+.sf-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sf-ambient .sf-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sf-ambient-grain {
+  z-index: 1;
+}
+.sf-amb-blob {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  animation: sf-amb-drift-a calc(18s / var(--sf-amb-speed, 1)) ease-in-out infinite alternate;
+}
+.sf-ambient[data-ambient="aurora"] .sf-amb-blob {
+  mix-blend-mode: screen;
+  opacity: 0.8;
+}
+.sf-amb-drift-1 { animation-name: sf-amb-drift-b; }
+.sf-amb-drift-2 { animation-name: sf-amb-drift-c; }
+@keyframes sf-amb-drift-a {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate(18%, 12%) rotate(20deg) scale(1.15); }
+  100% { transform: translate(-8%, 20%) rotate(-10deg) scale(0.95); }
+}
+@keyframes sf-amb-drift-b {
+  0% { transform: translate(0, 0) scale(1.1); }
+  50% { transform: translate(-20%, 8%) scale(0.9); }
+  100% { transform: translate(10%, -12%) scale(1.2); }
+}
+@keyframes sf-amb-drift-c {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(12%, -16%) rotate(-25deg); }
+  100% { transform: translate(-14%, 6%) rotate(15deg); }
+}
+
+/* 흐르는 그라디언트: 인라인 background 위에 크기·위치만 움직인다 */
+.sf-ambient.sf-amb-run[data-ambient="gradient"] {
+  background-size: 300% 300% !important;
+  animation: sf-amb-pan calc(14s / var(--sf-amb-speed, 1)) ease-in-out infinite alternate;
+}
+@keyframes sf-amb-pan {
+  0% { background-position: 0% 30%; }
+  100% { background-position: 100% 70%; }
+}
+
+.sf-ambient.sf-amb-run .sf-ambient-grain {
+  animation: sf-amb-grain 0.9s steps(6) infinite;
+}
+@keyframes sf-amb-grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -4%); }
+  60% { transform: translate(-1%, 3%); }
+  80% { transform: translate(4%, 1%); }
+  100% { transform: translate(0, 0); }
+}
+
+/* 보이지 않는 슬라이드는 멈춘다 */
+.sf-slide:not(.sf-current):not(.sf-leaving) .sf-ambient,
+.sf-slide:not(.sf-current):not(.sf-leaving) .sf-ambient * {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-ambient,
+  .sf-ambient * {
+    animation: none !important;
+  }
+}
+.sf-ambient.sf-amb-run > .sf-ambient-static {
+  display: none;
+}
+/* 불투명한 앰비언트 아래 슬라이드 배경이 스케일 경계에서 비치지 않게 */
+.sf-slide:has(> .sf-ambient:is([data-ambient="gradient"], [data-ambient="aurora"], [data-ambient="mesh"], [data-ambient="stars"], [data-ambient="shapes3d"], [data-ambient="particles3d"])) {
+  background: transparent !important;
+}
+
+/*!
+ * SlideFlow effects — motion
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 개별 변환 속성(translate/scale/rotate)만 써서 요소의 transform(회전·등장 애니메이션)과 겹치지 않는다.
+ */
+.sf-slide.sf-fx-3d {
+  perspective: 1800px;
+}
+.sf-fx-m-float {
+  animation: sf-fx-float calc(4s / var(--sf-fx-speed, 1)) ease-in-out infinite alternate;
+}
+@keyframes sf-fx-float {
+  from { translate: 0 calc(var(--sf-fx-amount, 0.5) * -24px); }
+  to { translate: 0 calc(var(--sf-fx-amount, 0.5) * 24px); }
+}
+.sf-fx-m-pulse {
+  animation: sf-fx-pulse calc(1.8s / var(--sf-fx-speed, 1)) ease-in-out infinite;
+}
+@keyframes sf-fx-pulse {
+  0%, 100% { scale: 1; }
+  50% { scale: calc(1 + var(--sf-fx-amount, 0.5) * 0.12); }
+}
+.sf-fx-m-glow {
+  animation: sf-fx-glow calc(2.4s / var(--sf-fx-speed, 1)) ease-in-out infinite;
+}
+@keyframes sf-fx-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 calc(var(--sf-fx-amount, 0.5) * 40px) var(--sf-fx-color, rgba(120, 200, 255, 0.9))); }
+}
+.sf-fx-m-spin {
+  animation: sf-fx-spin calc(12s / var(--sf-fx-speed, 1)) linear infinite;
+}
+@keyframes sf-fx-spin {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+.sf-fx-m-sway {
+  animation: sf-fx-sway calc(3s / var(--sf-fx-speed, 1)) ease-in-out infinite alternate;
+}
+@keyframes sf-fx-sway {
+  from { rotate: calc(var(--sf-fx-amount, 0.5) * -10deg); }
+  to { rotate: calc(var(--sf-fx-amount, 0.5) * 10deg); }
+}
+.sf-fx-extrude-spin {
+  animation: sf-fx-extrude-spin 6s ease-in-out infinite alternate;
+}
+@keyframes sf-fx-extrude-spin {
+  from { rotate: y -28deg; }
+  to { rotate: y 28deg; }
+}
+[data-fx-tilt] {
+  transform-style: preserve-3d;
+}
+.sf-slide:not(.sf-current):not(.sf-leaving) [class*="sf-fx-m-"],
+.sf-slide:not(.sf-current):not(.sf-leaving) .sf-fx-extrude-spin {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="sf-fx-m-"],
+  .sf-fx-extrude-spin {
+    animation: none !important;
+  }
+}
+
+/*!
+ * SlideFlow effects — text
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ */
+.sf-fx-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.sf-fx-ch {
+  display: inline-block;
+  white-space: pre;
+}
+.sf-fx-cursor {
+  display: inline-block;
+  width: 0;
+  border-left: 0.08em solid currentColor;
+  margin-left: 0.04em;
+  animation: sf-fx-blink 1s steps(1) infinite;
+}
+@keyframes sf-fx-blink {
+  50% { border-left-color: transparent; }
+}
+
+/*!
+ * SlideFlow effects — transitions3d
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ */
+.sf-slide.sf-fx-leaving {
+  visibility: visible;
+  pointer-events: none;
+}
+.sf-slide.sf-fx-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.sf-deck{--sf-font-heading:'Pretendard','Malgun Gothic','Apple SD Gothic Neo',sans-serif;--sf-font-body:'Pretendard','Malgun Gothic','Apple SD Gothic Neo',sans-serif;font-family:var(--sf-font-body)}
+</style>
+</head>
+<body>
+<div class="sf-deck" data-width="1920" data-height="1080">
+<section class="sf-slide" data-slide-id="s1" data-transition="none" data-transition-duration="900" data-transition-easing="ease-in-out" style="background:#ffffff;--sf-font-heading:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;--sf-font-body:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;font-family:var(--sf-font-body);color:#111827;">
+<div class="sf-ambient" aria-hidden="true" data-ambient="aurora" data-ambient-colors="#2cb67d,#7f5af0,#3da9fc,#ff8ba7" data-ambient-speed="1" data-ambient-density="0.5" data-ambient-grain data-ambient-parallax style="position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(60% 80% at 15% 10%,#2cb67d 0%,transparent 65%),radial-gradient(55% 75% at 85% 15%,#7f5af0 0%,transparent 65%),radial-gradient(70% 60% at 50% 110%,#3da9fc 0%,transparent 70%),#070b1a;"><div class="sf-ambient-grain" style="position:absolute;inset:-10%;opacity:.22;mix-blend-mode:overlay;background:url(&quot;data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; width=&#39;240&#39; height=&#39;240&#39;%3E%3Cfilter id=&#39;n&#39;%3E%3CfeTurbulence type=&#39;fractalNoise&#39; baseFrequency=&#39;.85&#39; numOctaves=&#39;3&#39; stitchTiles=&#39;stitch&#39;/%3E%3C/filter%3E%3Crect width=&#39;100%25&#39; height=&#39;100%25&#39; filter=&#39;url(%23n)&#39;/%3E%3C/svg%3E&quot;);"></div></div>
+<div class="sf-el sf-text sf-fx-extrude" data-el-id="e1" style="left:160px;top:330px;width:1600px;height:220px;text-shadow:1px 1px 0 #3730a3,2px 2px 0 #3730a3,3px 3px 0 #3730a3,4px 4px 0 #3730a3,5px 5px 0 #3730a3,6px 6px 0 #3730a3,8px 8px 12px rgba(0,0,0,.35);" data-fx-text="split-letters" data-fx-text-stagger="0" data-fx-text-duration="1400"><div class="sf-text-body" style="display:flex;flex-direction:column;justify-content:center;width:100%;height:100%"><p style="text-align:center"><span style="font-weight:700;color:#ffffff;font-size:120px;">HTML이라서 가능한 효과</span></p></div></div>
+<div class="sf-el sf-text" data-el-id="e2" style="left:160px;top:580px;width:1600px;height:100px;" data-fx-text="typewriter" data-fx-text-stagger="50" data-fx-text-duration="1500"><div class="sf-text-body" style="display:flex;flex-direction:column;justify-content:center;width:100%;height:100%"><p style="text-align:center"><span style="color:#dbeafe;font-size:44px;">오로라 배경 · 노이즈 · 마우스 시차</span></p></div></div>
+<div class="sf-el sf-shape" data-el-id="e3" style="left:1640px;top:820px;width:160px;height:160px;background:#ffd166;border-radius:50%;" data-fx-morph="logo" data-fx-motion="glow" data-fx-motion-speed="1" data-fx-motion-amount="0.7" data-fx-motion-color="#ffd166"></div>
+</section>
+<section class="sf-slide" data-slide-id="s2" data-transition="cube" data-transition-duration="900" data-transition-easing="ease-in-out" style="background:#ffffff;--sf-font-heading:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;--sf-font-body:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;font-family:var(--sf-font-body);color:#111827;">
+<div class="sf-ambient" aria-hidden="true" data-ambient="stars" data-ambient-colors="#ffffff,#cde7ff,#ffe8a3" data-ambient-speed="1" data-ambient-density="0.7" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;background:linear-gradient(#04060f,#0d1533 70%,#1b1f4a);"><div class="sf-ambient-static" style="position:absolute;inset:0;opacity:.45;background:radial-gradient(circle,#ffffff 2px,transparent 3px) 0 0/70px 70px,radial-gradient(circle,#cde7ff 2px,transparent 3px) 35px 35px/70px 70px;"></div></div>
+<div class="sf-el sf-text" data-el-id="e4" style="left:160px;top:200px;width:1600px;height:240px;" data-fx-text="count-up" data-fx-text-stagger="0" data-fx-text-duration="2000"><div class="sf-text-body" style="display:flex;flex-direction:column;justify-content:center;width:100%;height:100%"><p style="text-align:center"><span style="font-weight:700;color:#ffe8a3;font-size:160px;">1,234,567</span></p></div></div>
+<div class="sf-el sf-text" data-el-id="e5" style="left:160px;top:460px;width:1600px;height:90px;" data-fx-text="scramble" data-fx-text-stagger="0" data-fx-text-duration="1400"><div class="sf-text-body" style="display:flex;flex-direction:column;justify-content:center;width:100%;height:100%"><p style="text-align:center"><span style="color:#cde7ff;font-size:44px;">카운트업 · 별밤 · 정육면체 전환</span></p></div></div>
+<div class="sf-el sf-shape" data-el-id="e6" style="left:860px;top:700px;width:200px;height:200px;background:#ffd166;border-radius:50%;" data-fx-morph="logo" data-fx-motion="float" data-fx-motion-speed="1" data-fx-motion-amount="0.6"></div>
+</section>
+<section class="sf-slide" data-slide-id="s3" data-transition="morph" data-transition-duration="1000" data-transition-easing="ease-in-out" style="background:#ffffff;--sf-font-heading:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;--sf-font-body:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;font-family:var(--sf-font-body);color:#111827;">
+<div class="sf-ambient" aria-hidden="true" data-ambient="shapes3d" data-ambient-colors="#7f5af0,#2cb67d,#3da9fc,#ff8ba7" data-ambient-speed="1" data-ambient-density="0.5" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 50% 40%,#1a1f3a,#05060d 75%);"><div class="sf-ambient-static" style="position:absolute;inset:0;opacity:.45;background:radial-gradient(circle,#7f5af0 3px,transparent 4px) 0 0/80px 80px,radial-gradient(circle,#2cb67d 3px,transparent 4px) 40px 40px/80px 80px;"></div></div>
+<div class="sf-el sf-shape" data-el-id="e7" style="left:120px;top:120px;width:360px;height:360px;background:#ffd166;border-radius:50%;" data-fx-morph="logo"></div>
+<div class="sf-el sf-shape" data-el-id="e8" style="left:700px;top:220px;width:420px;height:260px;background:#7f5af0;border-radius:24px;" data-fx-tilt="16" data-fx-keyframes="{&quot;d&quot;:2400,&quot;e&quot;:&quot;ease-in-out&quot;,&quot;f&quot;:[[0.0,0.0,0.0,1.0,0.0,1.0],[0.5,0.0,-40.0,1.0800000429153442,4.0,1.0],[1.0,0.0,0.0,1.0,0.0,1.0]],&quot;r&quot;:true}"></div>
+<div class="sf-el sf-shape" data-el-id="e9" style="left:300px;top:760px;width:120px;height:120px;background:#2cb67d;border-radius:16px;" data-fx-path="{&quot;a&quot;:true,&quot;d&quot;:4000,&quot;e&quot;:&quot;linear&quot;,&quot;p&quot;:[[0.0,0.0],[400.0,-200.0],[900.0,0.0],[1300.0,-150.0]],&quot;r&quot;:true}"></div>
+<div class="sf-el sf-text" data-el-id="e10" style="left:1200px;top:600px;width:640px;height:140px;"><div class="sf-text-body" style="display:flex;flex-direction:column;justify-content:center;width:100%;height:100%"><p style="text-align:center"><span style="color:#ffffff;font-size:40px;">모프 · 3D 도형 · 키프레임 · 이동 경로</span></p></div></div>
+</section>
+<section class="sf-slide" data-slide-id="s4" data-transition="flip3d" data-transition-duration="900" data-transition-easing="ease-in-out" style="background:#fff7ed;--sf-font-heading:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;--sf-font-body:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;font-family:var(--sf-font-body);color:#111827;">
+<div class="sf-ambient" aria-hidden="true" data-ambient="confetti" data-ambient-colors="#ff6b6b,#ffd166,#2cb67d,#3da9fc,#7f5af0" data-ambient-speed="1" data-ambient-density="0.8" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;"><div class="sf-ambient-static" style="position:absolute;inset:0;opacity:.45;background:radial-gradient(circle,#ff6b6b 5px,transparent 6px) 0 0/90px 90px,radial-gradient(circle,#ffd166 5px,transparent 6px) 45px 45px/90px 90px;"></div></div>
+<div class="sf-el sf-text" data-el-id="e11" style="left:160px;top:380px;width:1600px;height:240px;" data-fx-text="split-words" data-fx-text-stagger="120" data-fx-text-duration="1000" data-fx-motion="pulse" data-fx-motion-speed="1" data-fx-motion-amount="0.5"><div class="sf-text-body" style="display:flex;flex-direction:column;justify-content:center;width:100%;height:100%"><p style="text-align:center"><span style="font-weight:700;color:#9a3412;font-size:140px;">축하합니다!</span></p></div></div>
+</section>
+<section class="sf-slide" data-slide-id="s5" data-transition="tilt" data-transition-duration="900" data-transition-easing="ease-in-out" style="background:#ffffff;--sf-font-heading:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;--sf-font-body:&#39;Pretendard&#39;,&#39;Malgun Gothic&#39;,&#39;Apple SD Gothic Neo&#39;,sans-serif;font-family:var(--sf-font-body);color:#111827;">
+<div class="sf-ambient" aria-hidden="true" data-ambient="particles3d" data-ambient-colors="#3da9fc,#7f5af0,#ffffff" data-ambient-speed="1" data-ambient-density="0.6" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 50% 40%,#1a1f3a,#05060d 75%);"><div class="sf-ambient-static" style="position:absolute;inset:0;opacity:.45;background:radial-gradient(circle,#3da9fc 2px,transparent 3px) 0 0/70px 70px,radial-gradient(circle,#7f5af0 2px,transparent 3px) 35px 35px/70px 70px;"></div></div>
+<div class="sf-el sf-ink" data-el-id="e12" style="left:560px;top:240px;width:800px;height:400px;" data-fx-draw="2000"><svg class="sf-ink-svg" viewBox="0 0 800 400" preserveAspectRatio="none" width="100%" height="100%" style="display:block;overflow:visible;" aria-hidden="true"><path d="M40 300Q160 80 220 190Q280 300 340 190Q400 80 460 190Q520 300 580 190Q640 80 700 190L760 300" fill="none" stroke="#3da9fc" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="sf-el sf-text" data-el-id="e13" style="left:160px;top:760px;width:1600px;height:100px;"><div class="sf-text-body" style="display:flex;flex-direction:column;justify-content:center;width:100%;height:100%"><p style="text-align:center"><span style="color:#e0e7ff;font-size:44px;">선 그리기 · 3D 입자 · 기울기 전환</span></p></div></div>
+</section>
+</div>
+<script id="slideflow-source" type="application/json">{"meta":{"title":"SlideFlow 효과 데모","schemaVersion":1,"size":{"width":1920,"height":1080},"idCounter":20},"theme":{"colors":["#111827","#2563eb","#f59e0b","#ffffff"],"fonts":{"heading":{"family":"Pretendard","cssUrl":"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css","fallback":["Malgun Gothic","Apple SD Gothic Neo","sans-serif"]},"body":{"family":"Pretendard","cssUrl":"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css","fallback":["Malgun Gothic","Apple SD Gothic Neo","sans-serif"]}},"background":{"type":"solid","color":"#ffffff"}},"assets":[],"slides":[{"id":"s1","transition":{"kind":"none","durationMs":900,"easing":"ease-in-out","direction":"from-right","sound":"none","advanceOnClick":true},"notes":"","elements":[{"id":"e1","frame":{"x":160.0,"y":330.0,"w":1600.0,"h":220.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"textEffect","kind":"split-letters","staggerMs":0,"durationMs":1400},{"type":"extrude","depth":6.0,"color":"#3730a3","spin":false}],"animations":[],"content":{"type":"text","paragraphs":[{"runs":[{"text":"HTML이라서 가능한 효과","bold":true,"color":"#ffffff","size":120.0}],"align":"center"}],"verticalAlign":"middle"}},{"id":"e2","frame":{"x":160.0,"y":580.0,"w":1600.0,"h":100.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"textEffect","kind":"typewriter","staggerMs":50,"durationMs":1500}],"animations":[],"content":{"type":"text","paragraphs":[{"runs":[{"text":"오로라 배경 · 노이즈 · 마우스 시차","color":"#dbeafe","size":44.0}],"align":"center"}],"verticalAlign":"middle"}},{"id":"e3","frame":{"x":1640.0,"y":820.0,"w":160.0,"h":160.0,"rotation":0.0},"style":{"fill":{"type":"solid","color":"#ffd166"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"morphKey","key":"logo"},{"type":"motion","kind":"glow","speed":1.0,"amount":0.7,"color":"#ffd166"}],"animations":[],"content":{"type":"shape","shape":"ellipse"}}],"ambient":{"kind":"aurora","colors":[],"speed":1.0,"density":0.5,"grain":true,"parallax":true}},{"id":"s2","transition":{"kind":"cube","durationMs":900,"easing":"ease-in-out","direction":"from-right","sound":"none","advanceOnClick":true},"notes":"","elements":[{"id":"e4","frame":{"x":160.0,"y":200.0,"w":1600.0,"h":240.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"textEffect","kind":"count-up","staggerMs":0,"durationMs":2000}],"animations":[],"content":{"type":"text","paragraphs":[{"runs":[{"text":"1,234,567","bold":true,"color":"#ffe8a3","size":160.0}],"align":"center"}],"verticalAlign":"middle"}},{"id":"e5","frame":{"x":160.0,"y":460.0,"w":1600.0,"h":90.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"textEffect","kind":"scramble","staggerMs":0,"durationMs":1400}],"animations":[],"content":{"type":"text","paragraphs":[{"runs":[{"text":"카운트업 · 별밤 · 정육면체 전환","color":"#cde7ff","size":44.0}],"align":"center"}],"verticalAlign":"middle"}},{"id":"e6","frame":{"x":860.0,"y":700.0,"w":200.0,"h":200.0,"rotation":0.0},"style":{"fill":{"type":"solid","color":"#ffd166"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"morphKey","key":"logo"},{"type":"motion","kind":"float","speed":1.0,"amount":0.6}],"animations":[],"content":{"type":"shape","shape":"ellipse"}}],"ambient":{"kind":"stars","colors":[],"speed":1.0,"density":0.7}},{"id":"s3","transition":{"kind":"morph","durationMs":1000,"easing":"ease-in-out","direction":"from-right","sound":"none","advanceOnClick":true},"notes":"","elements":[{"id":"e7","frame":{"x":120.0,"y":120.0,"w":360.0,"h":360.0,"rotation":0.0},"style":{"fill":{"type":"solid","color":"#ffd166"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"morphKey","key":"logo"}],"animations":[],"content":{"type":"shape","shape":"ellipse"}},{"id":"e8","frame":{"x":700.0,"y":220.0,"w":420.0,"h":260.0,"rotation":0.0},"style":{"fill":{"type":"solid","color":"#7f5af0"},"radius":24.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"tilt","maxDeg":16.0},{"type":"keyframes","durationMs":2400,"repeat":true,"easing":"ease-in-out","frames":[{"offset":0.0,"x":0.0,"y":0.0,"scale":1.0,"rotate":0.0,"opacity":1.0},{"offset":0.5,"x":0.0,"y":-40.0,"scale":1.08,"rotate":4.0,"opacity":1.0},{"offset":1.0,"x":0.0,"y":0.0,"scale":1.0,"rotate":0.0,"opacity":1.0}]}],"animations":[],"content":{"type":"shape","shape":"rect"}},{"id":"e9","frame":{"x":300.0,"y":760.0,"w":120.0,"h":120.0,"rotation":0.0},"style":{"fill":{"type":"solid","color":"#2cb67d"},"radius":16.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"motionPath","points":[[0.0,0.0],[400.0,-200.0],[900.0,0.0],[1300.0,-150.0]],"durationMs":4000,"repeat":true,"autoRotate":true,"easing":"linear"}],"animations":[],"content":{"type":"shape","shape":"rect"}},{"id":"e10","frame":{"x":1200.0,"y":600.0,"w":640.0,"h":140.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[],"animations":[],"content":{"type":"text","paragraphs":[{"runs":[{"text":"모프 · 3D 도형 · 키프레임 · 이동 경로","color":"#ffffff","size":40.0}],"align":"center"}],"verticalAlign":"middle"}}],"ambient":{"kind":"shapes3d","colors":[],"speed":1.0,"density":0.5}},{"id":"s4","background":{"type":"solid","color":"#fff7ed"},"transition":{"kind":"flip3d","durationMs":900,"easing":"ease-in-out","direction":"from-right","sound":"none","advanceOnClick":true},"notes":"","elements":[{"id":"e11","frame":{"x":160.0,"y":380.0,"w":1600.0,"h":240.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"textEffect","kind":"split-words","staggerMs":120,"durationMs":1000},{"type":"motion","kind":"pulse","speed":1.0,"amount":0.5}],"animations":[],"content":{"type":"text","paragraphs":[{"runs":[{"text":"축하합니다!","bold":true,"color":"#9a3412","size":140.0}],"align":"center"}],"verticalAlign":"middle"}}],"ambient":{"kind":"confetti","colors":[],"speed":1.0,"density":0.8}},{"id":"s5","transition":{"kind":"tilt","durationMs":900,"easing":"ease-in-out","direction":"from-right","sound":"none","advanceOnClick":true},"notes":"","elements":[{"id":"e12","frame":{"x":560.0,"y":240.0,"w":800.0,"h":400.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[{"type":"drawOn","durationMs":2000}],"animations":[],"content":{"type":"ink","viewWidth":800.0,"viewHeight":400.0,"strokes":[{"points":[[40.0,300.0],[160.0,80.0],[280.0,300.0],[400.0,80.0],[520.0,300.0],[640.0,80.0],[760.0,300.0]],"color":"#3da9fc","width":12.0,"opacity":1.0}]}},{"id":"e13","frame":{"x":160.0,"y":760.0,"w":1600.0,"h":100.0,"rotation":0.0},"style":{"fill":{"type":"none"},"radius":0.0,"opacity":1.0,"blur":0.0,"backdropBlur":0.0},"effects":[],"animations":[],"content":{"type":"text","paragraphs":[{"runs":[{"text":"선 그리기 · 3D 입자 · 기울기 전환","color":"#e0e7ff","size":44.0}],"align":"center"}],"verticalAlign":"middle"}}],"ambient":{"kind":"particles3d","colors":[],"speed":1.0,"density":0.6}}],"show":{"loopUntilEsc":false}}</script>
+<script>
+/*!
+ * SlideFlow runtime v0.0.2
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 이 파일은 SlideFlow가 내보낸 HTML에 그대로 삽입된다.
+ * 앱 본체(GPL-3.0)와 달리 MIT이므로 사용자의 출력물에는 GPL이 적용되지 않는다.
+ *
+ * 역할: 고정 크기 스테이지 스케일링, 슬라이드 네비게이션, 전환, 요소 애니메이션 시퀀서.
+ * 외부 라이브러리 없이 CSS + Web Animations API만 쓴다. 에디터 미리보기도 같은 코드를 쓴다.
+ *
+ * 마크업 계약: docs/DESIGN.md §2.2 (core 내보내기 ↔ runtime)
+ *   <div class="sf-deck" data-width="1920" data-height="1080">
+ *     <section class="sf-slide" data-slide-id="s1" data-transition="fade" data-transition-duration="500">
+ *       <div class="sf-el sf-text" style="left:..px;top:..px;width:..px;height:..px"
+ *            data-anim="fade-in" data-anim-trigger="on-click|with-previous|after-previous"
+ *            data-anim-delay="0" data-anim-duration="600" data-anim-easing="ease-out">...</div>
+ *       <aside class="sf-notes" hidden>...</aside>
+ *     </section>
+ *   </div>
+ * 런타임이 .sf-deck 자식 슬라이드를 .sf-stage 로 감싼다 (core는 stage를 만들 필요 없음).
+ *
+ * 런타임 전용 옵션 속성 (계약 밖, 없어도 동작):
+ *   .sf-deck: data-scale-mode="transform|zoom|units", data-snap="false", data-keyboard="false",
+ *             data-click="false", data-hash="false", data-debug, data-manual
+ *   .sf-el:   data-anim-iterations, data-anim-distance, data-anim-color
+ *   (data-anim-order 와 img.sf-bg 는 core가 출력: 순서는 data-anim-order 우선, sf-bg 는 애니메이션 대상 아님)
+ *   추가 프리셋: 퇴장(fade-out, slide-out-*, zoom-out, blur-out), 강조(pulse, shake, glow, spin, grow)
+ *
+ * 계약 확장 (v0.0.2, 모두 생략 가능 — 없으면 v0.0.1 과 같게 동작):
+ *   .sf-deck:  data-loop="true"                 마지막 슬라이드 다음에 처음으로
+ *   .sf-slide: data-hidden="true"               숨긴 슬라이드: 탐색에서 건너뜀
+ *              data-transition-direction       from-right(기본)|from-left|from-bottom|from-top
+ *              data-transition-sound           chime|click|whoosh|pop|bell (WebAudio 합성)
+ *              data-advance-click="false"      마우스 클릭으로 넘기지 않음 (키보드는 동작)
+ *              data-advance-after="ms"         슬라이드 진입·각 단계가 끝난 뒤 ms 후 자동으로 다음
+ *              전환 추가: wipe, cover, reveal, flip, blur
+ *   .sf-el:    data-anims='[{"preset","trigger","delay","duration","easing","order"}, …]'
+ *              요소 하나에 애니메이션 여러 개. 있으면 data-anim* 단일 속성보다 우선.
+ *              order 는 슬라이드 전체 순번 (요소를 가로질러 정렬).
+ */
+(function (global) {
+  'use strict';
+
+  var VERSION = '0.0.2';
+
+  /* ───────────────────────── 애니메이션 프리셋 ───────────────────────── */
+
+  function slideOffset(el, dir) {
+    var dist = num(el.getAttribute('data-anim-distance'), 120);
+    switch (dir || 'up') {
+      case 'left': return 'translate(' + -dist + 'px, 0)';
+      case 'right': return 'translate(' + dist + 'px, 0)';
+      case 'down': return 'translate(0, ' + -dist + 'px)';
+      default: return 'translate(0, ' + dist + 'px)'; // up: 아래에서 위로
+    }
+  }
+
+  // 등장 프리셋. 퇴장 프리셋은 같은 keyframes를 뒤집어 만든다.
+  var ENTRANCES = {
+    fade: function () {
+      return { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 500, easing: 'ease-out' };
+    },
+    slide: function (el, dir) {
+      return {
+        keyframes: [
+          { opacity: 0, transform: slideOffset(el, dir) },
+          { opacity: 1, transform: 'none' }
+        ],
+        duration: 600,
+        easing: 'cubic-bezier(.2,.8,.2,1)'
+      };
+    },
+    zoom: function () {
+      return {
+        keyframes: [
+          { opacity: 0, transform: 'scale(.6)' },
+          { opacity: 1, transform: 'none' }
+        ],
+        duration: 500,
+        easing: 'cubic-bezier(.2,.8,.2,1)'
+      };
+    },
+    blur: function () {
+      return {
+        keyframes: [
+          { opacity: 0, filter: 'blur(24px)' },
+          { opacity: 1, filter: 'blur(0px)' }
+        ],
+        duration: 700,
+        easing: 'ease-out'
+      };
+    },
+    typewriter: function (el) {
+      var n = Math.max(1, (el.textContent || '').trim().length);
+      return {
+        keyframes: [
+          { clipPath: 'inset(0 100% 0 0)' },
+          { clipPath: 'inset(0 0% 0 0)' }
+        ],
+        duration: Math.min(4000, 40 * n),
+        easing: 'steps(' + n + ', end)'
+      };
+    }
+  };
+
+  var EMPHASES = {
+    pulse: function () {
+      return {
+        keyframes: [{ transform: 'none' }, { transform: 'scale(1.08)' }, { transform: 'none' }],
+        duration: 600,
+        easing: 'ease-in-out'
+      };
+    },
+    shake: function () {
+      return {
+        keyframes: [
+          { transform: 'none' },
+          { transform: 'translateX(-14px)' },
+          { transform: 'translateX(14px)' },
+          { transform: 'translateX(-9px)' },
+          { transform: 'translateX(9px)' },
+          { transform: 'none' }
+        ],
+        duration: 500,
+        easing: 'ease-in-out'
+      };
+    },
+    glow: function (el) {
+      var c = el.getAttribute('data-anim-color') || 'rgba(255,255,255,.85)';
+      return {
+        keyframes: [
+          { filter: 'drop-shadow(0 0 0 transparent)' },
+          { filter: 'drop-shadow(0 0 28px ' + c + ')' },
+          { filter: 'drop-shadow(0 0 0 transparent)' }
+        ],
+        duration: 1200,
+        easing: 'ease-in-out'
+      };
+    },
+    spin: function () {
+      return {
+        keyframes: [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+        duration: 1000,
+        easing: 'ease-in-out'
+      };
+    },
+    grow: function () {
+      return {
+        keyframes: [
+          { transform: 'none' },
+          { transform: 'scale(1.25)', offset: 0.4 },
+          { transform: 'scale(1.25)', offset: 0.7 },
+          { transform: 'none' }
+        ],
+        duration: 1200,
+        easing: 'ease-in-out'
+      };
+    }
+  };
+
+  /**
+   * 프리셋 이름 → { kind, keyframes, duration, easing }
+   * fade-in, zoom-in, blur-in, slide-in-<dir>, typewriter / *-out / pulse, shake, glow
+   */
+  function resolvePreset(name, el) {
+    name = name || '';
+    if (ENTRANCES[name]) return assign(ENTRANCES[name](el), { kind: 'entrance' });
+    var m = /^([a-z]+)-(in|out)(?:-(left|right|up|down))?$/.exec(name);
+    if (m && ENTRANCES[m[1]] && (m[1] === 'slide') === !!m[3]) {
+      var def = ENTRANCES[m[1]](el, m[3]);
+      if (m[2] === 'out') {
+        def.keyframes = def.keyframes.slice().reverse();
+        def.easing = def.easing === 'ease-out' ? 'ease-in' : def.easing;
+        return assign(def, { kind: 'exit' });
+      }
+      return assign(def, { kind: 'entrance' });
+    }
+    if (EMPHASES[name]) return assign(EMPHASES[name](el), { kind: 'emphasis' });
+    return null;
+  }
+
+  /* ───────────────────────── 유틸 ───────────────────────── */
+
+  function num(v, d) {
+    var n = parseFloat(v);
+    return isFinite(n) ? n : d;
+  }
+  function assign(a, b) {
+    for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) a[k] = b[k];
+    return a;
+  }
+  function toArray(list) {
+    return Array.prototype.slice.call(list);
+  }
+  function reducedMotion() {
+    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /* ───────────────────────── 시퀀스 구성 ─────────────────────────
+   * 트리거 규칙 (설계 문서 §8):
+   *   on-click       — 새 클릭 단계를 시작한다. 단계 안에서 시작 시각 0.
+   *   with-previous  — 직전 항목과 같은 시각에 시작한다.
+   *   after-previous — 직전 항목이 끝난 뒤 시작한다.
+   * 첫 on-click 이전의 with/after 항목은 슬라이드 진입 시 자동 재생되는 단계(auto)가 된다.
+   * 순서는 data-anim-order(있으면) → 문서 순서. data-anims 목록의 각 항목은 자기 order 를 쓴다.
+   */
+  function animEntries(slide) {
+    var entries = [];
+    toArray(slide.querySelectorAll('.sf-el[data-anim], .sf-el[data-anims]')).forEach(function (el, i) {
+      var list = null;
+      var raw = el.getAttribute('data-anims');
+      if (raw) {
+        try {
+          list = JSON.parse(raw);
+        } catch (e) {
+          warn('data-anims JSON 오류', el);
+        }
+      }
+      if (Array.isArray(list)) {
+        list.forEach(function (a, j) {
+          if (!a || typeof a !== 'object') return;
+          entries.push({
+            el: el, i: i, j: j, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
+            delay: a.delay, duration: a.duration, easing: a.easing
+          });
+        });
+      } else if (el.hasAttribute('data-anim')) {
+        entries.push({
+          el: el, i: i, j: 0,
+          order: num(el.getAttribute('data-anim-order'), Infinity),
+          name: el.getAttribute('data-anim'),
+          trigger: el.getAttribute('data-anim-trigger'),
+          delay: el.getAttribute('data-anim-delay'),
+          duration: el.getAttribute('data-anim-duration'),
+          easing: el.getAttribute('data-anim-easing')
+        });
+      }
+    });
+    return entries.sort(function (a, b) {
+      return a.order !== b.order ? a.order - b.order : a.i !== b.i ? a.i - b.i : a.j - b.j;
+    });
+  }
+
+  function buildSteps(slide) {
+    var steps = [];
+    var cur = null;
+    var prevStart = 0;
+    var prevEnd = 0;
+
+    animEntries(slide).forEach(function (en) {
+      var el = en.el;
+      var name = en.name;
+      if (!name || name === 'none') return;
+      var def = resolvePreset(name, el);
+      if (!def) {
+        warn('알 수 없는 애니메이션 프리셋: ' + name, el);
+        return;
+      }
+      var trigger = en.trigger || 'on-click';
+      if (trigger === 'on-click' || !cur) {
+        cur = { items: [], auto: trigger !== 'on-click' };
+        steps.push(cur);
+        prevStart = 0;
+        prevEnd = 0;
+      }
+      var duration = num(en.duration, def.duration);
+      var delay = num(en.delay, 0);
+      var iterations = num(el.getAttribute('data-anim-iterations'), 1);
+      var base = trigger === 'after-previous' ? prevEnd : trigger === 'with-previous' ? prevStart : 0;
+      var start = base + delay;
+      cur.items.push({
+        el: el,
+        def: def,
+        start: start,
+        duration: duration,
+        iterations: iterations,
+        easing: en.easing || def.easing
+      });
+      prevStart = start;
+      prevEnd = start + duration * (iterations === Infinity ? 1 : iterations);
+    });
+    return steps;
+  }
+
+  /* ───────────────────────── 전환 keyframes ─────────────────────────
+   * direction = 새 슬라이드가 들어오는 쪽. 뒤로 가기면 반대쪽.
+   * 반환 { inKf: 새 슬라이드, outKf: 이전 슬라이드, fromOnTop: 이전 슬라이드를 위에 }
+   */
+  var DIRS = { 'from-right': [1, 0], 'from-left': [-1, 0], 'from-bottom': [0, 1], 'from-top': [0, -1] };
+
+  function transitionKeyframes(kind, direction, backward) {
+    var v = DIRS[direction] || DIRS['from-right'];
+    var s = backward ? -1 : 1;
+    var x = v[0] * s;
+    var y = v[1] * s;
+    var off = function (k) { return 'translate(' + 100 * x * k + '%,' + 100 * y * k + '%)'; };
+    var P = 'perspective(2400px) ';
+    switch (kind) {
+      case 'slide': // 밀어내기: 새 슬라이드가 이전 슬라이드를 밀어낸다
+        return {
+          inKf: [{ transform: off(1) }, { transform: 'none' }],
+          outKf: [{ transform: 'none' }, { transform: off(-1) }]
+        };
+      case 'cover': // 덮기: 새 슬라이드가 위로 들어온다
+        return { inKf: [{ transform: off(1) }, { transform: 'none' }], outKf: null };
+      case 'reveal': // 나타내기: 이전 슬라이드가 빠지며 아래 새 슬라이드가 드러난다
+        return { inKf: null, outKf: [{ transform: 'none' }, { transform: off(-1) }], fromOnTop: true };
+      case 'wipe': { // 닦아내기: 들어오는 쪽 가장자리부터 드러남
+        var start = x > 0 ? 'inset(0 0 0 100%)' : x < 0 ? 'inset(0 100% 0 0)' : y > 0 ? 'inset(100% 0 0 0)' : 'inset(0 0 100% 0)';
+        return { inKf: [{ clipPath: start }, { clipPath: 'inset(0 0 0 0)' }], outKf: null };
+      }
+      case 'flip': { // 뒤집기: 앞 절반은 이전 슬라이드가, 뒤 절반은 새 슬라이드가 돈다
+        var rot = function (deg) { return y !== 0 ? P + 'rotateX(' + deg * -y + 'deg)' : P + 'rotateY(' + deg * x + 'deg)'; };
+        return {
+          inKf: [
+            { transform: rot(90), opacity: 0 },
+            { transform: rot(90), opacity: 0, offset: 0.5 },
+            { transform: rot(90), opacity: 1, offset: 0.5001 },
+            { transform: rot(0), opacity: 1 }
+          ],
+          outKf: [
+            { transform: rot(0) },
+            { transform: rot(-90), opacity: 1, offset: 0.5 },
+            { transform: rot(-90), opacity: 0, offset: 0.5001 },
+            { transform: rot(-90), opacity: 0 }
+          ]
+        };
+      }
+      case 'blur':
+        return {
+          inKf: [{ opacity: 0, filter: 'blur(32px)' }, { opacity: 1, filter: 'blur(0px)' }],
+          outKf: [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(32px)' }]
+        };
+      case 'zoom':
+        return {
+          inKf: [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }],
+          outKf: [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.1)' }]
+        };
+      default: // fade (알 수 없는 값도 fade로)
+        return { inKf: [{ opacity: 0 }, { opacity: 1 }], outKf: null };
+    }
+  }
+
+  /** 단계 하나가 끝나는 시각 (ms) */
+  function stepLength(step) {
+    return step.items.reduce(function (m, it) {
+      return Math.max(m, it.start + it.duration * (it.iterations === Infinity ? 1 : it.iterations));
+    }, 0);
+  }
+
+  /* ───────────────────────── 전환 소리 (WebAudio 합성, 음원 파일 없음) ───────────────────────── */
+
+  var audioCtx = null;
+  function tone(ctx, t0, type, f0, f1, dur, gain) {
+    var o = ctx.createOscillator();
+    var g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t0);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  }
+  function noise(ctx, t0, dur, fromHz, toHz, gain) {
+    var len = Math.floor(ctx.sampleRate * dur);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var k = 0; k < len; k++) data[k] = Math.random() * 2 - 1;
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    var bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(fromHz, t0);
+    bp.frequency.exponentialRampToValueAtTime(toHz, t0 + dur);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + dur * 0.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start(t0);
+  }
+  var SOUNDS = {
+    chime: function (c, t) { tone(c, t, 'sine', 880, 880, 0.5, 0.2); tone(c, t + 0.12, 'sine', 1320, 1320, 0.7, 0.16); },
+    click: function (c, t) { tone(c, t, 'square', 1800, 900, 0.04, 0.08); },
+    whoosh: function (c, t) { noise(c, t, 0.5, 300, 3000, 0.35); },
+    pop: function (c, t) { tone(c, t, 'sine', 700, 140, 0.12, 0.3); },
+    bell: function (c, t) { tone(c, t, 'sine', 660, 660, 1.4, 0.2); tone(c, t, 'sine', 1650, 1650, 0.8, 0.06); }
+  };
+  function playSound(name) {
+    var fn = SOUNDS[name];
+    var AC = global.AudioContext || global.webkitAudioContext;
+    if (!fn || !AC) return;
+    try {
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      fn(audioCtx, audioCtx.currentTime + 0.01);
+    } catch (e) {
+      warn('소리 재생 실패: ' + e.message);
+    }
+  }
+
+  /* ───────────────────────── 컨트롤러 ───────────────────────── */
+
+  function Deck(root, options) {
+    var opts = assign(
+      {
+        width: num(root.getAttribute('data-width'), 1920),
+        height: num(root.getAttribute('data-height'), 1080),
+        // 'transform' | 'zoom' | 'units'. transform이 기본: 모든 배율에서 줄바꿈이 1:1 레이아웃과 같다.
+        // 근거: tests/findings/scale-glass-2026-12-10.md
+        scaleMode: root.getAttribute('data-scale-mode') || 'transform',
+        // 스테이지 위치를 장치 픽셀 경계에 맞춘다 (소수점 경계 블러 완화).
+        snap: root.getAttribute('data-snap') !== 'false',
+        keyboard: root.getAttribute('data-keyboard') !== 'false',
+        clickToAdvance: root.getAttribute('data-click') !== 'false',
+        hash: root.getAttribute('data-hash') !== 'false',
+        debug: root.hasAttribute('data-debug'),
+        loop: root.getAttribute('data-loop') === 'true',
+        // data-advance-after 자동 넘김과 전환 소리 (에디터 미리보기는 끌 수 있다)
+        autoAdvance: true,
+        sound: true
+      },
+      options || {}
+    );
+
+    var self = this;
+    var stage = root.querySelector(':scope > .sf-stage');
+    if (!stage) {
+      // core 출력에는 stage가 없다: 슬라이드들을 stage로 감싼다.
+      stage = global.document.createElement('div');
+      stage.className = 'sf-stage';
+      toArray(root.querySelectorAll(':scope > .sf-slide')).forEach(function (s) { stage.appendChild(s); });
+      root.insertBefore(stage, root.firstChild);
+    }
+    // 숨긴 슬라이드(data-hidden="true")는 탐색 목록에서 뺀다 (DOM 에는 남고 보이지 않음)
+    var slides = toArray(stage.querySelectorAll(':scope > .sf-slide')).filter(function (s) {
+      return s.getAttribute('data-hidden') !== 'true';
+    });
+    if (!slides.length) slides = toArray(stage.querySelectorAll(':scope > .sf-slide')); // 모두 숨김이면 전부 보여 줌
+    var steps = slides.map(buildSteps);
+    var index = -1;
+    var stepsDone = 0;
+    var running = [];       // 현재 단계의 Animation 객체
+    var transitionAnims = [];
+    var autoTimer = 0;
+    var advanceTimer = 0;
+    var cleanups = [];
+    var scale = 1;
+
+    root.setAttribute('data-scale-mode', opts.scaleMode);
+    root.style.setProperty('--sf-w', opts.width + 'px');
+    root.style.setProperty('--sf-h', opts.height + 'px');
+    root.style.setProperty('--sf-w-n', String(opts.width));
+    root.style.setProperty('--sf-h-n', String(opts.height));
+    if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '0');
+
+    /* ── 이벤트 ── */
+    function emit(type, detail) {
+      root.dispatchEvent(new CustomEvent('sf:' + type, { detail: detail, bubbles: true }));
+    }
+    function listen(target, type, fn, o) {
+      target.addEventListener(type, fn, o);
+      cleanups.push(function () { target.removeEventListener(type, fn, o); });
+    }
+
+    /* ── 스케일링 ── */
+    function layout() {
+      var cw = root.clientWidth;
+      var ch = root.clientHeight;
+      if (!cw || !ch) return;
+      var W = opts.width;
+      var H = opts.height;
+      var s = Math.min(cw / W, ch / H);
+      var ox = (cw - W * s) / 2;
+      var oy = (ch - H * s) / 2;
+      if (opts.snap) {
+        var dpr = global.devicePixelRatio || 1;
+        ox = Math.round(ox * dpr) / dpr;
+        oy = Math.round(oy * dpr) / dpr;
+      }
+      scale = s;
+      root.style.setProperty('--sf-scale', String(s));
+      stage.style.transform = '';
+      stage.style.zoom = '';
+      stage.style.left = '';
+      stage.style.top = '';
+      if (opts.scaleMode === 'zoom') {
+        // zoom은 요소 자신의 left/top에도 적용되므로 확대 전 단위로 넣는다.
+        stage.style.zoom = String(s);
+        stage.style.left = ox / s + 'px';
+        stage.style.top = oy / s + 'px';
+      } else if (opts.scaleMode === 'units') {
+        root.style.setProperty('--sf-u', s + 'px');
+        stage.style.left = ox + 'px';
+        stage.style.top = oy + 'px';
+      } else {
+        stage.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + s + ')';
+      }
+      emit('layout', { scale: s, offsetX: ox, offsetY: oy });
+    }
+
+    /* ── 요소 상태 ── */
+    function resetSlide(i) {
+      var seen = [];
+      steps[i].forEach(function (step) {
+        step.items.forEach(function (it) {
+          // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
+          if (seen.indexOf(it.el) >= 0) return;
+          seen.push(it.el);
+          it.el.getAnimations().forEach(function (a) { a.cancel(); });
+          it.el.classList.remove('sf-gone');
+          it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
+        });
+      });
+    }
+
+    /** 애니메이션을 끝 상태로 즉시 보내고, 퇴장이면 sf-gone 도 동기적으로 붙인다. */
+    function finishNow(a) {
+      if (a.playState === 'running' || a.playState === 'paused' || a.playState === 'idle') a.finish();
+      if (a.sfExitEl) a.sfExitEl.classList.add('sf-gone');
+    }
+
+    function stopRunning() {
+      clearTimeout(autoTimer);
+      clearTimeout(advanceTimer);
+      running.forEach(finishNow);
+      running = [];
+    }
+
+    /** data-advance-after: wait ms 뒤(재생 중인 단계 길이 포함) 자동으로 다음 */
+    function scheduleAdvance(wait) {
+      clearTimeout(advanceTimer);
+      var after = slides[index] && slides[index].getAttribute('data-advance-after');
+      if (!opts.autoAdvance || after === null || after === '') return;
+      advanceTimer = setTimeout(function () {
+        if (isRunning()) stopRunning();
+        self.next();
+      }, Math.max(0, wait) + num(after, 0));
+    }
+
+    function playStep(step, instant) {
+      var motion = !instant && !reducedMotion();
+      step.items.forEach(function (it) {
+        var el = it.el;
+        el.classList.remove('sf-pending', 'sf-gone');
+        var anim = el.animate(it.def.keyframes, {
+          duration: motion ? it.duration : 0,
+          delay: motion ? it.start : 0,
+          iterations: motion ? it.iterations : 1,
+          easing: it.easing,
+          // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감
+          fill: it.def.kind === 'emphasis' ? 'none' : 'both'
+        });
+        if (it.def.kind === 'exit') {
+          anim.sfExitEl = el;
+          // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 무시
+          anim.addEventListener('finish', function () {
+            if (el.getAnimations().indexOf(anim) >= 0) el.classList.add('sf-gone');
+          });
+        }
+        if (!motion) finishNow(anim);
+        else running.push(anim);
+      });
+    }
+
+    function isRunning() {
+      return running.some(function (a) { return a.playState === 'running'; });
+    }
+
+    /** 슬라이드 i를 단계 n개가 끝난 상태로 즉시 맞춘다. */
+    function applyState(i, n) {
+      stopRunning();
+      resetSlide(i);
+      for (var k = 0; k < n; k++) playStep(steps[i][k], true);
+      stepsDone = n;
+    }
+
+    function minSteps(i) {
+      return steps[i].length && steps[i][0].auto ? 1 : 0;
+    }
+
+    /* ── 전환 ── */
+    function finishTransition() {
+      transitionAnims.forEach(function (a) { a.finish(); });
+      transitionAnims = [];
+    }
+
+    function runTransition(from, to, backward) {
+      var kind = to.getAttribute('data-transition') || 'none';
+      var dur = num(to.getAttribute('data-transition-duration'), 500);
+      var easing = to.getAttribute('data-transition-easing') || 'cubic-bezier(.4,0,.2,1)';
+      if (!from || kind === 'none' || reducedMotion() || dur <= 0) return 0;
+
+      var kf = transitionKeyframes(kind, to.getAttribute('data-transition-direction'), backward);
+      var inKf = kf.inKf;
+      var outKf = kf.outKf;
+
+      from.classList.add('sf-leaving');
+      to.style.zIndex = '1';
+      if (kf.fromOnTop) from.style.zIndex = '2';
+      var timing = { duration: dur, easing: easing };
+      var a = inKf ? to.animate(inKf, timing) : null;
+      var b = outKf ? from.animate(outKf, timing) : null;
+      if (a) transitionAnims.push(a);
+      if (b) transitionAnims.push(b);
+      var done = function () {
+        from.classList.remove('sf-leaving');
+        from.style.zIndex = '';
+        to.style.zIndex = '';
+      };
+      var main = a || b;
+      main.addEventListener('finish', done);
+      main.addEventListener('cancel', done);
+      return dur;
+    }
+
+    /* ── 공개 API ── */
+
+    /**
+     * 슬라이드 i로 이동.
+     * options.atEnd: 모든 애니메이션이 끝난 상태로 보여 준다 (뒤로 가기).
+     * options.instant: 전환·자동 재생 애니메이션 없이 즉시.
+     */
+    this.goTo = function (i, options) {
+      var o = options || {};
+      i = Math.max(0, Math.min(slides.length - 1, i | 0));
+      if (i === index && !o.force) return;
+      finishTransition();
+      stopRunning();
+
+      var from = index >= 0 ? slides[index] : null;
+      var to = slides[i];
+      var backward = i < index;
+      if (from && from !== to) resetSlide(index);
+      if (from) from.classList.remove('sf-current');
+      to.classList.add('sf-current');
+      index = i;
+
+      var transDur = o.instant ? 0 : runTransition(from !== to ? from : null, to, backward);
+      if (!o.instant && opts.sound && from && from !== to) playSound(to.getAttribute('data-transition-sound'));
+
+      var autoLen = 0;
+      if (o.atEnd) {
+        applyState(i, steps[i].length);
+      } else {
+        applyState(i, 0);
+        if (steps[i].length && steps[i][0].auto) {
+          if (o.instant) {
+            applyState(i, 1);
+          } else {
+            stepsDone = 1;
+            var step = steps[i][0];
+            autoLen = stepLength(step);
+            autoTimer = setTimeout(function () { playStep(step, false); }, transDur);
+          }
+        }
+      }
+      if (!o.instant) scheduleAdvance(transDur + autoLen);
+
+      if (opts.hash && global.history && global.location) {
+        var h = '#/' + (i + 1);
+        if (global.location.hash !== h) global.history.replaceState(null, '', h);
+      }
+      emit('slidechange', { index: i, total: slides.length, step: stepsDone, slideId: to.getAttribute('data-slide-id') });
+    };
+
+    /** 다음 클릭 단계 재생, 남은 단계가 없으면 다음 슬라이드. 재생 중이면 끝까지 건너뛴다. */
+    this.next = function () {
+      if (transitionAnims.length) finishTransition();
+      if (isRunning()) {
+        stopRunning();
+        return;
+      }
+      var list = steps[index];
+      if (stepsDone < list.length) {
+        stopRunning();
+        var step = list[stepsDone];
+        playStep(step, false);
+        stepsDone++;
+        scheduleAdvance(stepLength(step));
+        emit('step', { index: index, step: stepsDone, total: list.length });
+      } else if (index < slides.length - 1) {
+        self.goTo(index + 1);
+      } else if (opts.loop && slides.length > 1) {
+        self.goTo(0);
+      } else {
+        emit('end', { index: index, total: slides.length });
+      }
+    };
+
+    /** 이전 단계로 되돌림, 슬라이드 처음이면 이전 슬라이드의 끝 상태로. */
+    this.prev = function () {
+      finishTransition();
+      if (stepsDone > minSteps(index)) {
+        applyState(index, stepsDone - 1);
+        emit('step', { index: index, step: stepsDone, total: steps[index].length });
+      } else if (index > 0) {
+        self.goTo(index - 1, { atEnd: true });
+      }
+    };
+
+    this.first = function () { self.goTo(0); };
+    this.last = function () { self.goTo(slides.length - 1); };
+    this.layout = layout;
+    this.state = function () {
+      return {
+        index: index, step: stepsDone, steps: steps[index] ? steps[index].length : 0, total: slides.length, scale: scale,
+        slideId: slides[index] ? slides[index].getAttribute('data-slide-id') : null
+      };
+    };
+    /** 에디터 미리보기용: 슬라이드 i를 단계 n개 완료 상태로 즉시 표시 */
+    this.render = function (i, n) {
+      self.goTo(i, { instant: true, force: true });
+      applyState(index, Math.max(0, Math.min(steps[index].length, n | 0)));
+    };
+    this.destroy = function () {
+      finishTransition();
+      stopRunning();
+      cleanups.forEach(function (fn) { fn(); });
+      cleanups = [];
+      delete root.__slideflow;
+    };
+
+    /* ── 입력 ── */
+    if (opts.keyboard) {
+      listen(global.document, 'keydown', function (e) {
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        switch (e.key) {
+          case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter':
+            self.next(); break;
+          case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+            self.prev(); break;
+          case 'Home': self.first(); break;
+          case 'End': self.last(); break;
+          case 'f': case 'F':
+            if (global.document.fullscreenElement) global.document.exitFullscreen();
+            else if (root.requestFullscreen) root.requestFullscreen();
+            break;
+          default: return;
+        }
+        e.preventDefault();
+      });
+    }
+
+    if (opts.clickToAdvance) {
+      listen(root, 'click', function (e) {
+        if (e.button !== 0) return;
+        if (e.target.closest('a,button,input,textarea,select,iframe,video,[contenteditable],[data-noadvance]')) return;
+        if (slides[index] && slides[index].getAttribute('data-advance-click') === 'false') return;
+        self.next();
+      });
+    }
+
+    // 터치 스와이프
+    var touchX = null;
+    listen(root, 'pointerdown', function (e) {
+      if (e.pointerType === 'touch') touchX = e.clientX;
+    });
+    listen(root, 'pointerup', function (e) {
+      if (touchX === null) return;
+      var dx = e.clientX - touchX;
+      touchX = null;
+      if (Math.abs(dx) > 50) {
+        e.preventDefault();
+        if (dx < 0) self.next(); else self.prev();
+      }
+    });
+
+    if (opts.hash) {
+      listen(global, 'hashchange', function () {
+        var n = parseHash();
+        if (n !== null && n !== index) self.goTo(n);
+      });
+    }
+
+    if (global.ResizeObserver) {
+      var ro = new ResizeObserver(layout);
+      ro.observe(root);
+      cleanups.push(function () { ro.disconnect(); });
+    } else {
+      listen(global, 'resize', layout);
+    }
+    // 배율(DPR) 변경 시 스냅 위치 재계산
+    if (global.matchMedia) {
+      (function watchDpr() {
+        var mq = global.matchMedia('(resolution: ' + (global.devicePixelRatio || 1) + 'dppx)');
+        var onChange = function () { layout(); watchDpr(); };
+        mq.addEventListener('change', onChange, { once: true });
+        cleanups.push(function () { mq.removeEventListener('change', onChange); });
+      })();
+    }
+
+    /* ── 시작 ── */
+    layout();
+    var startAt = opts.hash ? parseHash() : null;
+    self.goTo(startAt === null ? 0 : startAt, { instant: true });
+    if (opts.debug) checkOverflow(root);
+    root.__slideflow = self;
+  }
+
+  function parseHash() {
+    var m = /^#\/(\d+)/.exec(global.location ? global.location.hash : '');
+    return m ? parseInt(m[1], 10) - 1 : null;
+  }
+
+  function warn(msg, el) {
+    if (global.console) global.console.warn('[SlideFlow] ' + msg, el || '');
+  }
+
+  /** 디버그: 텍스트 박스 넘침 경고 (설계 문서 §6, 측정용) */
+  function checkOverflow(root) {
+    var run = function () {
+      toArray(root.querySelectorAll('.sf-el.sf-text')).forEach(function (el) {
+        if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+          warn('텍스트 박스 넘침 (' + el.scrollWidth + 'x' + el.scrollHeight + ' > ' + el.clientWidth + 'x' + el.clientHeight + ')', el);
+        }
+      });
+    };
+    if (global.document.fonts && global.document.fonts.ready) global.document.fonts.ready.then(run);
+    else run();
+  }
+
+  /* ───────────────────────── 진입점 ───────────────────────── */
+
+  function init(root, options) {
+    if (typeof root === 'string') root = global.document.querySelector(root);
+    if (!root) throw new Error('SlideFlow: 덱 요소를 찾지 못했습니다');
+    if (root.__slideflow) return root.__slideflow;
+    return new Deck(root, options);
+  }
+
+  /* ── 소프트웨어 렌더링 감지 ─────────────────────────────────
+   * GPU 없이 그리는 환경(SwiftShader, Microsoft Basic Render Driver, llvmpipe)에서는
+   * backdrop-filter 가 매우 느리거나 깨지므로 루트에 sf-lowfx 를 붙여 글래스를 대체한다. */
+  function detectLowEffects() {
+    try {
+      var c = global.document.createElement('canvas');
+      var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (!gl) return true;
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      var name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      var lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      return /swiftshader|basic render|llvmpipe|softpipe|software/i.test(String(name || ''));
+    } catch (err) {
+      return false;
+    }
+  }
+  var lowEffects = !!(global.document && detectLowEffects());
+  if (lowEffects) global.document.documentElement.classList.add('sf-lowfx');
+
+  var api = {
+    version: VERSION,
+    /** 소프트웨어 렌더링이라 무거운 효과를 줄였는지 */
+    lowEffects: lowEffects,
+    init: init,
+    buildSteps: buildSteps,
+    resolvePreset: resolvePreset,
+    transitionKeyframes: transitionKeyframes,
+    playSound: playSound,
+    presets: { entrances: ENTRANCES, emphases: EMPHASES }
+  };
+  global.SlideFlow = api;
+
+  /* ── 삽입 탭: 미디어 재생 / 자동 날짜 ───────────────────────────
+   * 슬라이드가 바뀌면 다른 슬라이드의 비디오·오디오를 멈추고,
+   * 현재 슬라이드의 data-sf-autoplay 미디어를 처음부터 재생한다. */
+  function syncMedia(e) {
+    var root = e.target;
+    if (!root || !root.querySelectorAll || !e.detail) return;
+    toArray(root.querySelectorAll('.sf-slide')).forEach(function (slide, i) {
+      toArray(slide.querySelectorAll('video, audio')).forEach(function (m) {
+        if (i !== e.detail.index) {
+          if (!m.paused) m.pause();
+        } else if (m.hasAttribute('data-sf-autoplay') && m.paused) {
+          try { m.currentTime = 0; } catch (err) { /* 메타데이터 전 */ }
+          var p = m.play();
+          if (p && p.catch) p.catch(function () { /* 자동 재생 차단 */ });
+        }
+      });
+    });
+  }
+  function fillAutoDates() {
+    var text = new Date().toLocaleDateString(global.document.documentElement.lang || undefined);
+    toArray(global.document.querySelectorAll('[data-sf-date="auto"]')).forEach(function (el) {
+      el.textContent = text;
+    });
+  }
+  if (global.document) {
+    global.document.addEventListener('sf:slidechange', syncMedia);
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', fillAutoDates);
+    else fillAutoDates();
+  }
+
+  // data-manual 이 없는 .sf-deck 은 자동 초기화 (에디터 미리보기는 manual로 두고 직접 init)
+  function autoInit() {
+    toArray(global.document.querySelectorAll('.sf-deck:not([data-manual])')).forEach(function (el) {
+      init(el);
+    });
+  }
+  if (global.document) {
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', autoInit);
+    else autoInit();
+  }
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+/*!
+ * SlideFlow effects — base
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 선택형 효과 모듈의 공통 기반. core 내보내기는 문서가 JS 효과를 하나라도 쓸 때만
+ * 이 파일과 필요한 모듈(ambient/scene3d/motion/text/transitions3d)을 인라인한다.
+ *
+ * 본 런타임(slideflow-runtime.js)을 고치지 않고 붙는다: 슬라이드·요소의 클래스
+ * (sf-current / sf-leaving / sf-pending / sf-gone) 변화를 MutationObserver 로 보고
+ * 효과를 켜고 끈다. 전환은 덱의 sf:slidechange 이벤트를 듣는다.
+ *
+ * 모듈 등록:
+ *   SlideFlowFx.slide(fn)                 fn(slideEl, ctx) → stop 함수. 슬라이드가 보이는 동안 실행
+ *   SlideFlowFx.element(sel, fn, opts)    fn(el, ctx) → stop 함수. 요소가 화면에 나타나 있는 동안 실행
+ *                                         opts.afterEntrance: 등장 애니메이션이 끝난 뒤 시작
+ *   SlideFlowFx.change(fn)                fn(detail, deckEl, ctx) — 슬라이드가 바뀔 때 (전환 모듈)
+ * ctx: { reduced, deck, scale(), pointer }  pointer: 덱 위 마우스 위치 -1..1 ({x, y})
+ *
+ * 내보낸 HTML 은 로드 때 있는 .sf-deck 에 자동으로 붙는다. 나중에 만든 덱(에디터 미리보기)은
+ * SlideFlowFx.attach(deck) / SlideFlowFx.detach(deck) 로 붙이고 뗀다.
+ */
+(function (global) {
+  'use strict';
+  if (global.SlideFlowFx) return;
+
+  var slideMods = [];
+  var elMods = [];
+  var changeMods = [];
+  var decks = [];
+
+  function toArray(l) { return Array.prototype.slice.call(l); }
+  function reduced() {
+    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function num(v, d) {
+    var n = parseFloat(v);
+    return isFinite(n) ? n : d;
+  }
+
+  function makeCtx(deck) {
+    var ctx = {
+      deck: deck,
+      reduced: reduced(),
+      pointer: { x: 0, y: 0, active: false },
+      scale: function () { return num(deck.style.getPropertyValue('--sf-scale'), 1); }
+    };
+    deck.addEventListener('pointermove', function (e) {
+      var r = deck.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      ctx.pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      ctx.pointer.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+      ctx.pointer.active = true;
+    });
+    deck.addEventListener('pointerleave', function () {
+      ctx.pointer.x = 0;
+      ctx.pointer.y = 0;
+      ctx.pointer.active = false;
+    });
+    return ctx;
+  }
+
+  function visible(slide) {
+    var c = slide.classList;
+    return c.contains('sf-current') || c.contains('sf-leaving') || c.contains('sf-fx-leaving');
+  }
+  function shown(el, slide) {
+    return visible(slide) && !el.classList.contains('sf-pending') && !el.classList.contains('sf-gone');
+  }
+
+  function attach(deck) {
+    if (deck.__sfFx) return;
+    var ctx = makeCtx(deck);
+    var running = []; // { key, target, mod, stop }
+    var queued = false;
+
+    function find(target, mod) {
+      for (var i = 0; i < running.length; i++) if (running[i].target === target && running[i].mod === mod) return i;
+      return -1;
+    }
+    function stopAt(i) {
+      var r = running[i];
+      running.splice(i, 1);
+      try { if (typeof r.stop === 'function') r.stop(); } catch (e) { warn(e); }
+    }
+    function start(target, mod, fn) {
+      var rec = { target: target, mod: mod, stop: null };
+      running.push(rec);
+      try { rec.stop = fn(target, ctx); } catch (e) { warn(e); }
+    }
+
+    function sync() {
+      queued = false;
+      ctx.reduced = reduced();
+      var slides = toArray(deck.querySelectorAll('.sf-slide'));
+      slides.forEach(function (slide) {
+        var vis = visible(slide);
+        slideMods.forEach(function (mod) {
+          var i = find(slide, mod);
+          if (vis && i < 0) start(slide, mod, mod.fn);
+          else if (!vis && i >= 0) stopAt(i);
+        });
+        elMods.forEach(function (mod) {
+          toArray(slide.querySelectorAll(mod.sel)).forEach(function (el) {
+            var on = shown(el, slide);
+            var i = find(el, mod);
+            if (on && i < 0) start(el, mod, mod.fn);
+            else if (!on && i >= 0) stopAt(i);
+          });
+        });
+      });
+    }
+    function queue() {
+      if (queued) return;
+      queued = true;
+      Promise.resolve().then(sync);
+    }
+
+    var mo = new MutationObserver(queue);
+    mo.observe(deck, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    function onChange(e) {
+      changeMods.forEach(function (fn) {
+        try { fn(e.detail, deck, ctx); } catch (err) { warn(err); }
+      });
+      queue();
+    }
+    deck.addEventListener('sf:slidechange', onChange);
+    deck.__sfFx = {
+      sync: sync,
+      ctx: ctx,
+      // 덱을 DOM 에서 뗄 때 (에디터 미리보기·슬라이드 쇼 종료) 모든 효과를 멈춘다
+      destroy: function () {
+        mo.disconnect();
+        deck.removeEventListener('sf:slidechange', onChange);
+        while (running.length) stopAt(running.length - 1);
+        decks.splice(decks.indexOf(deck), 1);
+        delete deck.__sfFx;
+      }
+    };
+    decks.push(deck);
+    sync();
+  }
+
+  function detach(deck) {
+    if (deck && deck.__sfFx) deck.__sfFx.destroy();
+  }
+
+  function warn(e) {
+    if (global.console) global.console.warn('[SlideFlow fx]', e);
+  }
+
+  /** afterEntrance 대기 중인 시작을 실행 (등장 애니메이션 finished 후) */
+  function wrapAfter(fn) {
+    return function (el, ctx) {
+      var stopped = false;
+      var stop = null;
+      var anims = el.getAnimations ? el.getAnimations().filter(function (a) { return !a.sfFx; }) : [];
+      var go = function () {
+        if (stopped) return;
+        stop = fn(el, ctx);
+      };
+      if (anims.length) Promise.all(anims.map(function (a) { return a.finished; })).then(go, go);
+      else go();
+      return function () {
+        stopped = true;
+        if (typeof stop === 'function') stop();
+      };
+    };
+  }
+
+  var api = {
+    version: '0.1.0',
+    slide: function (fn) { slideMods.push({ fn: fn }); refresh(); },
+    element: function (sel, fn, opts) {
+      var o = opts || {};
+      elMods.push({ sel: sel, fn: o.afterEntrance ? wrapAfter(fn) : fn });
+      refresh();
+    },
+    change: function (fn) { changeMods.push(fn); },
+    reduced: reduced,
+    num: num,
+    toArray: toArray,
+    warn: warn,
+
+    /**
+     * 캔버스 rAF 루프. container 안에 스테이지 크기 canvas 를 만들고 stage 좌표로 그리게 한다.
+     * draw(g, W, H, t, dt) 가 false 를 돌려주면 루프 종료. 해상도는 화면 배율에 맞춰 줄인다
+     * (소프트웨어 렌더링 PC 대비). reduced-motion 이면 한 프레임만 그린다.
+     */
+    canvasLoop: function (container, ctx, draw) {
+      var W = num(ctx.deck.getAttribute('data-width'), 1920);
+      var H = num(ctx.deck.getAttribute('data-height'), 1080);
+      var c = global.document.createElement('canvas');
+      c.className = 'sf-fx-canvas';
+      c.setAttribute('aria-hidden', 'true');
+      container.appendChild(c);
+      var g = c.getContext('2d');
+      if (!g) {
+        container.removeChild(c);
+        return function () {};
+      }
+      var k = 0;
+      function size() {
+        var nk = Math.max(0.25, Math.min(1, ctx.scale() * Math.min(global.devicePixelRatio || 1, 1.5)));
+        if (Math.abs(nk - k) < 0.05) return;
+        k = nk;
+        c.width = Math.round(W * k);
+        c.height = Math.round(H * k);
+      }
+      var raf = 0;
+      var last = 0;
+      var t0 = 0;
+      function frame(now) {
+        raf = 0;
+        if (!t0) t0 = now;
+        var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+        last = now;
+        size();
+        g.setTransform(k, 0, 0, k, 0, 0);
+        g.clearRect(0, 0, W, H);
+        var more = draw(g, W, H, (now - t0) / 1000, dt);
+        if (more !== false && !ctx.reduced) raf = global.requestAnimationFrame(frame);
+      }
+      raf = global.requestAnimationFrame(frame);
+      return function () {
+        if (raf) global.cancelAnimationFrame(raf);
+        raf = 0;
+        if (c.parentNode) c.parentNode.removeChild(c);
+      };
+    },
+
+    /** 이 요소에 효과 모듈이 붙인 애니메이션 표시 (afterEntrance 대기에서 제외) */
+    mark: function (anim) {
+      anim.sfFx = true;
+      return anim;
+    },
+
+    /** 색 목록 속성 "a,b,c" → 배열 (비면 기본값) */
+    colors: function (el, attr, fallback) {
+      var v = (el.getAttribute(attr) || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      return v.length ? v : fallback;
+    }
+  };
+  global.SlideFlowFx = api;
+
+  function refresh() {
+    decks.forEach(function (d) { if (d.__sfFx) d.__sfFx.sync(); });
+  }
+
+  function boot() {
+    toArray(global.document.querySelectorAll('.sf-deck')).forEach(attach);
+  }
+  api.attach = attach;
+  api.detach = detach;
+  if (global.document) {
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  }
+})(typeof window !== 'undefined' ? window : this);
+
+/*!
+ * SlideFlow effects — ambient (상시 배경 효과)
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 마크업 (core 출력, 슬라이드의 배경 이미지 다음 · 요소 앞):
+ *   <div class="sf-ambient" data-ambient="aurora" data-ambient-colors="#a,#b,#c"
+ *        data-ambient-speed="1" data-ambient-density="0.5" [data-ambient-grain] [data-ambient-parallax]
+ *        style="(정지 화면용 배경)">[<div class="sf-ambient-grain"></div>]</div>
+ * 종류: gradient, aurora, mesh, grain (CSS) / dots, snow, bokeh, stars, confetti (canvas 2D)
+ *       shapes3d, particles3d 는 scene3d.js 가 SlideFlowFx.ambientKinds 에 등록한다.
+ * 슬라이드가 보일 때만 돈다. reduced-motion 이면 정지 화면(캔버스는 한 프레임)만.
+ */
+(function (global) {
+  'use strict';
+  var fx = global.SlideFlowFx;
+  if (!fx) return;
+  var num = fx.num;
+  var kinds = (fx.ambientKinds = fx.ambientKinds || {});
+
+  /* ── CSS 블롭 (오로라·메시) ── */
+  function blobs(layout) {
+    return function (amb, ctx, o) {
+      if (ctx.reduced) return null;
+      var made = o.colors.map(function (c, i) {
+        var L = layout[i % layout.length];
+        var b = global.document.createElement('div');
+        b.className = 'sf-amb-blob sf-amb-drift-' + (i % 3);
+        b.style.cssText =
+          'left:' + L[0] + '%;top:' + L[1] + '%;width:' + L[2] + '%;height:' + L[2] * 1.78 + '%;' +
+          'background:radial-gradient(closest-side,' + c + ',transparent);' +
+          'animation-delay:' + -i * 3.7 + 's';
+        amb.appendChild(b);
+        return b;
+      });
+      return function () {
+        made.forEach(function (b) { if (b.parentNode) b.parentNode.removeChild(b); });
+      };
+    };
+  }
+  kinds.aurora = blobs([[-10, -30, 70], [35, -25, 60], [10, 20, 55], [50, 10, 65]]);
+  kinds.mesh = blobs([[-20, -30, 70], [50, -30, 70], [-20, 30, 70], [50, 30, 70]]);
+
+  /* ── 캔버스 입자 ── */
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pick(list) { return list[(Math.random() * list.length) | 0]; }
+  var CAP = { dots: 140, snow: 260, bokeh: 40, stars: 300, confetti: 220 };
+  function count(kind, density, min) {
+    return Math.max(min, Math.round(CAP[kind] * Math.max(0, Math.min(1, density))));
+  }
+
+  kinds.dots = function (amb, ctx, o) {
+    var W, H;
+    var ps = [];
+    return fx.canvasLoop(amb, ctx, function (g, w, h, t, dt) {
+      if (!ps.length) {
+        W = w; H = h;
+        for (var i = 0, n = count('dots', o.density, 20); i < n; i++) {
+          ps.push({ x: rnd(0, W), y: rnd(0, H), vx: rnd(-20, 20), vy: rnd(-20, 20), r: rnd(2, 5), c: pick(o.colors) });
+        }
+      }
+      var link = 160;
+      g.lineWidth = 1;
+      for (var a = 0; a < ps.length; a++) {
+        var p = ps[a];
+        p.x += p.vx * dt * o.speed; p.y += p.vy * dt * o.speed;
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+        for (var b = a + 1; b < ps.length; b++) {
+          var q = ps[b];
+          var dx = p.x - q.x, dy = p.y - q.y;
+          var d2 = dx * dx + dy * dy;
+          if (d2 < link * link) {
+            g.globalAlpha = 0.35 * (1 - Math.sqrt(d2) / link);
+            g.strokeStyle = p.c;
+            g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+          }
+        }
+      }
+      g.globalAlpha = 0.85;
+      ps.forEach(function (p) {
+        g.fillStyle = p.c;
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.2832); g.fill();
+      });
+      g.globalAlpha = 1;
+    });
+  };
+
+  kinds.snow = function (amb, ctx, o) {
+    var ps = [];
+    return fx.canvasLoop(amb, ctx, function (g, W, H, t, dt) {
+      if (!ps.length) {
+        for (var i = 0, n = count('snow', o.density, 30); i < n; i++) {
+          ps.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(1.5, 5), v: rnd(40, 110), s: rnd(0, 6.28) });
+        }
+      }
+      g.fillStyle = o.colors[0];
+      ps.forEach(function (p) {
+        p.y += p.v * dt * o.speed;
+        p.x += Math.sin(t * 0.8 + p.s) * 20 * dt;
+        if (p.y > H + 6) { p.y = -6; p.x = rnd(0, W); }
+        g.globalAlpha = 0.5 + p.r / 10;
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.2832); g.fill();
+      });
+      g.globalAlpha = 1;
+    });
+  };
+
+  kinds.bokeh = function (amb, ctx, o) {
+    var ps = [];
+    return fx.canvasLoop(amb, ctx, function (g, W, H, t, dt) {
+      if (!ps.length) {
+        for (var i = 0, n = count('bokeh', o.density, 8); i < n; i++) {
+          ps.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(40, 150), vx: rnd(-12, 12), vy: rnd(-10, 6), s: rnd(0, 6.28), c: pick(o.colors) });
+        }
+      }
+      ps.forEach(function (p) {
+        p.x += p.vx * dt * o.speed; p.y += p.vy * dt * o.speed;
+        if (p.x < -p.r) p.x = W + p.r; else if (p.x > W + p.r) p.x = -p.r;
+        if (p.y < -p.r) p.y = H + p.r; else if (p.y > H + p.r) p.y = -p.r;
+        var gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+        gr.addColorStop(0, p.c);
+        gr.addColorStop(1, 'transparent');
+        g.globalAlpha = 0.18 + 0.12 * Math.sin(t * 0.7 * o.speed + p.s);
+        g.fillStyle = gr;
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.2832); g.fill();
+      });
+      g.globalAlpha = 1;
+    });
+  };
+
+  kinds.stars = function (amb, ctx, o) {
+    var ps = [];
+    var shoot = null;
+    return fx.canvasLoop(amb, ctx, function (g, W, H, t, dt) {
+      if (!ps.length) {
+        for (var i = 0, n = count('stars', o.density, 60); i < n; i++) {
+          ps.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(0.6, 2.4), s: rnd(0, 6.28), f: rnd(0.5, 2), c: pick(o.colors) });
+        }
+      }
+      ps.forEach(function (p) {
+        g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * p.f * o.speed + p.s));
+        g.fillStyle = p.c;
+        g.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      });
+      if (!shoot && Math.random() < dt * 0.25 * o.speed) shoot = { x: rnd(0, W), y: rnd(0, H * 0.4), life: 0 };
+      if (shoot) {
+        shoot.life += dt;
+        var len = 220;
+        var x = shoot.x + shoot.life * 900, y = shoot.y + shoot.life * 400;
+        var gr = g.createLinearGradient(x, y, x - len, y - len * 0.44);
+        gr.addColorStop(0, o.colors[0]);
+        gr.addColorStop(1, 'transparent');
+        g.globalAlpha = Math.max(0, 1 - shoot.life / 0.9);
+        g.strokeStyle = gr; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x - len, y - len * 0.44); g.stroke();
+        if (shoot.life > 0.9) shoot = null;
+      }
+      g.globalAlpha = 1;
+    });
+  };
+
+  // 슬라이드에 들어올 때 한 번 터지고 떨어진다 (다 떨어지면 루프 종료)
+  kinds.confetti = function (amb, ctx, o) {
+    if (ctx.reduced) return null;
+    var ps = null;
+    return fx.canvasLoop(amb, ctx, function (g, W, H, t, dt) {
+      if (!ps) {
+        ps = [];
+        var n = count('confetti', o.density, 60);
+        for (var i = 0; i < n; i++) {
+          var left = i % 2 === 0;
+          var ang = (left ? -60 : -120) + rnd(-25, 25);
+          var sp = rnd(900, 1700);
+          ps.push({
+            x: left ? W * 0.15 : W * 0.85, y: H + 10,
+            vx: Math.cos(ang * Math.PI / 180) * sp, vy: Math.sin(ang * Math.PI / 180) * sp,
+            w: rnd(10, 22), h: rnd(6, 12), a: rnd(0, 6.28), va: rnd(-10, 10), c: pick(o.colors)
+          });
+        }
+      }
+      var alive = 0;
+      ps.forEach(function (p) {
+        p.vy += 1400 * dt; p.vx *= 1 - 1.2 * dt; p.vy *= 1 - 0.6 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+        if (p.y < H + 40) alive++;
+        g.save();
+        g.translate(p.x, p.y); g.rotate(p.a);
+        g.scale(1, Math.cos(p.a * 1.7));
+        g.fillStyle = p.c;
+        g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        g.restore();
+      });
+      return alive > 0 || t < 0.5;
+    });
+  };
+
+  /* ── 마우스 시차 ── */
+  function parallax(amb, ctx) {
+    if (ctx.reduced) return null;
+    var x = 0, y = 0, raf = 0;
+    amb.style.scale = '1.06';
+    function frame() {
+      x += (ctx.pointer.x - x) * 0.06;
+      y += (ctx.pointer.y - y) * 0.06;
+      amb.style.translate = (-x * 36).toFixed(1) + 'px ' + (-y * 24).toFixed(1) + 'px';
+      raf = global.requestAnimationFrame(frame);
+    }
+    raf = global.requestAnimationFrame(frame);
+    return function () {
+      global.cancelAnimationFrame(raf);
+      amb.style.translate = '';
+      amb.style.scale = '';
+    };
+  }
+
+  fx.slide(function (slide, ctx) {
+    var amb = slide.querySelector('.sf-ambient');
+    if (!amb) return null;
+    var kind = amb.getAttribute('data-ambient');
+    var o = {
+      colors: fx.colors(amb, 'data-ambient-colors', ['#7f5af0', '#2cb67d', '#3da9fc']),
+      speed: Math.max(0.1, num(amb.getAttribute('data-ambient-speed'), 1)),
+      density: num(amb.getAttribute('data-ambient-density'), 0.5)
+    };
+    amb.style.setProperty('--sf-amb-speed', String(o.speed));
+    amb.classList.add('sf-amb-run');
+    var stops = [];
+    var h = kinds[kind];
+    if (h) stops.push(h(amb, ctx, o));
+    if (amb.hasAttribute('data-ambient-parallax')) stops.push(parallax(amb, ctx));
+    return function () {
+      stops.forEach(function (s) { if (typeof s === 'function') s(); });
+      amb.classList.remove('sf-amb-run');
+    };
+  });
+})(typeof window !== 'undefined' ? window : this);
+
+/*!
+ * SlideFlow effects — scene3d (3D 배경 장면)
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * ambient 종류 shapes3d(떠다니는 와이어프레임 다면체), particles3d(회전하는 입자 구·원반).
+ * three.js 대신 canvas 2D 원근 투영으로 직접 그린다: 내보낸 파일이 수백 KB 커지지 않고,
+ * WebGL 이 없는(GPU 없는·소프트웨어 렌더링) PC 에서도 같은 모습으로 동작한다.
+ * 근거는 runtime/README.md "3D 효과" 절.
+ */
+(function (global) {
+  'use strict';
+  var fx = global.SlideFlowFx;
+  if (!fx) return;
+  var kinds = (fx.ambientKinds = fx.ambientKinds || {});
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pick(l) { return l[(Math.random() * l.length) | 0]; }
+
+  var PHI = (1 + Math.sqrt(5)) / 2;
+  var SOLIDS = [
+    // 정육면체
+    [[-1, -1, -1], [1, -1, -1], [-1, 1, -1], [1, 1, -1], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]],
+    // 정팔면체
+    [[1.4, 0, 0], [-1.4, 0, 0], [0, 1.4, 0], [0, -1.4, 0], [0, 0, 1.4], [0, 0, -1.4]],
+    // 정사면체
+    [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
+    // 정이십면체
+    [[0, 1, PHI], [0, -1, PHI], [0, 1, -PHI], [0, -1, -PHI], [1, PHI, 0], [-1, PHI, 0], [1, -PHI, 0], [-1, -PHI, 0],
+     [PHI, 0, 1], [-PHI, 0, 1], [PHI, 0, -1], [-PHI, 0, -1]].map(function (v) { return [v[0] * 0.8, v[1] * 0.8, v[2] * 0.8]; })
+  ].map(function (verts) {
+    // 모서리 = 최소 거리인 꼭짓점 쌍
+    var d2 = function (a, b) { var x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y + z * z; };
+    var min = Infinity, i, j;
+    for (i = 0; i < verts.length; i++) for (j = i + 1; j < verts.length; j++) min = Math.min(min, d2(verts[i], verts[j]));
+    var edges = [];
+    for (i = 0; i < verts.length; i++) for (j = i + 1; j < verts.length; j++) if (d2(verts[i], verts[j]) < min * 1.01) edges.push([i, j]);
+    return { v: verts, e: edges };
+  });
+
+  function rot(p, ax, ay) {
+    var cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay);
+    var y = p[1] * cx - p[2] * sx, z = p[1] * sx + p[2] * cx;
+    var x = p[0] * cy + z * sy;
+    return [x, y, -p[0] * sy + z * cy];
+  }
+
+  kinds.shapes3d = function (amb, ctx, o) {
+    var items = null;
+    var cam = { x: 0, y: 0 };
+    return fx.canvasLoop(amb, ctx, function (g, W, H, t, dt) {
+      var f = H * 1.1;
+      if (!items) {
+        items = [];
+        var n = Math.min(16, 5 + Math.round(o.density * 11));
+        for (var i = 0; i < n; i++) {
+          items.push({
+            s: SOLIDS[i % SOLIDS.length], x: rnd(-3.2, 3.2), y: rnd(-2, 2), z: rnd(4, 11), size: rnd(0.35, 0.8),
+            ax: rnd(0, 6), ay: rnd(0, 6), vax: rnd(-0.5, 0.5), vay: rnd(-0.6, 0.6), vy: rnd(0.05, 0.2), c: pick(o.colors)
+          });
+        }
+      }
+      cam.x += (ctx.pointer.x * 0.6 - cam.x) * 0.05;
+      cam.y += (ctx.pointer.y * 0.4 - cam.y) * 0.05;
+      items.sort(function (a, b) { return b.z - a.z; });
+      g.lineJoin = 'round';
+      items.forEach(function (it) {
+        it.ax += it.vax * dt * o.speed;
+        it.ay += it.vay * dt * o.speed;
+        it.y -= it.vy * dt * o.speed;
+        if (it.y < -2.6) it.y = 2.6;
+        var pts = it.s.v.map(function (v) {
+          var r = rot(v, it.ax, it.ay);
+          var z = it.z + r[2] * it.size;
+          return [
+            W / 2 + ((it.x - cam.x) + r[0] * it.size) * f / z,
+            H / 2 + ((it.y - cam.y) + r[1] * it.size) * f / z
+          ];
+        });
+        g.globalAlpha = Math.max(0.15, Math.min(0.9, 1.3 - it.z / 10));
+        g.strokeStyle = it.c;
+        g.lineWidth = Math.max(1, 14 / it.z);
+        g.beginPath();
+        it.s.e.forEach(function (e) {
+          g.moveTo(pts[e[0]][0], pts[e[0]][1]);
+          g.lineTo(pts[e[1]][0], pts[e[1]][1]);
+        });
+        g.stroke();
+      });
+      g.globalAlpha = 1;
+    });
+  };
+
+  kinds.particles3d = function (amb, ctx, o) {
+    var pts = null;
+    var cam = { x: 0, y: 0 };
+    return fx.canvasLoop(amb, ctx, function (g, W, H, t) {
+      var f = H * 1.2;
+      if (!pts) {
+        pts = [];
+        var n = Math.min(1400, 300 + Math.round(o.density * 1100));
+        for (var i = 0; i < n; i++) {
+          var p;
+          if (i % 3 === 0) {
+            // 원반 (은하 팔)
+            var r = rnd(1.8, 3.4), a = rnd(0, 6.2832);
+            p = [Math.cos(a) * r, rnd(-0.08, 0.08), Math.sin(a) * r];
+          } else {
+            // 구 껍질
+            var u = rnd(-1, 1), th = rnd(0, 6.2832), s = Math.sqrt(1 - u * u) * 1.4;
+            p = [Math.cos(th) * s, u * 1.4, Math.sin(th) * s];
+          }
+          pts.push({ p: p, c: pick(o.colors) });
+        }
+      }
+      cam.x += (ctx.pointer.y * 0.3 - cam.x) * 0.05;
+      cam.y += (ctx.pointer.x * 0.5 - cam.y) * 0.05;
+      var ay = t * 0.15 * o.speed + cam.y;
+      var ax = 0.35 + cam.x;
+      for (var i = 0; i < pts.length; i++) {
+        var r = rot(pts[i].p, ax, ay);
+        var z = r[2] + 6;
+        var sz = Math.max(1, 9 / z);
+        g.globalAlpha = Math.max(0.15, Math.min(1, 1.5 - z / 8));
+        g.fillStyle = pts[i].c;
+        g.fillRect(W / 2 + r[0] * f / z - sz / 2, H / 2 + r[1] * f / z - sz / 2, sz, sz);
+      }
+      g.globalAlpha = 1;
+    });
+  };
+})(typeof window !== 'undefined' ? window : this);
+
+/*!
+ * SlideFlow effects — motion (요소 상시 모션 · 키프레임 · 이동 경로 · 3D 기울이기/돌출)
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 마크업 (core 출력, .sf-el 속성):
+ *   data-fx-motion="float|pulse|glow|spin|sway" data-fx-motion-speed="1" data-fx-motion-amount="0.5" [data-fx-motion-color]
+ *   data-fx-keyframes='{"d":2000,"r":true,"e":"ease-in-out","f":[[offset,x,y,scale,rotate,opacity],...]}'
+ *   data-fx-path='{"d":3000,"r":false,"a":true,"e":"linear","p":[[dx,dy],...]}'
+ *   data-fx-tilt="12"                     마우스를 따라 기울어짐 (최대 각도)
+ *   class="sf-fx-extrude" [data-fx-extrude="spin"]   돌출 텍스트 (그림자는 core 가 인라인)
+ *
+ * 요소의 기본 transform(회전)과 등장 애니메이션(transform)을 건드리지 않도록 CSS 개별 변환
+ * 속성(translate / scale / rotate)만 움직인다. 모두 등장 애니메이션이 끝난 뒤 시작한다.
+ */
+(function (global) {
+  'use strict';
+  var fx = global.SlideFlowFx;
+  if (!fx) return;
+  var num = fx.num;
+
+  function json(el, attr) {
+    try { return JSON.parse(el.getAttribute(attr) || 'null'); } catch (e) { fx.warn(e); return null; }
+  }
+  function needs3d(el) {
+    var slide = el.closest('.sf-slide');
+    if (slide) slide.classList.add('sf-fx-3d');
+  }
+
+  /* 상시 모션: CSS 애니메이션 클래스 */
+  fx.element('[data-fx-motion]', function (el, ctx) {
+    if (ctx.reduced) return null;
+    var kind = el.getAttribute('data-fx-motion');
+    var cls = 'sf-fx-m-' + kind;
+    el.style.setProperty('--sf-fx-speed', String(Math.max(0.1, num(el.getAttribute('data-fx-motion-speed'), 1))));
+    el.style.setProperty('--sf-fx-amount', String(Math.max(0, Math.min(1, num(el.getAttribute('data-fx-motion-amount'), 0.5)))));
+    var c = el.getAttribute('data-fx-motion-color');
+    if (c) el.style.setProperty('--sf-fx-color', c);
+    el.classList.add(cls);
+    return function () { el.classList.remove(cls); };
+  }, { afterEntrance: true });
+
+  /* 키프레임 */
+  fx.element('[data-fx-keyframes]', function (el, ctx) {
+    var k = json(el, 'data-fx-keyframes');
+    if (!k || !k.f || k.f.length < 2) return null;
+    var frames = k.f.map(function (f) {
+      return {
+        offset: Math.max(0, Math.min(1, f[0])),
+        translate: f[1] + 'px ' + f[2] + 'px',
+        scale: String(f[3]),
+        rotate: f[4] + 'deg',
+        opacity: f[5]
+      };
+    }).sort(function (a, b) { return a.offset - b.offset; });
+    if (ctx.reduced) {
+      // 움직임 없이 마지막 상태만
+      var last = frames[frames.length - 1];
+      return applyStatic(el, last);
+    }
+    var a = fx.mark(el.animate(frames, {
+      duration: Math.max(50, k.d || 1000),
+      iterations: k.r ? Infinity : 1,
+      easing: k.e || 'ease-in-out',
+      fill: 'forwards'
+    }));
+    return function () { a.cancel(); };
+  }, { afterEntrance: true });
+
+  function applyStatic(el, f) {
+    var a = fx.mark(el.animate([f, f], { duration: 1, fill: 'forwards' }));
+    return function () { a.cancel(); };
+  }
+
+  /* 이동 경로 (꺾은선) */
+  fx.element('[data-fx-path]', function (el, ctx) {
+    var k = json(el, 'data-fx-path');
+    if (!k || !k.p || k.p.length < 2) return null;
+    var p = k.p;
+    var lens = [0];
+    for (var i = 1; i < p.length; i++) {
+      lens.push(lens[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    }
+    var total = lens[lens.length - 1] || 1;
+    var frames = p.map(function (pt, i) {
+      var f = { offset: lens[i] / total, translate: pt[0] + 'px ' + pt[1] + 'px' };
+      if (k.a) {
+        var j = Math.min(i, p.length - 2);
+        var ang = Math.atan2(p[j + 1][1] - p[j][1], p[j + 1][0] - p[j][0]) * 180 / Math.PI;
+        f.rotate = ang.toFixed(1) + 'deg';
+      }
+      return f;
+    });
+    if (ctx.reduced) return applyStatic(el, frames[frames.length - 1]);
+    var a = fx.mark(el.animate(frames, {
+      duration: Math.max(50, k.d || 2000),
+      iterations: k.r ? Infinity : 1,
+      easing: k.e || 'linear',
+      fill: 'forwards'
+    }));
+    return function () { a.cancel(); };
+  }, { afterEntrance: true });
+
+  /* 3D 기울이기: 마우스 위치에 따라 축-각 회전 (rotate: x y 0 각도) */
+  fx.element('[data-fx-tilt]', function (el, ctx) {
+    if (ctx.reduced) return null;
+    needs3d(el);
+    var max = Math.max(1, Math.min(45, num(el.getAttribute('data-fx-tilt'), 12)));
+    var raf = 0, cx = 0, cy = 0, tx = 0, ty = 0;
+    function onMove(e) {
+      var r = el.getBoundingClientRect();
+      if (!r.width) return;
+      tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+    }
+    function onLeave() { tx = 0; ty = 0; }
+    function frame() {
+      cx += (tx - cx) * 0.12;
+      cy += (ty - cy) * 0.12;
+      var mag = Math.min(1, Math.hypot(cx, cy));
+      el.style.rotate = mag < 0.001 ? '' : (-cy).toFixed(3) + ' ' + cx.toFixed(3) + ' 0 ' + (mag * max).toFixed(2) + 'deg';
+      raf = global.requestAnimationFrame(frame);
+    }
+    ctx.deck.addEventListener('pointermove', onMove);
+    ctx.deck.addEventListener('pointerleave', onLeave);
+    raf = global.requestAnimationFrame(frame);
+    return function () {
+      global.cancelAnimationFrame(raf);
+      ctx.deck.removeEventListener('pointermove', onMove);
+      ctx.deck.removeEventListener('pointerleave', onLeave);
+      el.style.rotate = '';
+    };
+  });
+
+  /* 돌출 텍스트 회전 */
+  fx.element('.sf-fx-extrude[data-fx-extrude~="spin"]', function (el, ctx) {
+    if (ctx.reduced) return null;
+    needs3d(el);
+    el.classList.add('sf-fx-extrude-spin');
+    return function () { el.classList.remove('sf-fx-extrude-spin'); };
+  }, { afterEntrance: true });
+})(typeof window !== 'undefined' ? window : this);
+
+/*!
+ * SlideFlow effects — text (글자 쪼개기 · 타자기 · 스크램블 · 숫자 카운트업 · 선 그리기)
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 마크업 (core 출력, .sf-el 속성):
+ *   data-fx-text="split-letters|split-words|typewriter|scramble|count-up"
+ *   data-fx-text-stagger="40" (ms, 0 이면 길이에 맞춰 자동) data-fx-text-duration="1200"
+ *   data-fx-draw="1200"   요소 안 SVG 선(잉크·아이콘)을 그려 나가듯 표시
+ * 요소가 나타나는 순간(슬라이드 진입 또는 등장 단계) 시작하고, 슬라이드를 떠나면 원래 마크업으로 되돌린다.
+ */
+(function (global) {
+  'use strict';
+  var fx = global.SlideFlowFx;
+  if (!fx) return;
+  var num = fx.num;
+  var doc = global.document;
+
+  function textNodes(root) {
+    var out = [];
+    var w = doc.createTreeWalker(root, 4 /* SHOW_TEXT */, null);
+    var n;
+    while ((n = w.nextNode())) if (n.nodeValue && n.nodeValue.length) out.push(n);
+    return out;
+  }
+  function body(el) {
+    return el.querySelector('.sf-text-body') || el;
+  }
+
+  /** 텍스트 노드를 글자/단어 span 으로 쪼갠다 */
+  function split(root, words) {
+    var parts = [];
+    textNodes(root).forEach(function (n) {
+      var frag = doc.createDocumentFragment();
+      n.nodeValue.split(/(\s+)/).forEach(function (tok) {
+        if (!tok) return;
+        if (/^\s+$/.test(tok)) {
+          frag.appendChild(doc.createTextNode(tok));
+          return;
+        }
+        // 단어 단위로 묶어 줄바꿈이 단어 중간에서 일어나지 않게 한다
+        var w = doc.createElement('span');
+        w.className = 'sf-fx-word';
+        (words ? [tok] : Array.from(tok)).forEach(function (ch) {
+          var s = doc.createElement('span');
+          s.className = 'sf-fx-ch';
+          s.textContent = ch;
+          w.appendChild(s);
+          parts.push(s);
+        });
+        frag.appendChild(w);
+      });
+      n.parentNode.replaceChild(frag, n);
+    });
+    return parts;
+  }
+
+  function stagger(el, n, dur) {
+    var s = num(el.getAttribute('data-fx-text-stagger'), 0);
+    return s > 0 ? s : Math.max(8, Math.min(120, (dur * 0.6) / Math.max(1, n)));
+  }
+
+  var KINDS = {
+    'split-letters': function (el, root, dur) { return reveal(el, split(root, false), dur); },
+    'split-words': function (el, root, dur) { return reveal(el, split(root, true), dur); },
+
+    typewriter: function (el, root, dur) {
+      var parts = split(root, false);
+      var cursor = doc.createElement('span');
+      cursor.className = 'sf-fx-cursor';
+      cursor.textContent = '​';
+      parts.forEach(function (p) { p.style.visibility = 'hidden'; });
+      var step = stagger(el, parts.length, dur);
+      var i = 0;
+      var timer = 0;
+      function tick() {
+        if (i < parts.length) {
+          parts[i].style.visibility = '';
+          parts[i].parentNode.insertBefore(cursor, parts[i].nextSibling);
+          i++;
+          timer = global.setTimeout(tick, step);
+        } else {
+          timer = global.setTimeout(function () { if (cursor.parentNode) cursor.parentNode.removeChild(cursor); }, 1600);
+        }
+      }
+      if (parts.length) parts[0].parentNode.insertBefore(cursor, parts[0]);
+      tick();
+      return function () { global.clearTimeout(timer); };
+    },
+
+    scramble: function (el, root, dur) {
+      var GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#%&*+=?';
+      var nodes = textNodes(root).map(function (n) { return { n: n, t: n.nodeValue }; });
+      var total = nodes.reduce(function (a, x) { return a + x.t.length; }, 0) || 1;
+      var raf = 0, t0 = 0;
+      function frame(now) {
+        if (!t0) t0 = now;
+        var p = Math.min(1, (now - t0) / dur);
+        var shown = Math.floor(p * total);
+        var k = 0;
+        nodes.forEach(function (x) {
+          var s = '';
+          for (var i = 0; i < x.t.length; i++, k++) {
+            var ch = x.t[i];
+            s += k < shown || /\s/.test(ch) ? ch : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+          }
+          x.n.nodeValue = s;
+        });
+        if (p < 1) raf = global.requestAnimationFrame(frame);
+      }
+      raf = global.requestAnimationFrame(frame);
+      return function () { global.cancelAnimationFrame(raf); };
+    },
+
+    'count-up': function (el, root, dur) {
+      var RE = /-?\d[\d,]*(?:\.\d+)?/g;
+      var nodes = textNodes(root).filter(function (n) { RE.lastIndex = 0; return RE.test(n.nodeValue); })
+        .map(function (n) { return { n: n, t: n.nodeValue }; });
+      var raf = 0, t0 = 0;
+      function fmt(m, p) {
+        var commas = m.indexOf(',') >= 0;
+        var dec = (m.split('.')[1] || '').length;
+        var v = parseFloat(m.replace(/,/g, '')) * p;
+        var s = v.toFixed(dec);
+        if (commas) {
+          var parts = s.split('.');
+          parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+          s = parts.join('.');
+        }
+        return s;
+      }
+      function frame(now) {
+        if (!t0) t0 = now;
+        var x = Math.min(1, (now - t0) / dur);
+        var p = 1 - Math.pow(1 - x, 3);
+        nodes.forEach(function (o) { o.n.nodeValue = o.t.replace(RE, function (m) { return fmt(m, p); }); });
+        if (x < 1) raf = global.requestAnimationFrame(frame);
+      }
+      raf = global.requestAnimationFrame(frame);
+      return function () { global.cancelAnimationFrame(raf); };
+    }
+  };
+
+  function reveal(el, parts, dur) {
+    var step = stagger(el, parts.length, dur);
+    var each = Math.max(200, dur - step * parts.length);
+    var anims = parts.map(function (s, i) {
+      return fx.mark(s.animate(
+        [{ opacity: 0, transform: 'translateY(0.45em)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+        { duration: each, delay: i * step, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }
+      ));
+    });
+    return function () { anims.forEach(function (a) { a.cancel(); }); };
+  }
+
+  fx.element('[data-fx-text]', function (el, ctx) {
+    if (ctx.reduced) return null;
+    var fn = KINDS[el.getAttribute('data-fx-text')];
+    if (!fn) return null;
+    var root = body(el);
+    var orig = root.innerHTML;
+    var stop = fn(el, root, Math.max(100, num(el.getAttribute('data-fx-text-duration'), 1200)));
+    return function () {
+      if (typeof stop === 'function') stop();
+      root.innerHTML = orig;
+    };
+  });
+
+  /* 선 그리기 */
+  fx.element('[data-fx-draw]', function (el, ctx) {
+    if (ctx.reduced) return null;
+    var dur = Math.max(100, num(el.getAttribute('data-fx-draw'), 1200));
+    var shapes = fx.toArray(el.querySelectorAll('path,line,polyline,polygon,circle,ellipse,rect'));
+    var anims = shapes.map(function (s, i) {
+      var len = s.getTotalLength ? s.getTotalLength() : 0;
+      if (!len) return null;
+      return fx.mark(s.animate(
+        [{ strokeDasharray: len + ' ' + len, strokeDashoffset: len }, { strokeDasharray: len + ' ' + len, strokeDashoffset: 0 }],
+        { duration: dur, delay: (i * dur * 0.15) / Math.max(1, shapes.length - 1 || 1), easing: 'ease-in-out', fill: 'backwards' }
+      ));
+    });
+    return function () { anims.forEach(function (a) { if (a) a.cancel(); }); };
+  });
+})(typeof window !== 'undefined' ? window : this);
+
+/*!
+ * SlideFlow effects — transitions3d (모프 · 정육면체 · 3D 뒤집기 · 기울기 전환)
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 마크업: <section class="sf-slide" data-transition="morph|cube|flip3d|tilt" data-transition-duration ...>
+ *         모프 짝: .sf-el[data-fx-morph="키"] (연속한 두 슬라이드에서 같은 키끼리)
+ *
+ * 본 런타임은 모르는 전환 이름을 fade 로 재생한다. 이 모듈은 sf:slidechange 때 그 fade 를
+ * 취소하고 CSS 3D / FLIP 애니메이션으로 바꿔 재생한다 (같은 길이라 자동 재생 타이밍은 그대로).
+ */
+(function (global) {
+  'use strict';
+  var fx = global.SlideFlowFx;
+  if (!fx) return;
+  var num = fx.num;
+  var KINDS = { morph: 1, cube: 1, flip3d: 1, tilt: 1 };
+
+  function box(el) {
+    var s = el.style;
+    var x = parseFloat(s.left) || 0, y = parseFloat(s.top) || 0, w = parseFloat(s.width) || 1, h = parseFloat(s.height) || 1;
+    var m = /rotate\((-?[\d.]+)deg\)/.exec(s.transform || '');
+    return { cx: x + w / 2, cy: y + h / 2, w: w, h: h, r: m ? parseFloat(m[1]) : 0 };
+  }
+
+  function morph(from, to, timing, hidden) {
+    var anims = [];
+    var prev = {};
+    fx.toArray(from.querySelectorAll('.sf-el[data-fx-morph]')).forEach(function (el) {
+      prev[el.getAttribute('data-fx-morph')] = el;
+    });
+    fx.toArray(to.querySelectorAll('.sf-el[data-fx-morph]')).forEach(function (el) {
+      var src = prev[el.getAttribute('data-fx-morph')];
+      if (!src || el.classList.contains('sf-pending')) return;
+      var a = box(src), b = box(el);
+      src.style.visibility = 'hidden';
+      hidden.push(src);
+      anims.push(fx.mark(el.animate([
+        {
+          translate: (a.cx - b.cx) + 'px ' + (a.cy - b.cy) + 'px',
+          scale: (a.w / b.w) + ' ' + (a.h / b.h),
+          rotate: (a.r - b.r) + 'deg'
+        },
+        { translate: '0px 0px', scale: '1 1', rotate: '0deg' }
+      ], timing)));
+    });
+    // 이전 슬라이드를 위에 두고 사라지게: 짝 없는 요소는 그 아래에서 드러난다
+    from.style.zIndex = '2';
+    anims.push(fx.mark(from.animate([{ opacity: 1 }, { opacity: 0 }], timing)));
+    return anims;
+  }
+
+  function threeD(kind, from, to, timing, dir) {
+    var stage = to.parentNode;
+    stage.style.perspective = '2400px';
+    var A, B;
+    if (kind === 'cube') {
+      from.style.transformOrigin = dir > 0 ? '100% 50%' : '0% 50%';
+      to.style.transformOrigin = dir > 0 ? '0% 50%' : '100% 50%';
+      A = [{ transform: 'none' }, { transform: 'translateX(' + -100 * dir + '%) rotateY(' + -90 * dir + 'deg)' }];
+      B = [{ transform: 'translateX(' + 100 * dir + '%) rotateY(' + 90 * dir + 'deg)' }, { transform: 'none' }];
+    } else if (kind === 'flip3d') {
+      A = [{ transform: 'none' }, { transform: 'rotateY(' + 90 * dir + 'deg) scale(.85)', offset: 0.5 }, { transform: 'rotateY(' + 180 * dir + 'deg)' }];
+      B = [{ transform: 'rotateY(' + -180 * dir + 'deg)' }, { transform: 'rotateY(' + -90 * dir + 'deg) scale(.85)', offset: 0.5 }, { transform: 'none' }];
+    } else {
+      A = [{ transform: 'none', opacity: 1 }, { transform: 'translateX(' + -60 * dir + '%) rotateY(' + 35 * dir + 'deg) scale(.7)', opacity: 0 }];
+      B = [{ transform: 'translateX(' + 60 * dir + '%) rotateY(' + -35 * dir + 'deg) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }];
+    }
+    from.classList.add('sf-fx-3d-face');
+    to.classList.add('sf-fx-3d-face');
+    return [fx.mark(from.animate(A, timing)), fx.mark(to.animate(B, timing))];
+  }
+
+  fx.change(function (detail, deck, ctx) {
+    var st = deck.__sfFxTrans || (deck.__sfFxTrans = { prev: -1, done: null });
+    if (st.done) st.done();
+    var slides = fx.toArray(deck.querySelectorAll('.sf-slide'));
+    var prevIndex = st.prev;
+    st.prev = detail.index;
+    var to = slides[detail.index];
+    var from = slides[prevIndex];
+    if (!to || !from || from === to || ctx.reduced) return;
+    var kind = to.getAttribute('data-transition');
+    // 본 런타임이 전환을 재생 중일 때만 (즉시 이동이면 sf-leaving 이 없다)
+    if (!KINDS[kind] || !from.classList.contains('sf-leaving')) return;
+
+    to.getAnimations().forEach(function (a) { a.cancel(); });
+    from.getAnimations().forEach(function (a) { a.cancel(); });
+    from.classList.add('sf-fx-leaving');
+    var timing = {
+      duration: Math.max(1, num(to.getAttribute('data-transition-duration'), 500)),
+      easing: to.getAttribute('data-transition-easing') || 'cubic-bezier(.4,0,.2,1)'
+    };
+    var dir = detail.index < prevIndex ? -1 : 1;
+    var hidden = [];
+    var anims = kind === 'morph' ? morph(from, to, timing, hidden) : threeD(kind, from, to, timing, dir);
+
+    var cleaned = false;
+    function cleanup() {
+      if (cleaned) return;
+      cleaned = true;
+      anims.forEach(function (a) { a.cancel(); });
+      from.classList.remove('sf-fx-leaving', 'sf-fx-3d-face');
+      to.classList.remove('sf-fx-3d-face');
+      from.style.zIndex = '';
+      from.style.transformOrigin = '';
+      to.style.transformOrigin = '';
+      to.parentNode.style.perspective = '';
+      hidden.forEach(function (el) { el.style.visibility = ''; });
+      if (st.done === cleanup) st.done = null;
+    }
+    st.done = cleanup;
+    Promise.all(anims.map(function (a) { return a.finished; })).then(cleanup, function () {});
+  });
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+</body>
+</html>

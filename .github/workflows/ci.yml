@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Rust 형식 검사
+        run: cargo fmt --all --check
+      - name: 코어 테스트
+        run: cargo test -p slideflow-core -p slideflow-cli
+      - name: UI 패키지 설치
+        working-directory: ui
+        run: npm ci
+      - name: UI 타입 검사와 빌드
+        working-directory: ui
+        run: npm run build
+      - name: 앱 빌드 검사
+        run: cargo check -p slideflow-app

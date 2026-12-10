@@ -1,0 +1,35 @@
+name: 버그 제보 / Bug report
+description: 잘못 동작하는 것을 알려 주세요. / Something isn't working.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었나요? / What happened?
+      description: 기대한 동작과 실제 동작을 적어 주세요. / What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 방법 / Steps to reproduce
+      placeholder: |
+        1. 삽입 탭에서 ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SlideFlow 버전 / Version
+      placeholder: 예) 0.1.0, 또는 커밋 해시
+  - type: input
+    id: os
+    attributes:
+      label: Windows 버전 / OS
+      placeholder: 예) Windows 11 24H2
+  - type: textarea
+    id: extra
+    attributes:
+      label: 스크린샷, 파일, 로그 / Screenshots, files, logs
+      description: 문제가 생기는 .sflow 나 내보낸 HTML 을 첨부해 주시면 큰 도움이 됩니다. 개인 정보가 없는지 먼저 확인해 주세요. / Attaching a deck helps a lot — please check it has no private data.
