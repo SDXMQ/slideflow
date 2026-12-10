@@ -23,6 +23,9 @@ pub struct Presentation {
     /// 모든 슬라이드의 기본 머리글/바닥글 (슬라이드별 `Slide::footer` 가 우선).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub footer: Option<Footer>,
+    /// 슬라이드 쇼 설정 (쇼 설정 대화상자).
+    #[serde(default)]
+    pub show: ShowSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,6 +57,9 @@ pub struct Theme {
     pub colors: Vec<Color>,
     pub fonts: ThemeFonts,
     pub background: Background,
+    /// 테마 갤러리 이름 (표시용, 없으면 사용자 지정).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
 }
 
 impl Default for Theme {
@@ -62,6 +68,7 @@ impl Default for Theme {
             colors: vec!["#111827".into(), "#2563eb".into(), "#f59e0b".into(), "#ffffff".into()],
             fonts: ThemeFonts::default(),
             background: Background::Solid { color: "#ffffff".into() },
+            name: String::new(),
         }
     }
 }
@@ -148,6 +155,9 @@ pub struct Slide {
     pub notes: String,
     #[serde(default)]
     pub elements: Vec<Element>,
+    /// 슬라이드 숨기기: 쇼·내보낸 HTML 탐색에서 건너뛴다.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     /// 이 슬라이드만의 머리글/바닥글. None 이면 `Presentation::footer` 를 따른다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub footer: Option<Footer>,
@@ -195,6 +205,21 @@ pub struct Transition {
     pub duration_ms: u32,
     #[serde(default)]
     pub easing: Easing,
+    /// 효과 옵션: 새 슬라이드가 들어오는 방향 (slide/wipe/cover/reveal/flip).
+    #[serde(default)]
+    pub direction: TransitionDirection,
+    #[serde(default)]
+    pub sound: TransitionSound,
+    /// 화면 전환 시기: 마우스를 클릭할 때.
+    #[serde(default = "default_true")]
+    pub advance_on_click: bool,
+    /// 화면 전환 시기: 다음 시간 후 (ms). 슬라이드 진입 후 이 시간마다 다음 단계로 넘어간다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advance_after_ms: Option<u32>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Transition {
@@ -203,6 +228,10 @@ impl Default for Transition {
             kind: TransitionKind::None,
             duration_ms: 500,
             easing: Easing::default(),
+            direction: TransitionDirection::default(),
+            sound: TransitionSound::default(),
+            advance_on_click: true,
+            advance_after_ms: None,
         }
     }
 }
@@ -214,6 +243,11 @@ pub enum TransitionKind {
     Fade,
     Slide,
     Zoom,
+    Wipe,
+    Cover,
+    Reveal,
+    Flip,
+    Blur,
     /// 같은 `MorphKey` 를 가진 요소가 이전 슬라이드 위치에서 새 위치로 이동 (FLIP).
     Morph,
     /// CSS 3D 정육면체 회전.
@@ -222,6 +256,29 @@ pub enum TransitionKind {
     Flip3d,
     /// CSS 3D 기울며 밀려남.
     Tilt,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TransitionDirection {
+    #[default]
+    FromRight,
+    FromLeft,
+    FromBottom,
+    FromTop,
+}
+
+/// 전환 소리. 런타임이 WebAudio 로 합성한다 (음원 파일 없음).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TransitionSound {
+    #[default]
+    None,
+    Chime,
+    Click,
+    Whoosh,
+    Pop,
+    Bell,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -515,6 +572,10 @@ pub struct Animation {
     pub duration_ms: u32,
     #[serde(default)]
     pub easing: Easing,
+    /// 슬라이드 안 재생 순서 키 (요소를 가로지름). 정렬: (order, 요소 z 순서, 요소 안 인덱스).
+    /// 기본 0 이면 기존 문서처럼 요소 순서를 따른다. 애니메이션 창이 0..n 으로 다시 매긴다.
+    #[serde(default)]
+    pub order: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -528,6 +589,44 @@ pub enum AnimPreset {
     ZoomIn,
     BlurIn,
     Typewriter,
+    // 퇴장
+    FadeOut,
+    SlideOutLeft,
+    SlideOutRight,
+    SlideOutUp,
+    SlideOutDown,
+    ZoomOut,
+    BlurOut,
+    // 강조
+    Pulse,
+    Shake,
+    Glow,
+    Spin,
+    Grow,
+}
+
+impl AnimPreset {
+    pub fn is_exit(self) -> bool {
+        use AnimPreset::*;
+        matches!(
+            self,
+            FadeOut | SlideOutLeft | SlideOutRight | SlideOutUp | SlideOutDown | ZoomOut | BlurOut
+        )
+    }
+
+    pub fn is_emphasis(self) -> bool {
+        use AnimPreset::*;
+        matches!(self, Pulse | Shake | Glow | Spin | Grow)
+    }
+}
+
+/// 슬라이드 쇼 설정.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowSettings {
+    /// 마지막 슬라이드 다음에 처음으로 돌아가 Esc 를 누를 때까지 반복.
+    #[serde(default)]
+    pub loop_until_esc: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -764,6 +863,7 @@ impl Presentation {
             assets: vec![],
             slides: vec![],
             footer: None,
+            show: ShowSettings::default(),
         };
         let id = p.next_id("s");
         p.slides.push(Slide::new(id));
@@ -830,6 +930,7 @@ impl Slide {
             elements: vec![],
             memos: vec![],
             footer: None,
+            hidden: false,
             ambient: None,
         }
     }

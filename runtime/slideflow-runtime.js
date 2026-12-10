@@ -1,5 +1,5 @@
 /*!
- * SlideFlow runtime v0.0.1
+ * SlideFlow runtime v0.0.2
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
  *
@@ -25,12 +25,24 @@
  *             data-click="false", data-hash="false", data-debug, data-manual
  *   .sf-el:   data-anim-iterations, data-anim-distance, data-anim-color
  *   (data-anim-order 와 img.sf-bg 는 core가 출력: 순서는 data-anim-order 우선, sf-bg 는 애니메이션 대상 아님)
- *   추가 프리셋: 퇴장(fade-out, slide-out-*, zoom-out, blur-out), 강조(pulse, shake, glow)
+ *   추가 프리셋: 퇴장(fade-out, slide-out-*, zoom-out, blur-out), 강조(pulse, shake, glow, spin, grow)
+ *
+ * 계약 확장 (v0.0.2, 모두 생략 가능 — 없으면 v0.0.1 과 같게 동작):
+ *   .sf-deck:  data-loop="true"                 마지막 슬라이드 다음에 처음으로
+ *   .sf-slide: data-hidden="true"               숨긴 슬라이드: 탐색에서 건너뜀
+ *              data-transition-direction       from-right(기본)|from-left|from-bottom|from-top
+ *              data-transition-sound           chime|click|whoosh|pop|bell (WebAudio 합성)
+ *              data-advance-click="false"      마우스 클릭으로 넘기지 않음 (키보드는 동작)
+ *              data-advance-after="ms"         슬라이드 진입·각 단계가 끝난 뒤 ms 후 자동으로 다음
+ *              전환 추가: wipe, cover, reveal, flip, blur
+ *   .sf-el:    data-anims='[{"preset","trigger","delay","duration","easing","order"}, …]'
+ *              요소 하나에 애니메이션 여러 개. 있으면 data-anim* 단일 속성보다 우선.
+ *              order 는 슬라이드 전체 순번 (요소를 가로질러 정렬).
  */
 (function (global) {
   'use strict';
 
-  var VERSION = '0.0.1';
+  var VERSION = '0.0.2';
 
   /* ───────────────────────── 애니메이션 프리셋 ───────────────────────── */
 
@@ -125,6 +137,25 @@
         duration: 1200,
         easing: 'ease-in-out'
       };
+    },
+    spin: function () {
+      return {
+        keyframes: [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+        duration: 1000,
+        easing: 'ease-in-out'
+      };
+    },
+    grow: function () {
+      return {
+        keyframes: [
+          { transform: 'none' },
+          { transform: 'scale(1.25)', offset: 0.4 },
+          { transform: 'scale(1.25)', offset: 0.7 },
+          { transform: 'none' }
+        ],
+        duration: 1200,
+        easing: 'ease-in-out'
+      };
     }
   };
 
@@ -172,37 +203,69 @@
    *   with-previous  — 직전 항목과 같은 시각에 시작한다.
    *   after-previous — 직전 항목이 끝난 뒤 시작한다.
    * 첫 on-click 이전의 with/after 항목은 슬라이드 진입 시 자동 재생되는 단계(auto)가 된다.
-   * 순서는 data-anim-order(있으면) → 문서 순서.
+   * 순서는 data-anim-order(있으면) → 문서 순서. data-anims 목록의 각 항목은 자기 order 를 쓴다.
    */
-  function buildSteps(slide) {
-    var els = toArray(slide.querySelectorAll('.sf-el[data-anim]'));
-    els = els
-      .map(function (el, i) { return { el: el, i: i, order: num(el.getAttribute('data-anim-order'), Infinity) }; })
-      .sort(function (a, b) { return a.order === b.order ? a.i - b.i : a.order - b.order; })
-      .map(function (x) { return x.el; });
+  function animEntries(slide) {
+    var entries = [];
+    toArray(slide.querySelectorAll('.sf-el[data-anim], .sf-el[data-anims]')).forEach(function (el, i) {
+      var list = null;
+      var raw = el.getAttribute('data-anims');
+      if (raw) {
+        try {
+          list = JSON.parse(raw);
+        } catch (e) {
+          warn('data-anims JSON 오류', el);
+        }
+      }
+      if (Array.isArray(list)) {
+        list.forEach(function (a, j) {
+          if (!a || typeof a !== 'object') return;
+          entries.push({
+            el: el, i: i, j: j, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
+            delay: a.delay, duration: a.duration, easing: a.easing
+          });
+        });
+      } else if (el.hasAttribute('data-anim')) {
+        entries.push({
+          el: el, i: i, j: 0,
+          order: num(el.getAttribute('data-anim-order'), Infinity),
+          name: el.getAttribute('data-anim'),
+          trigger: el.getAttribute('data-anim-trigger'),
+          delay: el.getAttribute('data-anim-delay'),
+          duration: el.getAttribute('data-anim-duration'),
+          easing: el.getAttribute('data-anim-easing')
+        });
+      }
+    });
+    return entries.sort(function (a, b) {
+      return a.order !== b.order ? a.order - b.order : a.i !== b.i ? a.i - b.i : a.j - b.j;
+    });
+  }
 
+  function buildSteps(slide) {
     var steps = [];
     var cur = null;
     var prevStart = 0;
     var prevEnd = 0;
 
-    els.forEach(function (el) {
-      var name = el.getAttribute('data-anim');
+    animEntries(slide).forEach(function (en) {
+      var el = en.el;
+      var name = en.name;
       if (!name || name === 'none') return;
       var def = resolvePreset(name, el);
       if (!def) {
         warn('알 수 없는 애니메이션 프리셋: ' + name, el);
         return;
       }
-      var trigger = el.getAttribute('data-anim-trigger') || 'on-click';
+      var trigger = en.trigger || 'on-click';
       if (trigger === 'on-click' || !cur) {
         cur = { items: [], auto: trigger !== 'on-click' };
         steps.push(cur);
         prevStart = 0;
         prevEnd = 0;
       }
-      var duration = num(el.getAttribute('data-anim-duration'), def.duration);
-      var delay = num(el.getAttribute('data-anim-delay'), 0);
+      var duration = num(en.duration, def.duration);
+      var delay = num(en.delay, 0);
       var iterations = num(el.getAttribute('data-anim-iterations'), 1);
       var base = trigger === 'after-previous' ? prevEnd : trigger === 'with-previous' ? prevStart : 0;
       var start = base + delay;
@@ -212,12 +275,136 @@
         start: start,
         duration: duration,
         iterations: iterations,
-        easing: el.getAttribute('data-anim-easing') || def.easing
+        easing: en.easing || def.easing
       });
       prevStart = start;
       prevEnd = start + duration * (iterations === Infinity ? 1 : iterations);
     });
     return steps;
+  }
+
+  /* ───────────────────────── 전환 keyframes ─────────────────────────
+   * direction = 새 슬라이드가 들어오는 쪽. 뒤로 가기면 반대쪽.
+   * 반환 { inKf: 새 슬라이드, outKf: 이전 슬라이드, fromOnTop: 이전 슬라이드를 위에 }
+   */
+  var DIRS = { 'from-right': [1, 0], 'from-left': [-1, 0], 'from-bottom': [0, 1], 'from-top': [0, -1] };
+
+  function transitionKeyframes(kind, direction, backward) {
+    var v = DIRS[direction] || DIRS['from-right'];
+    var s = backward ? -1 : 1;
+    var x = v[0] * s;
+    var y = v[1] * s;
+    var off = function (k) { return 'translate(' + 100 * x * k + '%,' + 100 * y * k + '%)'; };
+    var P = 'perspective(2400px) ';
+    switch (kind) {
+      case 'slide': // 밀어내기: 새 슬라이드가 이전 슬라이드를 밀어낸다
+        return {
+          inKf: [{ transform: off(1) }, { transform: 'none' }],
+          outKf: [{ transform: 'none' }, { transform: off(-1) }]
+        };
+      case 'cover': // 덮기: 새 슬라이드가 위로 들어온다
+        return { inKf: [{ transform: off(1) }, { transform: 'none' }], outKf: null };
+      case 'reveal': // 나타내기: 이전 슬라이드가 빠지며 아래 새 슬라이드가 드러난다
+        return { inKf: null, outKf: [{ transform: 'none' }, { transform: off(-1) }], fromOnTop: true };
+      case 'wipe': { // 닦아내기: 들어오는 쪽 가장자리부터 드러남
+        var start = x > 0 ? 'inset(0 0 0 100%)' : x < 0 ? 'inset(0 100% 0 0)' : y > 0 ? 'inset(100% 0 0 0)' : 'inset(0 0 100% 0)';
+        return { inKf: [{ clipPath: start }, { clipPath: 'inset(0 0 0 0)' }], outKf: null };
+      }
+      case 'flip': { // 뒤집기: 앞 절반은 이전 슬라이드가, 뒤 절반은 새 슬라이드가 돈다
+        var rot = function (deg) { return y !== 0 ? P + 'rotateX(' + deg * -y + 'deg)' : P + 'rotateY(' + deg * x + 'deg)'; };
+        return {
+          inKf: [
+            { transform: rot(90), opacity: 0 },
+            { transform: rot(90), opacity: 0, offset: 0.5 },
+            { transform: rot(90), opacity: 1, offset: 0.5001 },
+            { transform: rot(0), opacity: 1 }
+          ],
+          outKf: [
+            { transform: rot(0) },
+            { transform: rot(-90), opacity: 1, offset: 0.5 },
+            { transform: rot(-90), opacity: 0, offset: 0.5001 },
+            { transform: rot(-90), opacity: 0 }
+          ]
+        };
+      }
+      case 'blur':
+        return {
+          inKf: [{ opacity: 0, filter: 'blur(32px)' }, { opacity: 1, filter: 'blur(0px)' }],
+          outKf: [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(32px)' }]
+        };
+      case 'zoom':
+        return {
+          inKf: [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }],
+          outKf: [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.1)' }]
+        };
+      default: // fade (알 수 없는 값도 fade로)
+        return { inKf: [{ opacity: 0 }, { opacity: 1 }], outKf: null };
+    }
+  }
+
+  /** 단계 하나가 끝나는 시각 (ms) */
+  function stepLength(step) {
+    return step.items.reduce(function (m, it) {
+      return Math.max(m, it.start + it.duration * (it.iterations === Infinity ? 1 : it.iterations));
+    }, 0);
+  }
+
+  /* ───────────────────────── 전환 소리 (WebAudio 합성, 음원 파일 없음) ───────────────────────── */
+
+  var audioCtx = null;
+  function tone(ctx, t0, type, f0, f1, dur, gain) {
+    var o = ctx.createOscillator();
+    var g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t0);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  }
+  function noise(ctx, t0, dur, fromHz, toHz, gain) {
+    var len = Math.floor(ctx.sampleRate * dur);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var k = 0; k < len; k++) data[k] = Math.random() * 2 - 1;
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    var bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(fromHz, t0);
+    bp.frequency.exponentialRampToValueAtTime(toHz, t0 + dur);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + dur * 0.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start(t0);
+  }
+  var SOUNDS = {
+    chime: function (c, t) { tone(c, t, 'sine', 880, 880, 0.5, 0.2); tone(c, t + 0.12, 'sine', 1320, 1320, 0.7, 0.16); },
+    click: function (c, t) { tone(c, t, 'square', 1800, 900, 0.04, 0.08); },
+    whoosh: function (c, t) { noise(c, t, 0.5, 300, 3000, 0.35); },
+    pop: function (c, t) { tone(c, t, 'sine', 700, 140, 0.12, 0.3); },
+    bell: function (c, t) { tone(c, t, 'sine', 660, 660, 1.4, 0.2); tone(c, t, 'sine', 1650, 1650, 0.8, 0.06); }
+  };
+  function playSound(name) {
+    var fn = SOUNDS[name];
+    var AC = global.AudioContext || global.webkitAudioContext;
+    if (!fn || !AC) return;
+    try {
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      fn(audioCtx, audioCtx.currentTime + 0.01);
+    } catch (e) {
+      warn('소리 재생 실패: ' + e.message);
+    }
   }
 
   /* ───────────────────────── 컨트롤러 ───────────────────────── */
@@ -235,7 +422,11 @@
         keyboard: root.getAttribute('data-keyboard') !== 'false',
         clickToAdvance: root.getAttribute('data-click') !== 'false',
         hash: root.getAttribute('data-hash') !== 'false',
-        debug: root.hasAttribute('data-debug')
+        debug: root.hasAttribute('data-debug'),
+        loop: root.getAttribute('data-loop') === 'true',
+        // data-advance-after 자동 넘김과 전환 소리 (에디터 미리보기는 끌 수 있다)
+        autoAdvance: true,
+        sound: true
       },
       options || {}
     );
@@ -249,13 +440,18 @@
       toArray(root.querySelectorAll(':scope > .sf-slide')).forEach(function (s) { stage.appendChild(s); });
       root.insertBefore(stage, root.firstChild);
     }
-    var slides = toArray(stage.querySelectorAll(':scope > .sf-slide'));
+    // 숨긴 슬라이드(data-hidden="true")는 탐색 목록에서 뺀다 (DOM 에는 남고 보이지 않음)
+    var slides = toArray(stage.querySelectorAll(':scope > .sf-slide')).filter(function (s) {
+      return s.getAttribute('data-hidden') !== 'true';
+    });
+    if (!slides.length) slides = toArray(stage.querySelectorAll(':scope > .sf-slide')); // 모두 숨김이면 전부 보여 줌
     var steps = slides.map(buildSteps);
     var index = -1;
     var stepsDone = 0;
     var running = [];       // 현재 단계의 Animation 객체
     var transitionAnims = [];
     var autoTimer = 0;
+    var advanceTimer = 0;
     var cleanups = [];
     var scale = 1;
 
@@ -313,8 +509,12 @@
 
     /* ── 요소 상태 ── */
     function resetSlide(i) {
+      var seen = [];
       steps[i].forEach(function (step) {
         step.items.forEach(function (it) {
+          // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
+          if (seen.indexOf(it.el) >= 0) return;
+          seen.push(it.el);
           it.el.getAnimations().forEach(function (a) { a.cancel(); });
           it.el.classList.remove('sf-gone');
           it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
@@ -330,8 +530,20 @@
 
     function stopRunning() {
       clearTimeout(autoTimer);
+      clearTimeout(advanceTimer);
       running.forEach(finishNow);
       running = [];
+    }
+
+    /** data-advance-after: wait ms 뒤(재생 중인 단계 길이 포함) 자동으로 다음 */
+    function scheduleAdvance(wait) {
+      clearTimeout(advanceTimer);
+      var after = slides[index] && slides[index].getAttribute('data-advance-after');
+      if (!opts.autoAdvance || after === null || after === '') return;
+      advanceTimer = setTimeout(function () {
+        if (isRunning()) stopRunning();
+        self.next();
+      }, Math.max(0, wait) + num(after, 0));
     }
 
     function playStep(step, instant) {
@@ -387,33 +599,26 @@
       var easing = to.getAttribute('data-transition-easing') || 'cubic-bezier(.4,0,.2,1)';
       if (!from || kind === 'none' || reducedMotion() || dur <= 0) return 0;
 
-      var dir = backward ? -1 : 1;
-      var inKf;
-      var outKf = null;
-      if (kind === 'slide') {
-        inKf = [{ transform: 'translateX(' + 100 * dir + '%)' }, { transform: 'none' }];
-        outKf = [{ transform: 'none' }, { transform: 'translateX(' + -100 * dir + '%)' }];
-      } else if (kind === 'zoom') {
-        inKf = [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }];
-        outKf = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.1)' }];
-      } else {
-        inKf = [{ opacity: 0 }, { opacity: 1 }]; // fade (알 수 없는 값도 fade로)
-      }
+      var kf = transitionKeyframes(kind, to.getAttribute('data-transition-direction'), backward);
+      var inKf = kf.inKf;
+      var outKf = kf.outKf;
 
       from.classList.add('sf-leaving');
       to.style.zIndex = '1';
+      if (kf.fromOnTop) from.style.zIndex = '2';
       var timing = { duration: dur, easing: easing };
-      var a = to.animate(inKf, timing);
-      transitionAnims.push(a);
-      if (outKf) transitionAnims.push(from.animate(outKf, timing));
-      a.addEventListener('finish', function () {
+      var a = inKf ? to.animate(inKf, timing) : null;
+      var b = outKf ? from.animate(outKf, timing) : null;
+      if (a) transitionAnims.push(a);
+      if (b) transitionAnims.push(b);
+      var done = function () {
         from.classList.remove('sf-leaving');
+        from.style.zIndex = '';
         to.style.zIndex = '';
-      });
-      a.addEventListener('cancel', function () {
-        from.classList.remove('sf-leaving');
-        to.style.zIndex = '';
-      });
+      };
+      var main = a || b;
+      main.addEventListener('finish', done);
+      main.addEventListener('cancel', done);
       return dur;
     }
 
@@ -440,7 +645,9 @@
       index = i;
 
       var transDur = o.instant ? 0 : runTransition(from !== to ? from : null, to, backward);
+      if (!o.instant && opts.sound && from && from !== to) playSound(to.getAttribute('data-transition-sound'));
 
+      var autoLen = 0;
       if (o.atEnd) {
         applyState(i, steps[i].length);
       } else {
@@ -451,16 +658,18 @@
           } else {
             stepsDone = 1;
             var step = steps[i][0];
+            autoLen = stepLength(step);
             autoTimer = setTimeout(function () { playStep(step, false); }, transDur);
           }
         }
       }
+      if (!o.instant) scheduleAdvance(transDur + autoLen);
 
       if (opts.hash && global.history && global.location) {
         var h = '#/' + (i + 1);
         if (global.location.hash !== h) global.history.replaceState(null, '', h);
       }
-      emit('slidechange', { index: i, total: slides.length, step: stepsDone });
+      emit('slidechange', { index: i, total: slides.length, step: stepsDone, slideId: to.getAttribute('data-slide-id') });
     };
 
     /** 다음 클릭 단계 재생, 남은 단계가 없으면 다음 슬라이드. 재생 중이면 끝까지 건너뛴다. */
@@ -473,11 +682,17 @@
       var list = steps[index];
       if (stepsDone < list.length) {
         stopRunning();
-        playStep(list[stepsDone], false);
+        var step = list[stepsDone];
+        playStep(step, false);
         stepsDone++;
+        scheduleAdvance(stepLength(step));
         emit('step', { index: index, step: stepsDone, total: list.length });
       } else if (index < slides.length - 1) {
         self.goTo(index + 1);
+      } else if (opts.loop && slides.length > 1) {
+        self.goTo(0);
+      } else {
+        emit('end', { index: index, total: slides.length });
       }
     };
 
@@ -496,7 +711,10 @@
     this.last = function () { self.goTo(slides.length - 1); };
     this.layout = layout;
     this.state = function () {
-      return { index: index, step: stepsDone, steps: steps[index] ? steps[index].length : 0, total: slides.length, scale: scale };
+      return {
+        index: index, step: stepsDone, steps: steps[index] ? steps[index].length : 0, total: slides.length, scale: scale,
+        slideId: slides[index] ? slides[index].getAttribute('data-slide-id') : null
+      };
     };
     /** 에디터 미리보기용: 슬라이드 i를 단계 n개 완료 상태로 즉시 표시 */
     this.render = function (i, n) {
@@ -538,6 +756,7 @@
       listen(root, 'click', function (e) {
         if (e.button !== 0) return;
         if (e.target.closest('a,button,input,textarea,select,iframe,video,[contenteditable],[data-noadvance]')) return;
+        if (slides[index] && slides[index].getAttribute('data-advance-click') === 'false') return;
         self.next();
       });
     }
@@ -625,6 +844,8 @@
     init: init,
     buildSteps: buildSteps,
     resolvePreset: resolvePreset,
+    transitionKeyframes: transitionKeyframes,
+    playSound: playSound,
     presets: { entrances: ENTRANCES, emphases: EMPHASES }
   };
   global.SlideFlow = api;

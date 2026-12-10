@@ -1543,6 +1543,471 @@ body.format-painter .canvas-viewport {
   background: rgb(79 70 229 / 0.06);
 }
 
+/* ---------- 디자인·전환·애니메이션·쇼 ---------- */
+
+/* 슬라이드 쇼 (런타임 재생) */
+.slideshow.ss-runtime {
+  display: block;
+}
+.ss-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+.ss-deck-host {
+  position: absolute;
+  inset: 0;
+}
+.ss-end {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #d1d5db;
+  font-size: 18px;
+  cursor: default;
+}
+
+/* 발표자 보기 */
+.slideshow.is-presenter {
+  cursor: default;
+  background: #111318;
+  color: #e5e7eb;
+}
+.ss-presenter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 16px;
+  padding: 16px;
+}
+.ss-pv-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ss-pv-main > .ss-stage {
+  position: relative;
+  inset: auto;
+  flex: 1;
+}
+.ss-pv-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.ss-pv-label {
+  font-size: 12px;
+  color: #9ca3af;
+  margin-bottom: 4px;
+}
+.ss-pv-next .thumb-frame {
+  box-shadow: 0 0 0 1px #374151;
+}
+.ss-pv-none {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  border: 1px dashed #374151;
+  color: #9ca3af;
+}
+.ss-pv-notes {
+  flex: 1;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background: #1b1e25;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.ss-pv-muted {
+  color: #6b7280;
+}
+.ss-pv-timer,
+.ss-pv-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ss-pv-clock {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}
+.ss-pv-nav span {
+  flex: 1;
+  text-align: center;
+}
+.ss-pv-timer button,
+.ss-pv-nav button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #374151;
+  border-radius: 6px;
+  background: #1f232b;
+  color: inherit;
+  cursor: pointer;
+}
+.ss-pv-timer button:hover,
+.ss-pv-nav button:hover {
+  background: #2b313b;
+}
+
+/* 캔버스 위 전환·애니메이션 미리 보기 */
+.ss-preview {
+  position: fixed;
+  z-index: 1200;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+}
+
+/* 숨긴 슬라이드 썸네일 (SlidePanel 의 thumb-row 에 sf-thumb-hidden 클래스를 붙이면 흐리게) */
+.thumb-row.sf-thumb-hidden .thumb {
+  opacity: 0.45;
+}
+.thumb-row.sf-thumb-hidden .thumb-num {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* 리본 (디자인·전환·애니메이션 탭) */
+.sfx-gal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  font-size: 11px;
+  line-height: 1.1;
+  text-align: center;
+}
+.sfx-gal-cell.is-exit svg {
+  color: #dc2626;
+}
+.sfx-gal-cell.is-entrance svg {
+  color: #16a34a;
+}
+.sfx-gal-cell.is-emphasis svg {
+  color: #d97706;
+}
+.sfx-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.sfx-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sfx-check.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sfx-check input {
+  margin: 0;
+}
+
+/* 애니메이션 창 */
+.anim-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  height: 100%;
+  min-height: 0;
+}
+.anim-pane-bar {
+  display: flex;
+}
+.anim-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+.anim-play:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.anim-empty {
+  margin: 4px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.anim-list {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.anim-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: grab;
+  user-select: none;
+}
+.anim-row:hover {
+  background: var(--hover);
+}
+.anim-row.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.anim-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.anim-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.anim-step {
+  width: 16px;
+  font-size: 11px;
+  text-align: right;
+  color: var(--text-muted);
+}
+.anim-trig {
+  color: var(--text-muted);
+  flex: none;
+}
+.anim-kind {
+  flex: none;
+}
+.anim-kind.is-entrance {
+  color: #16a34a;
+}
+.anim-kind.is-emphasis {
+  color: #d97706;
+}
+.anim-kind.is-exit {
+  color: #dc2626;
+}
+.anim-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.anim-name b,
+.anim-name small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.anim-name small {
+  color: var(--text-muted);
+}
+.anim-del {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.anim-row:hover .anim-del,
+.anim-row.is-selected .anim-del {
+  opacity: 0.7;
+}
+.anim-del:hover {
+  background: var(--pressed);
+  opacity: 1;
+}
+.anim-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.anim-edit label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 디자인 탭: 테마 갤러리·색/글꼴 메뉴 */
+.theme-cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 2px;
+  text-align: left;
+}
+.theme-aa {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.theme-bars {
+  position: absolute;
+  left: 6px;
+  bottom: 16px;
+  display: flex;
+  gap: 2px;
+}
+.theme-bars i,
+.palette-chips i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.theme-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1px 4px;
+  font-size: 10px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.palette-chips {
+  display: flex;
+  gap: 2px;
+  margin-right: 8px;
+}
+.font-pair .menu-label {
+  display: flex;
+  flex-direction: column;
+}
+.font-pair b {
+  font-size: 15px;
+  font-weight: 700;
+}
+.font-pair small {
+  color: var(--text-muted);
+}
+
+/* 배경 서식 창 */
+.bg-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  font-size: 12px;
+}
+.bg-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+.bg-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.bg-kinds label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.bg-kinds label.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bg-color {
+  width: 36px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: none;
+}
+.bg-swatches {
+  display: flex;
+  gap: 3px;
+}
+.bg-grads {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.bg-grad {
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.bg-muted {
+  color: var(--text-muted);
+  margin: 0;
+}
+.bg-actions {
+  display: flex;
+  gap: 8px;
+}
+.bg-actions button {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+.bg-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 숨긴 슬라이드 썸네일 */
+.sf-thumb-hidden .thumb-frame {
+  opacity: 0.45;
+}
+.sf-thumb-hidden .thumb-num {
+  text-decoration: line-through;
 /* ---------- 효과 ---------- */
 .fx-gal-cell {
   display: flex;

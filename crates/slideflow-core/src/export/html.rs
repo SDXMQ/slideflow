@@ -74,7 +74,6 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         &stripped
     };
     let mut out = String::with_capacity(16 * 1024);
-    let Size { width, height } = doc.meta.size;
     out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
     out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
@@ -92,11 +91,7 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         font_stack(&doc.theme.fonts.body)
     );
     out.push_str("</style>\n</head>\n<body>\n");
-    let _ = writeln!(out, "<div class=\"sf-deck\" data-width=\"{width}\" data-height=\"{height}\">");
-    for slide in &doc.slides {
-        render_slide(&mut out, doc, slide, assets);
-    }
-    out.push_str("</div>\n");
+    out.push_str(&render_deck_markup(doc, assets));
     if opts.embed_source {
         let _ = writeln!(
             out,
@@ -113,6 +108,28 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
     }
     out.push_str("</body>\n</html>\n");
     out
+}
+
+/// `<div class="sf-deck">…</div>` 덱 마크업 (런타임·소스 JSON 없음).
+/// 내보내기와 에디터 슬라이드 쇼(런타임을 번들로 실행)가 같이 쓴다.
+pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> String {
+    let mut out = String::with_capacity(8 * 1024);
+    let Size { width, height } = doc.meta.size;
+    let _ = write!(out, "<div class=\"sf-deck\" data-width=\"{width}\" data-height=\"{height}\"");
+    if doc.show.loop_until_esc {
+        out.push_str(" data-loop=\"true\"");
+    }
+    out.push_str(">\n");
+    for slide in &doc.slides {
+        render_slide(&mut out, doc, slide, assets);
+    }
+    out.push_str("</div>\n");
+    out
+}
+
+/// 테마 웹폰트 CSS URL (https 만). 에디터가 `<link>` 로 불러올 때도 쓴다.
+pub fn theme_font_urls(doc: &Presentation) -> Vec<String> {
+    font_css_urls(doc).into_iter().collect()
 }
 
 /// 슬라이드 하나의 `<section class="sf-slide">` 마크업.
@@ -136,12 +153,18 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
     let t = &slide.transition;
     let _ = write!(
         out,
-        "<section class=\"sf-slide\" data-slide-id=\"{}\" data-transition=\"{}\" data-transition-duration=\"{}\" data-transition-easing=\"{}\" style=\"{}\">",
+        "<section class=\"sf-slide\" data-slide-id=\"{}\" data-transition=\"{}\" data-transition-duration=\"{}\" data-transition-easing=\"{}\"",
         esc_attr(&slide.id),
         transition_name(t.kind),
         t.duration_ms,
         easing_css(t.easing),
-        esc_attr(&background_css(bg))
+    );
+    write_slide_extras(out, slide);
+    let _ = write!(
+        out,
+        " style=\"{}{}\">",
+        esc_attr(&background_css(bg)),
+        esc_attr(&theme_css(&doc.theme))
     );
     out.push('\n');
     render_memos(out, &slide.memos);
@@ -156,9 +179,9 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
         );
     }
     super::effects::render_ambient(out, slide);
-    let mut anim_order = 0u32;
-    for el in &slide.elements {
-        render_element(out, doc, el, assets, &mut anim_order);
+    let seq = anim_sequence(slide);
+    for (ei, el) in slide.elements.iter().enumerate() {
+        render_element(out, doc, el, assets, &seq[ei]);
     }
     render_footer(out, doc, slide);
     if !slide.notes.is_empty() {
@@ -167,7 +190,57 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
     out.push_str("</section>\n");
 }
 
-fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &dyn AssetResolver, anim_order: &mut u32) {
+/// 전환·숨기기 속성. 기본값이면 생략해 기존 마크업과 같게 둔다.
+fn write_slide_extras(out: &mut String, slide: &Slide) {
+    let t = &slide.transition;
+    if t.direction != TransitionDirection::default() {
+        let _ = write!(out, " data-transition-direction=\"{}\"", direction_name(t.direction));
+    }
+    if t.sound != TransitionSound::None {
+        let _ = write!(out, " data-transition-sound=\"{}\"", sound_name(t.sound));
+    }
+    if !t.advance_on_click {
+        out.push_str(" data-advance-click=\"false\"");
+    }
+    if let Some(ms) = t.advance_after_ms {
+        let _ = write!(out, " data-advance-after=\"{ms}\"");
+    }
+    if slide.hidden {
+        out.push_str(" data-hidden=\"true\"");
+    }
+}
+
+/// 테마 글꼴 변수·기본 글자색. 섹션에 두어 캔버스 조각과 내보낸 덱이 같게 보인다.
+fn theme_css(theme: &Theme) -> String {
+    let mut s = format!(
+        "--sf-font-heading:{};--sf-font-body:{};font-family:var(--sf-font-body);",
+        font_stack(&theme.fonts.heading),
+        font_stack(&theme.fonts.body)
+    );
+    if let Some(c) = theme.colors.first() {
+        let _ = write!(s, "color:{};", color(c));
+    }
+    s
+}
+
+/// 요소별 애니메이션의 슬라이드 안 재생 순번. `결과[요소 인덱스][애니메이션 인덱스]` = 순번.
+/// 정렬 키: (`Animation::order`, 요소 z 순서, 요소 안 인덱스).
+pub fn anim_sequence(slide: &Slide) -> Vec<Vec<u32>> {
+    let mut keys: Vec<(u32, usize, usize)> = slide
+        .elements
+        .iter()
+        .enumerate()
+        .flat_map(|(ei, el)| el.animations.iter().enumerate().map(move |(ai, a)| (a.order, ei, ai)))
+        .collect();
+    keys.sort();
+    let mut seq: Vec<Vec<u32>> = slide.elements.iter().map(|el| vec![0; el.animations.len()]).collect();
+    for (n, (_, ei, ai)) in keys.into_iter().enumerate() {
+        seq[ei][ai] = n as u32;
+    }
+    seq
+}
+
+fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &dyn AssetResolver, seq: &[u32]) {
     let kind_class = match &el.content {
         Content::Text(_) => "sf-text",
         Content::Shape { .. } => "sf-shape",
@@ -222,8 +295,9 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         esc_attr(&css)
     );
     out.push_str(&fx_attrs);
-    // 계약상 요소당 애니메이션 1개 (첫 번째). 여러 개 지원은 후속.
-    if let Some(a) = el.animations.first() {
+    // data-anim* 단일 속성 = 요소에서 가장 먼저 재생되는 애니메이션 (하위 호환).
+    // 2개 이상이면 data-anims 에 전체 목록(JSON)을 더 넣고, 런타임은 그쪽을 우선한다.
+    if let Some((ai, a)) = el.animations.iter().enumerate().min_by_key(|(i, _)| seq[*i]) {
         let _ = write!(
             out,
             " data-anim=\"{}\" data-anim-trigger=\"{}\" data-anim-delay=\"{}\" data-anim-duration=\"{}\" data-anim-easing=\"{}\" data-anim-order=\"{}\"",
@@ -232,9 +306,27 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
             a.delay_ms,
             a.duration_ms,
             easing_css(a.easing),
-            anim_order
+            seq[ai]
         );
-        *anim_order += 1;
+    }
+    if el.animations.len() > 1 {
+        let list: Vec<String> = el
+            .animations
+            .iter()
+            .zip(seq)
+            .map(|(a, n)| {
+                format!(
+                    "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}}}",
+                    anim_name(a.preset),
+                    trigger_name(a.trigger),
+                    a.delay_ms,
+                    a.duration_ms,
+                    easing_css(a.easing),
+                    n
+                )
+            })
+            .collect();
+        let _ = write!(out, " data-anims=\"{}\"", esc_attr(&format!("[{}]", list.join(","))));
     }
     out.push('>');
     match &el.content {
@@ -751,10 +843,35 @@ fn transition_name(k: TransitionKind) -> &'static str {
         TransitionKind::Fade => "fade",
         TransitionKind::Slide => "slide",
         TransitionKind::Zoom => "zoom",
+        TransitionKind::Wipe => "wipe",
+        TransitionKind::Cover => "cover",
+        TransitionKind::Reveal => "reveal",
+        TransitionKind::Flip => "flip",
+        TransitionKind::Blur => "blur",
         TransitionKind::Morph => "morph",
         TransitionKind::Cube => "cube",
         TransitionKind::Flip3d => "flip3d",
         TransitionKind::Tilt => "tilt",
+    }
+}
+
+fn direction_name(d: TransitionDirection) -> &'static str {
+    match d {
+        TransitionDirection::FromRight => "from-right",
+        TransitionDirection::FromLeft => "from-left",
+        TransitionDirection::FromBottom => "from-bottom",
+        TransitionDirection::FromTop => "from-top",
+    }
+}
+
+fn sound_name(s: TransitionSound) -> &'static str {
+    match s {
+        TransitionSound::None => "none",
+        TransitionSound::Chime => "chime",
+        TransitionSound::Click => "click",
+        TransitionSound::Whoosh => "whoosh",
+        TransitionSound::Pop => "pop",
+        TransitionSound::Bell => "bell",
     }
 }
 
@@ -768,6 +885,18 @@ fn anim_name(p: AnimPreset) -> &'static str {
         AnimPreset::ZoomIn => "zoom-in",
         AnimPreset::BlurIn => "blur-in",
         AnimPreset::Typewriter => "typewriter",
+        AnimPreset::FadeOut => "fade-out",
+        AnimPreset::SlideOutLeft => "slide-out-left",
+        AnimPreset::SlideOutRight => "slide-out-right",
+        AnimPreset::SlideOutUp => "slide-out-up",
+        AnimPreset::SlideOutDown => "slide-out-down",
+        AnimPreset::ZoomOut => "zoom-out",
+        AnimPreset::BlurOut => "blur-out",
+        AnimPreset::Pulse => "pulse",
+        AnimPreset::Shake => "shake",
+        AnimPreset::Glow => "glow",
+        AnimPreset::Spin => "spin",
+        AnimPreset::Grow => "grow",
     }
 }
 
