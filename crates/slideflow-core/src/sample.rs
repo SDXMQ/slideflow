@@ -49,8 +49,8 @@ fn stops(a: &str, b: &str) -> Vec<GradientStop> {
 pub fn demo() -> Presentation {
     let mut p = Presentation::new("SlideFlow 데모");
     let s1 = p.slides[0].id.clone();
-    let ids: Vec<Id> = (0..6).map(|_| p.next_id("e")).collect();
     let s2 = p.next_id("s");
+    let ids: Vec<Id> = (0..6).map(|_| p.next_id("e")).collect();
 
     {
         let slide = p.slide_mut(&s1).unwrap();
