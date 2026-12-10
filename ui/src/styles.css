@@ -908,6 +908,7 @@ button {
   padding: 6px;
 }
 .layout-item {
+}
 
 /* ---------- 삽입 탭 ---------- */
 .ins-layout-grid {
@@ -970,6 +971,7 @@ button {
   display: grid;
   place-items: center;
   border: 0;
+}
 
 .ins-layout-box {
   position: absolute;
@@ -1180,6 +1182,7 @@ body.format-painter .canvas-viewport {
 }
 .bs-note {
   margin-top: 12px;
+}
 
 .ins-shape-cell:hover,
 .ins-symbol-cell:hover,
@@ -1278,6 +1281,7 @@ body.format-painter .canvas-viewport {
   padding-top: 1px;
   border-top: 1px solid #8a8e99;
   writing-mode: vertical-rl;
+}
 
 /* ---------- 그리기·메모 ---------- */
 .ink-layer {
@@ -1330,6 +1334,7 @@ body.format-painter .canvas-viewport {
   font-size: 12px;
 }
 .memo-author {
+}
 
 .ins-wordart-grid {
   display: grid;
@@ -1514,6 +1519,7 @@ body.format-painter .canvas-viewport {
   color: #fff;
   font-size: 10px;
   line-height: 14px;
+}
 
 .ins-sub {
   display: flex;
@@ -2008,6 +2014,8 @@ body.format-painter .canvas-viewport {
 }
 .sf-thumb-hidden .thumb-num {
   text-decoration: line-through;
+}
+
 /* ---------- 효과 ---------- */
 .fx-gal-cell {
   display: flex;
