@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<!--
+  SlideFlow §7 렌더링 사전 검증: 스테이지 스케일 방식 × backdrop-filter 글래스.
+  SPDX-License-Identifier: MIT
+
+  쿼리 파라미터
+    mode=transform | zoom | units      스케일 방식 (기본 transform)
+    snap=0                             스테이지 위치 장치 픽셀 스냅 끄기
+    ui=0                               측정 패널 숨김 (스크린샷용)
+    view=compare                       세 방식을 나란히 (iframe 3개)
+    native=1                           스케일 없이 1920x1080 그대로 (참조 스크린샷용)
+
+  사용법
+    1) 브라우저(WebView2 앱 미리보기, Edge, Chrome)로 열고 창 크기·배율을 바꿔 가며 육안 확인.
+       오른쪽 위 패널에 scale, DPR, 텍스트 줄바꿈 차이가 실시간으로 나온다.
+    2) 자동 측정: runtime/tests/scale-glass-measure.py (헤드리스 크롬 스크린샷 + 참조 비교)
+
+  참조(reference)의 정의
+    "1920x1080 CSS 창 + 장치 배율 = scale × DPR" 로 native=1 을 찍으면, 브라우저가 스케일 없이
+    최종 장치 픽셀 크기로 직접 래스터라이즈한 결과가 된다. 각 방식이 이것과 얼마나 다른지 본다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlideFlow 스케일 × 글래스 검증</title>
+<link rel="stylesheet" href="../slideflow-runtime.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  body { font-family: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", sans-serif; }
+  .bg {
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 3px, transparent 3px 9px),
+      radial-gradient(35% 45% at 18% 30%, #ff5fa2 0%, transparent 70%),
+      radial-gradient(40% 50% at 78% 28%, #3d7bff 0%, transparent 70%),
+      radial-gradient(45% 55% at 50% 88%, #18d6a4 0%, transparent 70%),
+      #140d2c;
+  }
+  .bigword { color: rgba(255,255,255,.9); font-weight: 900; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
+  .card { color: #fff; overflow: hidden; }
+  .card h2 { margin: 0; font-weight: 700; }
+  .card p { margin: 0; }
+  .card hr { border: 0; background: rgba(255,255,255,.55); margin: 0; }
+  .lines { background: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 4px); }
+  .plain { color: #fff; }
+  #report {
+    position: fixed; right: 8px; top: 8px; z-index: 10; max-width: 460px;
+    font: 12px/1.45 ui-monospace, Consolas, monospace; color: #0f0; background: rgba(0,0,0,.82);
+    padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; pointer-events: none;
+  }
+  .compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 100%; }
+  .compare iframe { border: 0; width: 100%; height: 100%; }
+  .compare label { position: absolute; color: #fff; font: 12px monospace; background: #000a; padding: 2px 6px; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var mode = q.get('mode') || 'transform';
+  var native = q.get('native') === '1';
+  var showUi = q.get('ui') !== '0';
+
+  if (q.get('view') === 'compare') {
+    var html = '<div class="compare">';
+    ['transform', 'zoom', 'units'].forEach(function (m) {
+      html += '<div style="position:relative"><label>' + m + '</label><iframe src="?mode=' + m + '&ui=1"></iframe></div>';
+    });
+    document.write(html + '</div>');
+    window.__compare = true;
+    return;
+  }
+
+  // units 모드는 모든 길이를 calc(var(--sf-u) * N) 로, 나머지는 px 로 쓴다.
+  var units = mode === 'units' && !native;
+  function U(n) { return units ? 'calc(var(--sf-u) * ' + n + ')' : n + 'px'; }
+  function box(x, y, w, h, extra) {
+    return 'left:' + U(x) + ';top:' + U(y) + ';width:' + U(w) + ';height:' + U(h) + ';' + (extra || '');
+  }
+  function glass(blur) {
+    return 'background:rgba(255,255,255,.14);border:' + U(1) + ' solid rgba(255,255,255,.45);' +
+      'border-radius:' + U(32) + ';box-shadow:0 ' + U(24) + ' ' + U(60) + ' rgba(0,0,0,.3);' +
+      '-webkit-backdrop-filter:blur(' + U(blur) + ') saturate(1.6);backdrop-filter:blur(' + U(blur) + ') saturate(1.6);';
+  }
+  var PARA = '글래스 카드 위의 작은 본문 텍스트입니다. Small body text on a frosted glass card, 18px at stage scale. ' +
+    '줄바꿈 위치가 스케일 방식에 따라 달라지는지 확인합니다: transform은 레이아웃을 1920 기준으로 고정하고, ' +
+    'zoom과 units는 화면 크기에서 다시 레이아웃합니다. 0123456789 ABCDEFG abcdefg.';
+  function words(text) {
+    return text.split(' ').map(function (w) { return '<span class="w">' + w + '</span>'; }).join(' ');
+  }
+  var WRAP_TEXT = '슬라이드 본문 텍스트가 상자 경계 근처에서 줄바꿈되는 위치를 비교합니다. ' +
+    'The quick brown fox jumps over the lazy dog 0123456789. 한글과 English가 섞인 문장입니다.';
+  function wrapStress(u) {
+    var out = '';
+    for (var i = 0; i < 300; i++) {
+      var w = 200 + ((i * 37) % 600);
+      var fs = [14, 16, 18, 20, 24, 28, 32][i % 7];
+      out += '<p style="margin:0;width:' + u(w) + ';font-size:' + u(fs) + ';line-height:1.4">' + words(WRAP_TEXT) + '</p>';
+    }
+    return out;
+  }
+  function cardContent(id, title) {
+    return '<div style="padding:' + U(40) + '">' +
+      '<h2 style="font-size:' + U(44) + ';line-height:1.2">' + title + '</h2>' +
+      '<hr style="height:' + U(1) + ';margin:' + U(20) + ' 0">' +
+      '<p id="' + id + '" class="para" style="font-size:' + U(18) + ';line-height:1.55">' + words(PARA) + '</p>' +
+      '<p style="font-size:' + U(13) + ';opacity:.8;margin-top:' + U(14) + '">캡션 13px · caption text · 1px 테두리</p>' +
+      '</div>';
+  }
+
+  var slide =
+    '<section class="sf-slide bg" data-slide-id="glass">' +
+      '<div class="sf-el bigword" style="' + box(60, 330, 1800, 300, 'font-size:' + U(260)) + '">BACKDROP 블러</div>' +
+      '<div class="sf-el card" id="cardA" style="' + box(120, 120, 760, 440, glass(24)) + '">' + cardContent('paraA', '정수 좌표 카드 A') + '</div>' +
+      '<div class="sf-el card" id="cardB" style="' + box(980.5, 120.25, 820, 440, glass(24)) + '">' + cardContent('paraB', '소수 좌표 카드 B (980.5, 120.25)') + '</div>' +
+      '<div class="sf-el card" id="cardC" style="' + box(120, 620, 480, 96, glass(16)) + '"><div style="padding:' + U(30) + ' ' + U(36) + ';font-size:' + U(16) + '">작은 알약형 글래스 · 16px 텍스트</div></div>' +
+      '<div class="sf-el card" id="cardD" style="' + box(700, 640, 560, 320, glass(32) + 'transform:rotate(-4deg)') + '"><div style="padding:' + U(36) + ';font-size:' + U(20) + ';line-height:1.5">회전된 카드 (-4°)<br>blur 32px · 20px 텍스트</div></div>' +
+      '<div class="sf-el plain" id="plain" style="' + box(1340, 640, 460, 200, 'font-size:' + U(16) + ';line-height:1.5') + '">' +
+        '<p id="paraP" class="para" style="margin:0">' + words('글래스 없는 배경 위 16px 텍스트. Plain text without backdrop-filter for comparison of text sharpness only.') + '</p></div>' +
+      '<div class="sf-el lines" id="lines" style="' + box(120, 780, 480, 200) + '"></div>' +
+      // 줄바꿈 스트레스: 폭·글자 크기가 다른 문단 300개 (보이지 않게, 같은 스케일 아래에서 레이아웃만)
+      '<div class="sf-el" id="wrapStress" aria-hidden="true" style="left:0;top:0;width:' + U(1920) + ';visibility:hidden">' + wrapStress(U) + '</div>' +
+    '</section>';
+
+  document.write(
+    '<div class="sf-deck" id="deck" data-width="1920" data-height="1080" data-manual data-hash="false" data-click="false" data-keyboard="false">' +
+    slide + '</div>' +
+    // 1:1 측정용 복제본 (화면 밖, 스케일 없음, px 단위)
+    '<div id="ref1" aria-hidden="true" style="position:absolute;left:-30000px;top:0;width:1920px;height:1080px;visibility:hidden"></div>' +
+    (showUi ? '<div id="report">측정 중…</div>' : '') +
+    '<script id="report-json" type="application/json">{}<\/script>'
+  );
+  window.__cfg = { mode: mode, native: native, units: units, PARA: PARA, words: words, wrapStress: wrapStress };
+})();
+</script>
+<script src="../slideflow-runtime.js"></script>
+<script>
+(function () {
+  if (window.__compare) return;
+  var cfg = window.__cfg;
+  var root = document.getElementById('deck');
+  var q = new URLSearchParams(location.search);
+  var deck;
+
+  if (cfg.native) {
+    // 참조: 스케일 없이 1920x1080 그대로 (창이 1920x1080 CSS px 이어야 한다)
+    var stage = document.createElement('div');
+    stage.className = 'sf-stage';
+    stage.appendChild(root.querySelector('.sf-slide'));
+    root.appendChild(stage);
+    root.querySelector('.sf-slide').classList.add('sf-current');
+    root.style.setProperty('--sf-w', '1920px');
+    root.style.setProperty('--sf-h', '1080px');
+  } else {
+    deck = SlideFlow.init(root, { scaleMode: cfg.mode, snap: q.get('snap') !== '0' });
+  }
+
+  // 1:1 참조 레이아웃: 같은 문단을 px 단위·스케일 없이 그려 줄바꿈 기준을 얻는다
+  var ref1 = document.getElementById('ref1');
+  ref1.innerHTML = ['paraA', 'paraB', 'paraP'].map(function (id) {
+    var src = document.getElementById(id);
+    var w = id === 'paraP' ? 460 : (id === 'paraA' ? 760 : 820) - 82; // padding 40×2 + border 1×2
+    var fs = id === 'paraP' ? 16 : 18;
+    return '<p data-for="' + id + '" style="margin:0;width:' + w + 'px;font-size:' + fs + 'px;line-height:1.5' + (id === 'paraP' ? '' : '5') + '">' + src.innerHTML + '</p>';
+  }).join('') +
+    '<div id="wrapRef">' + cfg.wrapStress(function (n) { return n + 'px'; }) + '</div>';
+
+  function lineStarts(p) {
+    var ws = p.querySelectorAll('.w');
+    var starts = [];
+    var lastTop = -Infinity;
+    var lh = 0;
+    for (var i = 0; i < ws.length; i++) {
+      var r = ws[i].getBoundingClientRect();
+      lh = lh || r.height;
+      if (r.top > lastTop + r.height * 0.5) { starts.push(i); lastTop = r.top; }
+    }
+    return starts;
+  }
+
+  function measure() {
+    var dpr = window.devicePixelRatio || 1;
+    var st = deck ? deck.state() : { scale: 1 };
+    var s = st.scale;
+    var out = {
+      mode: cfg.native ? 'native' : cfg.mode,
+      ua: navigator.userAgent.replace(/.*(Edg|Chrome)\/([\d.]+).*/, '$1 $2'),
+      viewport: [innerWidth, innerHeight],
+      dpr: dpr,
+      scale: +s.toFixed(5),
+      paragraphs: {},
+      edges: {}
+    };
+    ['paraA', 'paraB', 'paraP'].forEach(function (id) {
+      var p = document.getElementById(id);
+      var r = ref1.querySelector('[data-for="' + id + '"]');
+      var a = lineStarts(p);
+      var b = lineStarts(r);
+      var hRef = r.getBoundingClientRect().height * s;
+      var hGot = p.getBoundingClientRect().height;
+      out.paragraphs[id] = {
+        lines: a.length,
+        refLines: b.length,
+        sameBreaks: JSON.stringify(a) === JSON.stringify(b),
+        heightDriftPct: +((hGot / hRef - 1) * 100).toFixed(2)
+      };
+    });
+    // 줄바꿈 스트레스: 1:1 레이아웃과 줄바꿈 위치가 다른 문단 수
+    var wa = document.getElementById('wrapStress').children;
+    var wb = document.getElementById('wrapRef').children;
+    var wrapDiff = 0;
+    for (var i = 0; i < wa.length; i++) {
+      if (JSON.stringify(lineStarts(wa[i])) !== JSON.stringify(lineStarts(wb[i]))) wrapDiff++;
+    }
+    out.wrapStress = { changed: wrapDiff, total: wa.length };
+    // 카드 가장자리가 장치 픽셀 경계에 놓이는지 (소수부 = 0 이면 정렬)
+    ['cardA', 'cardB', 'cardC'].forEach(function (id) {
+      var r = document.getElementById(id).getBoundingClientRect();
+      var f = function (v) { var x = v * dpr; return +Math.abs(x - Math.round(x)).toFixed(3); };
+      out.edges[id] = { left: f(r.left), top: f(r.top), right: f(r.right), bottom: f(r.bottom) };
+    });
+    document.getElementById('report-json').textContent = JSON.stringify(out);
+    var rep = document.getElementById('report');
+    if (rep) {
+      var lines = [
+        'mode ' + out.mode + '   scale ' + out.scale + '   DPR ' + dpr,
+        'viewport ' + innerWidth + 'x' + innerHeight + '   ' + out.ua,
+        '',
+        '줄바꿈 (1:1 레이아웃과 비교)'
+      ];
+      Object.keys(out.paragraphs).forEach(function (k) {
+        var p = out.paragraphs[k];
+        lines.push('  ' + k + ': ' + p.lines + '줄 / 기준 ' + p.refLines + '줄  ' + (p.sameBreaks ? '같음' : '★다름') + '  높이 ' + (p.heightDriftPct >= 0 ? '+' : '') + p.heightDriftPct + '%');
+      });
+      lines.push('  스트레스 문단 ' + out.wrapStress.total + '개 중 줄바꿈 달라짐: ' + out.wrapStress.changed + '개' + (out.wrapStress.changed ? ' ★' : ''));
+      lines.push('', '카드 가장자리 장치 픽셀 소수부 (0 = 정렬)');
+      Object.keys(out.edges).forEach(function (k) {
+        var e = out.edges[k];
+        lines.push('  ' + k + ': L ' + e.left + ' T ' + e.top + ' R ' + e.right + ' B ' + e.bottom);
+      });
+      lines.push('', '?mode=transform|zoom|units  &snap=0  &ui=0  &view=compare');
+      rep.textContent = lines.join('\n');
+    }
+    return out;
+  }
+
+  window.__measure = measure;
+  var run = function () { requestAnimationFrame(function () { requestAnimationFrame(measure); }); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
+  root.addEventListener('sf:layout', run);
+  window.addEventListener('resize', run);
+})();
+</script>
+</body>
+</html>
