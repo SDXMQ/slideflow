@@ -125,6 +125,11 @@ pub enum Command {
     SetShowSettings {
         show: ShowSettings,
     },
+    /// 슬라이드 상시(앰비언트) 배경 효과 설정 (None 이면 제거).
+    SetSlideAmbient {
+        slide_id: Id,
+        ambient: Option<crate::model::AmbientEffect>,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -351,6 +356,11 @@ impl Command {
             SetShowSettings { show } => {
                 let old = std::mem::replace(&mut doc.show, show);
                 SetShowSettings { show: old }
+            }
+            SetSlideAmbient { slide_id, ambient } => {
+                let s = slide_mut(doc, &slide_id)?;
+                let old = std::mem::replace(&mut s.ambient, ambient);
+                SetSlideAmbient { slide_id, ambient: old }
             }
         })
     }

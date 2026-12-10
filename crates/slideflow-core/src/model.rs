@@ -164,6 +164,9 @@ pub struct Slide {
     /// 슬라이드 메모. 화면에 그리지 않고 내보낸 HTML 소스에 주석으로만 남긴다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub memos: Vec<Memo>,
+    /// 상시(앰비언트) 배경 효과. 에디터에는 정지 화면, 내보낸 HTML 에서만 움직인다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ambient: Option<AmbientEffect>,
 }
 
 /// 슬라이드 메모 (검토용 코멘트).
@@ -245,6 +248,14 @@ pub enum TransitionKind {
     Reveal,
     Flip,
     Blur,
+    /// 같은 `MorphKey` 를 가진 요소가 이전 슬라이드 위치에서 새 위치로 이동 (FLIP).
+    Morph,
+    /// CSS 3D 정육면체 회전.
+    Cube,
+    /// CSS 3D 카드 뒤집기 (런타임 기본 전환 `flip` 과 구분해 `flip3d`).
+    Flip3d,
+    /// CSS 3D 기울며 밀려남.
+    Tilt,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -410,6 +421,145 @@ pub enum Effect {
         blur: f32,
         color: Color,
     },
+    /// 상시 요소 모션 (둥실·맥박·글로우·회전·흔들림). `amount`: 0..1 세기, `speed`: 배속.
+    Motion {
+        kind: MotionKind,
+        #[serde(default = "one")]
+        speed: f32,
+        #[serde(default = "half")]
+        amount: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<Color>,
+    },
+    /// 텍스트 효과. 요소가 화면에 나타날 때(슬라이드 진입 또는 등장 애니메이션 뒤) 1회 재생.
+    TextEffect {
+        kind: TextEffectKind,
+        #[serde(default)]
+        stagger_ms: u32,
+        duration_ms: u32,
+    },
+    /// SVG 선(잉크 등)을 그려 나가듯 표시.
+    DrawOn {
+        duration_ms: u32,
+    },
+    /// 간단한 키프레임 (2~4개). x/y 는 원래 위치 기준 이동량(px).
+    Keyframes {
+        duration_ms: u32,
+        #[serde(default)]
+        repeat: bool,
+        #[serde(default)]
+        easing: Easing,
+        frames: Vec<MotionKeyframe>,
+    },
+    /// 꺾은선 이동 경로. 점은 요소 원래 위치 기준 이동량 `[dx, dy]` (첫 점은 보통 `[0, 0]`).
+    MotionPath {
+        points: Vec<[f32; 2]>,
+        duration_ms: u32,
+        #[serde(default)]
+        repeat: bool,
+        #[serde(default)]
+        auto_rotate: bool,
+        #[serde(default)]
+        easing: Easing,
+    },
+    /// 모프 전환 짝 맞춤 키. 연속한 두 슬라이드에서 같은 키끼리 위치·크기를 보간한다.
+    MorphKey {
+        key: String,
+    },
+    /// 마우스를 따라 3D 로 기울어짐 (최대 각도, 도).
+    Tilt {
+        max_deg: f32,
+    },
+    /// 입체(돌출) 텍스트. `spin` 이면 천천히 좌우로 회전.
+    Extrude {
+        depth: f32,
+        color: Color,
+        #[serde(default)]
+        spin: bool,
+    },
+}
+
+/// 상시 배경 효과 (runtime/effects).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AmbientEffect {
+    pub kind: AmbientKind,
+    /// 비어 있으면 종류별 기본 색.
+    #[serde(default)]
+    pub colors: Vec<Color>,
+    /// 배속 (1 = 기본).
+    #[serde(default = "one")]
+    pub speed: f32,
+    /// 0..1 입자 수·세기 (런타임이 상한을 둔다).
+    #[serde(default = "half")]
+    pub density: f32,
+    /// 필름 노이즈(그레인) 덧씌움.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grain: bool,
+    /// 마우스 시차(패럴랙스).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parallax: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AmbientKind {
+    /// 흐르는 그라디언트
+    Gradient,
+    /// 오로라
+    Aurora,
+    /// 메시 그라디언트 표류
+    Mesh,
+    Dots,
+    Snow,
+    Bokeh,
+    Stars,
+    /// 슬라이드 진입 시 색종이 터짐
+    Confetti,
+    /// 노이즈만
+    Grain,
+    /// 3D 떠다니는 기하 도형 (와이어프레임)
+    Shapes3d,
+    /// 3D 입자 필드
+    Particles3d,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MotionKind {
+    Float,
+    Pulse,
+    Glow,
+    Spin,
+    Sway,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TextEffectKind {
+    SplitLetters,
+    SplitWords,
+    Typewriter,
+    Scramble,
+    CountUp,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MotionKeyframe {
+    /// 0..1 시간 위치
+    pub offset: f32,
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    #[serde(default = "one")]
+    pub scale: f32,
+    /// 도
+    #[serde(default)]
+    pub rotate: f32,
+    #[serde(default = "one")]
+    pub opacity: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -592,6 +742,10 @@ pub struct Stroke {
 
 fn one() -> f32 {
     1.0
+}
+
+fn half() -> f32 {
+    0.5
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -777,6 +931,7 @@ impl Slide {
             memos: vec![],
             footer: None,
             hidden: false,
+            ambient: None,
         }
     }
 }

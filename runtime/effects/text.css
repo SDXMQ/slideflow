@@ -1,0 +1,23 @@
+/*!
+ * SlideFlow effects — text
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ */
+.sf-fx-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.sf-fx-ch {
+  display: inline-block;
+  white-space: pre;
+}
+.sf-fx-cursor {
+  display: inline-block;
+  width: 0;
+  border-left: 0.08em solid currentColor;
+  margin-left: 0.04em;
+  animation: sf-fx-blink 1s steps(1) infinite;
+}
+@keyframes sf-fx-blink {
+  50% { border-left-color: transparent; }
+}

@@ -1,0 +1,624 @@
+{
+  "meta": {
+    "title": "SlideFlow 효과 데모",
+    "schemaVersion": 1,
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "idCounter": 20
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "transition": {
+        "kind": "none",
+        "durationMs": 900,
+        "easing": "ease-in-out"
+      },
+      "notes": "",
+      "ambient": {
+        "kind": "aurora",
+        "colors": [],
+        "speed": 1,
+        "density": 0.5,
+        "grain": true,
+        "parallax": true
+      },
+      "elements": [
+        {
+          "id": "e1",
+          "frame": {
+            "x": 160,
+            "y": 330,
+            "w": 1600,
+            "h": 220,
+            "rotation": 0
+          },
+          "effects": [
+            {
+              "type": "textEffect",
+              "kind": "split-letters",
+              "staggerMs": 0,
+              "durationMs": 1400
+            },
+            {
+              "type": "extrude",
+              "depth": 6,
+              "color": "#3730a3",
+              "spin": false
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "HTML이라서 가능한 효과",
+                    "size": 120,
+                    "color": "#ffffff",
+                    "bold": true
+                  }
+                ],
+                "align": "center"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "id": "e2",
+          "frame": {
+            "x": 160,
+            "y": 580,
+            "w": 1600,
+            "h": 100,
+            "rotation": 0
+          },
+          "effects": [
+            {
+              "type": "textEffect",
+              "kind": "typewriter",
+              "staggerMs": 50,
+              "durationMs": 1500
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "오로라 배경 · 노이즈 · 마우스 시차",
+                    "size": 44,
+                    "color": "#dbeafe",
+                    "bold": false
+                  }
+                ],
+                "align": "center"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "id": "e3",
+          "frame": {
+            "x": 1640,
+            "y": 820,
+            "w": 160,
+            "h": 160,
+            "rotation": 0
+          },
+          "style": {
+            "fill": {
+              "type": "solid",
+              "color": "#ffd166"
+            },
+            "radius": 0,
+            "opacity": 1
+          },
+          "effects": [
+            {
+              "type": "morphKey",
+              "key": "logo"
+            },
+            {
+              "type": "motion",
+              "kind": "glow",
+              "speed": 1,
+              "amount": 0.7,
+              "color": "#ffd166"
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "shape",
+            "shape": "ellipse"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "transition": {
+        "kind": "cube",
+        "durationMs": 900,
+        "easing": "ease-in-out"
+      },
+      "notes": "",
+      "ambient": {
+        "kind": "stars",
+        "colors": [],
+        "speed": 1,
+        "density": 0.7
+      },
+      "elements": [
+        {
+          "id": "e4",
+          "frame": {
+            "x": 160,
+            "y": 200,
+            "w": 1600,
+            "h": 240,
+            "rotation": 0
+          },
+          "effects": [
+            {
+              "type": "textEffect",
+              "kind": "count-up",
+              "staggerMs": 0,
+              "durationMs": 2000
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "1,234,567",
+                    "size": 160,
+                    "color": "#ffe8a3",
+                    "bold": true
+                  }
+                ],
+                "align": "center"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "id": "e5",
+          "frame": {
+            "x": 160,
+            "y": 460,
+            "w": 1600,
+            "h": 90,
+            "rotation": 0
+          },
+          "effects": [
+            {
+              "type": "textEffect",
+              "kind": "scramble",
+              "staggerMs": 0,
+              "durationMs": 1400
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "카운트업 · 별밤 · 정육면체 전환",
+                    "size": 44,
+                    "color": "#cde7ff",
+                    "bold": false
+                  }
+                ],
+                "align": "center"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "id": "e6",
+          "frame": {
+            "x": 860,
+            "y": 700,
+            "w": 200,
+            "h": 200,
+            "rotation": 0
+          },
+          "style": {
+            "fill": {
+              "type": "solid",
+              "color": "#ffd166"
+            },
+            "radius": 0,
+            "opacity": 1
+          },
+          "effects": [
+            {
+              "type": "morphKey",
+              "key": "logo"
+            },
+            {
+              "type": "motion",
+              "kind": "float",
+              "speed": 1,
+              "amount": 0.6
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "shape",
+            "shape": "ellipse"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "transition": {
+        "kind": "morph",
+        "durationMs": 1000,
+        "easing": "ease-in-out"
+      },
+      "notes": "",
+      "ambient": {
+        "kind": "shapes3d",
+        "colors": [],
+        "speed": 1,
+        "density": 0.5
+      },
+      "elements": [
+        {
+          "id": "e7",
+          "frame": {
+            "x": 120,
+            "y": 120,
+            "w": 360,
+            "h": 360,
+            "rotation": 0
+          },
+          "style": {
+            "fill": {
+              "type": "solid",
+              "color": "#ffd166"
+            },
+            "radius": 0,
+            "opacity": 1
+          },
+          "effects": [
+            {
+              "type": "morphKey",
+              "key": "logo"
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "shape",
+            "shape": "ellipse"
+          }
+        },
+        {
+          "id": "e8",
+          "frame": {
+            "x": 700,
+            "y": 220,
+            "w": 420,
+            "h": 260,
+            "rotation": 0
+          },
+          "style": {
+            "fill": {
+              "type": "solid",
+              "color": "#7f5af0"
+            },
+            "radius": 24,
+            "opacity": 1
+          },
+          "effects": [
+            {
+              "type": "tilt",
+              "maxDeg": 16
+            },
+            {
+              "type": "keyframes",
+              "durationMs": 2400,
+              "repeat": true,
+              "easing": "ease-in-out",
+              "frames": [
+                {
+                  "offset": 0,
+                  "x": 0,
+                  "y": 0,
+                  "scale": 1,
+                  "rotate": 0,
+                  "opacity": 1
+                },
+                {
+                  "offset": 0.5,
+                  "x": 0,
+                  "y": -40,
+                  "scale": 1.08,
+                  "rotate": 4,
+                  "opacity": 1
+                },
+                {
+                  "offset": 1,
+                  "x": 0,
+                  "y": 0,
+                  "scale": 1,
+                  "rotate": 0,
+                  "opacity": 1
+                }
+              ]
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "shape",
+            "shape": "rect"
+          }
+        },
+        {
+          "id": "e9",
+          "frame": {
+            "x": 300,
+            "y": 760,
+            "w": 120,
+            "h": 120,
+            "rotation": 0
+          },
+          "style": {
+            "fill": {
+              "type": "solid",
+              "color": "#2cb67d"
+            },
+            "radius": 16,
+            "opacity": 1
+          },
+          "effects": [
+            {
+              "type": "motionPath",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  400,
+                  -200
+                ],
+                [
+                  900,
+                  0
+                ],
+                [
+                  1300,
+                  -150
+                ]
+              ],
+              "durationMs": 4000,
+              "repeat": true,
+              "autoRotate": true,
+              "easing": "linear"
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "shape",
+            "shape": "rect"
+          }
+        },
+        {
+          "id": "e10",
+          "frame": {
+            "x": 1200,
+            "y": 600,
+            "w": 640,
+            "h": 140,
+            "rotation": 0
+          },
+          "effects": [],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "모프 · 3D 도형 · 키프레임 · 이동 경로",
+                    "size": 40,
+                    "color": "#ffffff",
+                    "bold": false
+                  }
+                ],
+                "align": "center"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "transition": {
+        "kind": "flip3d",
+        "durationMs": 900,
+        "easing": "ease-in-out"
+      },
+      "notes": "",
+      "ambient": {
+        "kind": "confetti",
+        "colors": [],
+        "speed": 1,
+        "density": 0.8
+      },
+      "background": {
+        "type": "solid",
+        "color": "#fff7ed"
+      },
+      "elements": [
+        {
+          "id": "e11",
+          "frame": {
+            "x": 160,
+            "y": 380,
+            "w": 1600,
+            "h": 240,
+            "rotation": 0
+          },
+          "effects": [
+            {
+              "type": "textEffect",
+              "kind": "split-words",
+              "staggerMs": 120,
+              "durationMs": 1000
+            },
+            {
+              "type": "motion",
+              "kind": "pulse",
+              "speed": 1,
+              "amount": 0.5
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "축하합니다!",
+                    "size": 140,
+                    "color": "#9a3412",
+                    "bold": true
+                  }
+                ],
+                "align": "center"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "transition": {
+        "kind": "tilt",
+        "durationMs": 900,
+        "easing": "ease-in-out"
+      },
+      "notes": "",
+      "ambient": {
+        "kind": "particles3d",
+        "colors": [],
+        "speed": 1,
+        "density": 0.6
+      },
+      "elements": [
+        {
+          "id": "e12",
+          "frame": {
+            "x": 560,
+            "y": 240,
+            "w": 800,
+            "h": 400,
+            "rotation": 0
+          },
+          "effects": [
+            {
+              "type": "drawOn",
+              "durationMs": 2000
+            }
+          ],
+          "animations": [],
+          "content": {
+            "type": "ink",
+            "viewWidth": 800,
+            "viewHeight": 400,
+            "strokes": [
+              {
+                "points": [
+                  [
+                    40,
+                    300
+                  ],
+                  [
+                    160,
+                    80
+                  ],
+                  [
+                    280,
+                    300
+                  ],
+                  [
+                    400,
+                    80
+                  ],
+                  [
+                    520,
+                    300
+                  ],
+                  [
+                    640,
+                    80
+                  ],
+                  [
+                    760,
+                    300
+                  ]
+                ],
+                "color": "#3da9fc",
+                "width": 12,
+                "opacity": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "e13",
+          "frame": {
+            "x": 160,
+            "y": 760,
+            "w": 1600,
+            "h": 100,
+            "rotation": 0
+          },
+          "effects": [],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "선 그리기 · 3D 입자 · 기울기 전환",
+                    "size": 44,
+                    "color": "#e0e7ff",
+                    "bold": false
+                  }
+                ],
+                "align": "center"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        }
+      ]
+    }
+  ]
+}
