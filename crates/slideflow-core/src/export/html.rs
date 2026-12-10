@@ -157,6 +157,7 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
     for el in &slide.elements {
         render_element(out, doc, el, assets, &mut anim_order);
     }
+    render_footer(out, doc, slide);
     if !slide.notes.is_empty() {
         let _ = writeln!(out, "<aside class=\"sf-notes\" hidden>{}</aside>", esc_text(&slide.notes));
     }
@@ -169,10 +170,20 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Shape { .. } => "sf-shape",
         Content::Image { .. } => "sf-image",
         Content::Ink { .. } => "sf-ink",
+        Content::Icon { .. } => "sf-icon",
+        Content::Video { .. } => "sf-video",
+        Content::Audio { .. } => "sf-audio",
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = frame_css(&el.frame);
     style_css(&mut css, &el.style, &el.content);
+    let shape_d = match &el.content {
+        Content::Shape { shape } => shape_path(*shape, el.frame.w, el.frame.h),
+        _ => None,
+    };
+    if let Some(d) = &shape_d {
+        let _ = write!(css, "clip-path:path('{d}');");
+    }
     for fx in &el.effects {
         match fx {
             Effect::Glass { tint, blur } => {
@@ -186,6 +197,14 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
             Effect::GradientText { angle, stops } => {
                 classes.push("sf-fx-gradient-text");
                 let _ = write!(css, "--sf-gradient:{};", linear_gradient(*angle, stops));
+            }
+            Effect::TextOutline { color: c, width } => {
+                classes.push("sf-fx-text-outline");
+                let _ = write!(css, "-webkit-text-stroke:{}px {};paint-order:stroke fill;", num(*width), color(c));
+            }
+            Effect::TextShadow { x, y, blur, color: c } => {
+                classes.push("sf-fx-text-shadow");
+                let _ = write!(css, "text-shadow:{}px {}px {}px {};", num(*x), num(*y), num(*blur), color(c));
             }
         }
     }
@@ -213,7 +232,44 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
     out.push('>');
     match &el.content {
         Content::Text(t) => render_text(out, t),
-        Content::Shape { .. } => {}
+        Content::Shape { shape } => render_shape_extra(out, *shape, &el.style, &el.frame, shape_d.as_deref()),
+        Content::Icon {
+            nodes,
+            color: c,
+            stroke_width,
+            ..
+        } => render_icon(out, nodes, c, *stroke_width),
+        Content::Video { asset_id, media } | Content::Audio { asset_id, media } => {
+            let tag = if matches!(el.content, Content::Video { .. }) {
+                "video"
+            } else {
+                "audio"
+            };
+            match doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u))) {
+                Some((asset, url)) => {
+                    let style = if tag == "video" {
+                        "width:100%;height:100%;object-fit:contain;background:#000;display:block"
+                    } else {
+                        "width:100%;height:100%;display:block"
+                    };
+                    let _ = write!(
+                        out,
+                        "<{tag} data-asset-id=\"{}\" src=\"{}\" controls playsinline preload=\"metadata\" data-noadvance{}{} style=\"{style}\"></{tag}>",
+                        esc_attr(&asset.id),
+                        esc_attr(&url),
+                        if media.autoplay { " data-sf-autoplay" } else { "" },
+                        if media.looping { " loop" } else { "" },
+                    );
+                }
+                None => {
+                    let _ = write!(
+                        out,
+                        "<div class=\"sf-media-missing\">{}</div>",
+                        if tag == "video" { "비디오" } else { "오디오" }
+                    );
+                }
+            }
+        }
         Content::Image { asset_id, alt } => {
             if let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u))) {
                 let _ = write!(
@@ -314,6 +370,236 @@ fn render_run(out: &mut String, r: &Run) {
     }
 }
 
+/// 도형 윤곽 (단위 좌표 0~1). 숫자는 x, y 순으로 번갈아 나온다 (H/V 명령 쓰지 않음).
+fn shape_unit_path(kind: ShapeKind) -> Option<String> {
+    let poly = |pts: &[(f32, f32)]| {
+        let mut d = String::new();
+        for (i, (x, y)) in pts.iter().enumerate() {
+            let _ = write!(d, "{}{} {} ", if i == 0 { "M" } else { "L" }, x, y);
+        }
+        d.push('Z');
+        d
+    };
+    Some(match kind {
+        ShapeKind::Rect | ShapeKind::Ellipse | ShapeKind::RoundRect | ShapeKind::Line => return None,
+        ShapeKind::Triangle => poly(&[(0.5, 0.0), (1.0, 1.0), (0.0, 1.0)]),
+        ShapeKind::RightTriangle => poly(&[(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
+        ShapeKind::Diamond => poly(&[(0.5, 0.0), (1.0, 0.5), (0.5, 1.0), (0.0, 0.5)]),
+        ShapeKind::Pentagon => poly(&[(0.5, 0.0), (1.0, 0.38), (0.81, 1.0), (0.19, 1.0), (0.0, 0.38)]),
+        ShapeKind::Hexagon => poly(&[(0.25, 0.0), (0.75, 0.0), (1.0, 0.5), (0.75, 1.0), (0.25, 1.0), (0.0, 0.5)]),
+        ShapeKind::Octagon => poly(&[
+            (0.29, 0.0),
+            (0.71, 0.0),
+            (1.0, 0.29),
+            (1.0, 0.71),
+            (0.71, 1.0),
+            (0.29, 1.0),
+            (0.0, 0.71),
+            (0.0, 0.29),
+        ]),
+        ShapeKind::Star5 => {
+            let pts: Vec<(f32, f32)> = (0..10)
+                .map(|i| {
+                    let r = if i % 2 == 0 { 0.5 } else { 0.2 };
+                    let a = (-90.0 + 36.0 * i as f32).to_radians();
+                    // 세로 범위(-0.5 ~ 0.4045)를 0~1 로 맞춘다.
+                    (0.5 + r * a.cos(), (0.5 + r * a.sin()) / 0.9045)
+                })
+                .collect();
+            poly(&pts)
+        }
+        ShapeKind::ArrowRight => poly(&[
+            (0.0, 0.25),
+            (0.6, 0.25),
+            (0.6, 0.0),
+            (1.0, 0.5),
+            (0.6, 1.0),
+            (0.6, 0.75),
+            (0.0, 0.75),
+        ]),
+        ShapeKind::ArrowLeft => poly(&[
+            (1.0, 0.25),
+            (0.4, 0.25),
+            (0.4, 0.0),
+            (0.0, 0.5),
+            (0.4, 1.0),
+            (0.4, 0.75),
+            (1.0, 0.75),
+        ]),
+        ShapeKind::ArrowUp => poly(&[
+            (0.25, 1.0),
+            (0.25, 0.4),
+            (0.0, 0.4),
+            (0.5, 0.0),
+            (1.0, 0.4),
+            (0.75, 0.4),
+            (0.75, 1.0),
+        ]),
+        ShapeKind::ArrowDown => poly(&[
+            (0.25, 0.0),
+            (0.25, 0.6),
+            (0.0, 0.6),
+            (0.5, 1.0),
+            (1.0, 0.6),
+            (0.75, 0.6),
+            (0.75, 0.0),
+        ]),
+        ShapeKind::Chevron => poly(&[(0.0, 0.0), (0.75, 0.0), (1.0, 0.5), (0.75, 1.0), (0.0, 1.0), (0.25, 0.5)]),
+        ShapeKind::Parallelogram => poly(&[(0.25, 0.0), (1.0, 0.0), (0.75, 1.0), (0.0, 1.0)]),
+        ShapeKind::Trapezoid => poly(&[(0.2, 0.0), (0.8, 0.0), (1.0, 1.0), (0.0, 1.0)]),
+        ShapeKind::Plus => poly(&[
+            (0.35, 0.0),
+            (0.65, 0.0),
+            (0.65, 0.35),
+            (1.0, 0.35),
+            (1.0, 0.65),
+            (0.65, 0.65),
+            (0.65, 1.0),
+            (0.35, 1.0),
+            (0.35, 0.65),
+            (0.0, 0.65),
+            (0.0, 0.35),
+            (0.35, 0.35),
+        ]),
+        ShapeKind::Heart => "M0.5 0.22 C0.5 0.1 0.38 0 0.24 0 C0.1 0 0 0.12 0 0.28 C0 0.55 0.3 0.75 0.5 1 \
+                             C0.7 0.75 1 0.55 1 0.28 C1 0.12 0.9 0 0.76 0 C0.62 0 0.5 0.1 0.5 0.22 Z"
+            .into(),
+        ShapeKind::SpeechBubble => "M0.08 0 L0.92 0 Q1 0 1 0.1 L1 0.7 Q1 0.8 0.92 0.8 L0.42 0.8 L0.2 1 L0.26 0.8 \
+                                    L0.08 0.8 Q0 0.8 0 0.7 L0 0.1 Q0 0 0.08 0 Z"
+            .into(),
+    })
+}
+
+/// 도형 윤곽을 요소 크기(px)로 스케일한 SVG path 데이터. 사각형·타원·둥근 사각형·선은 None (CSS로 그림).
+fn shape_path(kind: ShapeKind, w: f32, h: f32) -> Option<String> {
+    let unit = shape_unit_path(kind)?;
+    let mut out = String::with_capacity(unit.len() * 2);
+    let mut is_x = true;
+    for tok in unit.split_whitespace() {
+        let (cmd, rest) = match tok.chars().next() {
+            Some(c) if c.is_ascii_alphabetic() => (Some(c), &tok[1..]),
+            _ => (None, tok),
+        };
+        if let Some(c) = cmd {
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push(c);
+            is_x = true;
+        } else {
+            out.push(' ');
+        }
+        if let Ok(v) = rest.parse::<f32>() {
+            out.push_str(&num(v * if is_x { w } else { h }));
+            is_x = !is_x;
+        }
+    }
+    Some(out)
+}
+
+/// 도형 안쪽 추가 마크업: 윤곽선(SVG)과 선 도형.
+fn render_shape_extra(out: &mut String, kind: ShapeKind, st: &Style, f: &Frame, d: Option<&str>) {
+    let dash = |b: &Border| match b.style {
+        BorderStyle::Solid => String::new(),
+        BorderStyle::Dashed => format!(" stroke-dasharray=\"{0} {0}\"", num(b.width * 3.0)),
+        BorderStyle::Dotted => format!(" stroke-dasharray=\"{0} {0}\"", num(b.width)),
+    };
+    let svg_open = |out: &mut String| {
+        let _ = write!(
+            out,
+            "<svg class=\"sf-shape-svg\" viewBox=\"0 0 {} {}\" preserveAspectRatio=\"none\" style=\"position:absolute;inset:0;width:100%;height:100%;overflow:visible\">",
+            num(f.w),
+            num(f.h)
+        );
+    };
+    if kind == ShapeKind::Line {
+        let (c, width, extra) = match (&st.border, &st.fill) {
+            (Some(b), _) => (color(&b.color), b.width.max(1.0), dash(b)),
+            (None, Fill::Solid { color: c }) => (color(c), 4.0, String::new()),
+            _ => ("#111827".to_string(), 4.0, String::new()),
+        };
+        svg_open(out);
+        let _ = write!(
+            out,
+            "<line x1=\"0\" y1=\"{0}\" x2=\"{1}\" y2=\"{0}\" stroke=\"{c}\" stroke-width=\"{2}\" stroke-linecap=\"round\"{extra}/></svg>",
+            num(f.h / 2.0),
+            num(f.w),
+            num(width)
+        );
+        return;
+    }
+    if let (Some(d), Some(b)) = (d, &st.border) {
+        // clip-path 가 바깥 절반을 자르므로 두 배 굵기로 그린다.
+        svg_open(out);
+        let _ = write!(
+            out,
+            "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\"{}/></svg>",
+            color(&b.color),
+            num(b.width * 2.0),
+            dash(b)
+        );
+    }
+}
+
+/// 아이콘 SVG 에 허용하는 태그와 속성.
+const ICON_TAGS: [&str; 7] = ["path", "circle", "ellipse", "line", "polyline", "polygon", "rect"];
+const ICON_ATTRS: [&str; 15] = [
+    "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "points",
+];
+
+fn render_icon(out: &mut String, nodes: &[SvgNode], c: &str, stroke_width: f32) {
+    let _ = write!(
+        out,
+        "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block;width:100%;height:100%\">",
+        color(c),
+        num(stroke_width.clamp(0.25, 6.0))
+    );
+    for n in nodes {
+        if !ICON_TAGS.contains(&n.tag.as_str()) {
+            continue;
+        }
+        let _ = write!(out, "<{}", n.tag);
+        for (k, v) in &n.attrs {
+            let ok = ICON_ATTRS.contains(&k.as_str())
+                && v.len() <= 8192
+                && v.chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, ' ' | ',' | '.' | '-'));
+            if ok {
+                let _ = write!(out, " {k}=\"{v}\"");
+            }
+        }
+        out.push_str("/>");
+    }
+    out.push_str("</svg>");
+}
+
+/// 머리글/바닥글. 슬라이드 설정이 없으면 문서 기본값.
+fn render_footer(out: &mut String, doc: &Presentation, slide: &Slide) {
+    let Some(f) = slide.footer.as_ref().or(doc.footer.as_ref()) else {
+        return;
+    };
+    let index = doc.slide_index(&slide.id).unwrap_or(0);
+    if (f.hide_on_first && index == 0) || !(f.show_date || f.show_footer || f.show_slide_number) {
+        return;
+    }
+    out.push_str("<div class=\"sf-footer\">");
+    if f.show_date {
+        let _ = write!(
+            out,
+            "<span class=\"sf-footer-date\"{}>{}</span>",
+            if f.auto_date { " data-sf-date=\"auto\"" } else { "" },
+            esc_text(&f.date_text)
+        );
+    }
+    if f.show_footer {
+        let _ = write!(out, "<span class=\"sf-footer-text\">{}</span>", esc_text(&f.footer_text));
+    }
+    if f.show_slide_number {
+        let _ = write!(out, "<span class=\"sf-footer-num\">{}</span>", index + 1);
+    }
+    out.push_str("</div>\n");
+}
+
 fn frame_css(f: &Frame) -> String {
     let mut s = format!("left:{}px;top:{}px;width:{}px;height:{}px;", num(f.x), num(f.y), num(f.w), num(f.h));
     if f.rotation != 0.0 {
@@ -324,6 +610,7 @@ fn frame_css(f: &Frame) -> String {
 
 fn style_css(css: &mut String, st: &Style, content: &Content) {
     match &st.fill {
+        _ if matches!(content, Content::Shape { shape: ShapeKind::Line }) => {}
         Fill::None => {}
         Fill::Solid { color: c } => {
             let _ = write!(css, "background:{};", color(c));
@@ -332,7 +619,9 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
             let _ = write!(css, "background:{};", linear_gradient(*angle, stops));
         }
     }
-    if let Some(b) = &st.border {
+    let svg_outline =
+        matches!(content, Content::Shape { shape } if !matches!(shape, ShapeKind::Rect | ShapeKind::Ellipse | ShapeKind::RoundRect));
+    if let Some(b) = st.border.as_ref().filter(|_| !svg_outline) {
         let style = match b.style {
             BorderStyle::Solid => "solid",
             BorderStyle::Dashed => "dashed",
@@ -342,6 +631,14 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
     }
     if matches!(content, Content::Shape { shape: ShapeKind::Ellipse }) {
         css.push_str("border-radius:50%;");
+    } else if matches!(
+        content,
+        Content::Shape {
+            shape: ShapeKind::RoundRect
+        }
+    ) && st.radius <= 0.0
+    {
+        css.push_str("border-radius:16%/28%;");
     } else if st.radius > 0.0 {
         let _ = write!(css, "border-radius:{}px;", num(st.radius));
     }
@@ -644,5 +941,222 @@ mod tests {
     fn links_are_filtered() {
         assert!(safe_link("https://a.b"));
         assert!(!safe_link("javascript:alert(1)"));
+    }
+
+    // ---------- 삽입 탭 ----------
+
+    fn doc_with(content: Content, style: Style) -> Presentation {
+        let mut doc = Presentation::new("t");
+        let sid = doc.slides[0].id.clone();
+        doc.slide_mut(&sid).unwrap().elements.push(Element {
+            id: "e1".into(),
+            frame: Frame {
+                x: 0.0,
+                y: 0.0,
+                w: 200.0,
+                h: 100.0,
+                rotation: 0.0,
+            },
+            style,
+            effects: vec![],
+            animations: vec![],
+            content,
+        });
+        doc
+    }
+
+    fn slide_html(doc: &Presentation) -> String {
+        render_slide_fragment(doc, &doc.slides[0].id, &NoAssets).unwrap()
+    }
+
+    #[test]
+    fn shape_path_scales_to_frame() {
+        assert_eq!(shape_path(ShapeKind::Triangle, 200.0, 100.0).unwrap(), "M100 0 L200 100 L0 100 Z");
+        assert!(shape_path(ShapeKind::Rect, 1.0, 1.0).is_none());
+        assert!(shape_path(ShapeKind::Heart, 100.0, 100.0).unwrap().starts_with("M50 22 C50 10"));
+    }
+
+    #[test]
+    fn polygon_shape_exports_clip_path_and_svg_outline() {
+        let style = Style {
+            fill: Fill::Solid { color: "#2563eb".into() },
+            border: Some(Border {
+                width: 3.0,
+                color: "#000".into(),
+                style: BorderStyle::Solid,
+            }),
+            ..Style::default()
+        };
+        let html = slide_html(&doc_with(Content::Shape { shape: ShapeKind::Star5 }, style));
+        assert!(html.contains("clip-path:path("));
+        assert!(html.contains("class=\"sf-shape-svg\""));
+        assert!(html.contains("stroke-width=\"6\""));
+        // CSS border 는 쓰지 않는다
+        assert!(!html.contains("border:3px"));
+    }
+
+    #[test]
+    fn line_shape_draws_svg_line_without_background() {
+        let style = Style {
+            fill: Fill::Solid { color: "#ff0000".into() },
+            ..Style::default()
+        };
+        let html = slide_html(&doc_with(Content::Shape { shape: ShapeKind::Line }, style));
+        assert!(html.contains("<line "));
+        assert!(html.contains("stroke=\"#ff0000\""));
+        assert!(!html.contains("background:#ff0000"));
+    }
+
+    #[test]
+    fn icon_nodes_are_sanitized() {
+        let node = |tag: &str, attrs: &[(&str, &str)]| SvgNode {
+            tag: tag.into(),
+            attrs: attrs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        };
+        let content = Content::Icon {
+            name: "star".into(),
+            nodes: vec![
+                node("path", &[("d", "M12 2l3 7h7z"), ("onload", "alert(1)")]),
+                node("script", &[("d", "x")]),
+                node("circle", &[("cx", "12"), ("r", "1\"><script>")]),
+            ],
+            color: "#123456".into(),
+            stroke_width: 2.0,
+        };
+        let html = slide_html(&doc_with(content, Style::default()));
+        assert!(html.contains("<path d=\"M12 2l3 7h7z\"/>"));
+        assert!(html.contains("<circle cx=\"12\"/>"));
+        assert!(!html.contains("onload") && !html.contains("<script"));
+        assert!(html.contains("stroke=\"#123456\""));
+    }
+
+    #[test]
+    fn media_exports_video_and_audio_with_data_uri() {
+        let mut doc = doc_with(
+            Content::Video {
+                asset_id: "a1".into(),
+                media: MediaOptions {
+                    autoplay: true,
+                    looping: true,
+                },
+            },
+            Style::default(),
+        );
+        let mut store = crate::assets::MemoryAssets::default();
+        let a = crate::assets::register_asset(&mut doc, &mut store, AssetKind::Video, "video/mp4", vec![0, 1, 2], None);
+        if let Content::Video { asset_id, .. } = &mut doc.slides[0].elements[0].content {
+            *asset_id = a.id.clone();
+        }
+        let html = render_slide_fragment(&doc, &doc.slides[0].id, &DataUriResolver(&store)).unwrap();
+        assert!(html.contains("<video data-asset-id=\""));
+        assert!(html.contains("src=\"data:video/mp4;base64,AAEC\""));
+        assert!(html.contains("data-sf-autoplay") && html.contains(" loop"));
+
+        // 오디오 + 에셋 없음 → 자리 표시
+        let doc = doc_with(
+            Content::Audio {
+                asset_id: "none".into(),
+                media: MediaOptions::default(),
+            },
+            Style::default(),
+        );
+        let html = slide_html(&doc);
+        assert!(html.contains("sf-audio") && html.contains("sf-media-missing"));
+
+        // 내보낸 HTML 에서 비디오 바이트 복원 (왕복)
+        let mut doc2 = doc_with(Content::Text(TextContent::default()), Style::default());
+        let a = crate::assets::register_asset(&mut doc2, &mut store, AssetKind::Video, "video/mp4", vec![5, 6], None);
+        doc2.slides[0].elements[0].content = Content::Video {
+            asset_id: a.id.clone(),
+            media: MediaOptions::default(),
+        };
+        let full = render_deck(&doc2, &DataUriResolver(&store), &ExportOptions::default());
+        let (back, assets) = crate::import::html::import(&full).unwrap();
+        assert_eq!(back, doc2);
+        assert_eq!(crate::assets::AssetStore::get(&assets, &a.path), Some(&[5u8, 6][..]));
+    }
+
+    #[test]
+    fn footer_uses_slide_override_then_deck_default() {
+        let mut doc = Presentation::new("t");
+        let s2 = doc.next_id("s");
+        doc.slides.push(Slide::new(s2.clone()));
+        doc.footer = Some(Footer {
+            show_slide_number: true,
+            show_footer: true,
+            footer_text: "회사 <b>".into(),
+            hide_on_first: true,
+            ..Footer::default()
+        });
+        let first = render_slide_fragment(&doc, &doc.slides[0].id, &NoAssets).unwrap();
+        assert!(!first.contains("sf-footer"));
+        let second = render_slide_fragment(&doc, &s2, &NoAssets).unwrap();
+        assert!(second.contains("<span class=\"sf-footer-num\">2</span>"));
+        assert!(second.contains("회사 &lt;b&gt;"));
+
+        doc.slide_mut(&s2).unwrap().footer = Some(Footer {
+            show_date: true,
+            auto_date: true,
+            date_text: "2026-12-10".into(),
+            ..Footer::default()
+        });
+        let second = render_slide_fragment(&doc, &s2, &NoAssets).unwrap();
+        assert!(second.contains("data-sf-date=\"auto\">2026-12-10<"));
+        assert!(!second.contains("sf-footer-num"));
+    }
+
+    #[test]
+    fn text_effects_export_inline_css() {
+        let mut doc = doc_with(Content::Text(TextContent::default()), Style::default());
+        doc.slides[0].elements[0].effects = vec![
+            Effect::TextOutline {
+                color: "#000".into(),
+                width: 2.0,
+            },
+            Effect::TextShadow {
+                x: 0.0,
+                y: 4.0,
+                blur: 8.0,
+                color: "rgb(0 0 0 / 0.3)".into(),
+            },
+        ];
+        let html = slide_html(&doc);
+        assert!(html.contains("sf-fx-text-outline") && html.contains("-webkit-text-stroke:2px #000"));
+        assert!(html.contains("text-shadow:0px 4px 8px rgb(0 0 0 / 0.3)"));
+    }
+
+    #[test]
+    fn insert_tab_model_json_roundtrip() {
+        let mut doc = doc_with(
+            Content::Audio {
+                asset_id: "a1".into(),
+                media: MediaOptions {
+                    autoplay: true,
+                    looping: false,
+                },
+            },
+            Style::default(),
+        );
+        doc.footer = Some(Footer {
+            show_date: true,
+            ..Footer::default()
+        });
+        let json = doc.to_json().unwrap();
+        assert!(json.contains("\"type\": \"audio\"") && json.contains("\"loop\": false"));
+        assert_eq!(Presentation::from_json(&json).unwrap(), doc);
+        // 새 필드가 없는 기존 JSON 도 읽힌다
+        let old: serde_json::Value = serde_json::json!({
+            "type": "video", "assetId": "a1"
+        });
+        let c: Content = serde_json::from_value(old).unwrap();
+        assert_eq!(
+            c,
+            Content::Video {
+                asset_id: "a1".into(),
+                media: MediaOptions::default()
+            }
+        );
+        let k: ShapeKind = serde_json::from_str("\"speechBubble\"").unwrap();
+        assert_eq!(k, ShapeKind::SpeechBubble);
     }
 }

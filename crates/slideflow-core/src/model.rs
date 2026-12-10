@@ -20,6 +20,9 @@ pub struct Presentation {
     #[serde(default)]
     pub assets: Vec<Asset>,
     pub slides: Vec<Slide>,
+    /// 모든 슬라이드의 기본 머리글/바닥글 (슬라이드별 `Slide::footer` 가 우선).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub footer: Option<Footer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -130,6 +133,7 @@ pub enum AssetKind {
     Image,
     Font,
     Video,
+    Audio,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -144,6 +148,9 @@ pub struct Slide {
     pub notes: String,
     #[serde(default)]
     pub elements: Vec<Element>,
+    /// 이 슬라이드만의 머리글/바닥글. None 이면 `Presentation::footer` 를 따른다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub footer: Option<Footer>,
     /// 슬라이드 메모. 화면에 그리지 않고 내보낸 HTML 소스에 주석으로만 남긴다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub memos: Vec<Memo>,
@@ -334,6 +341,18 @@ pub enum Effect {
         angle: f32,
         stops: Vec<GradientStop>,
     },
+    /// 글자 윤곽선 (`-webkit-text-stroke`).
+    TextOutline {
+        color: Color,
+        width: f32,
+    },
+    /// 글자 그림자 (`text-shadow`).
+    TextShadow {
+        x: f32,
+        y: f32,
+        blur: f32,
+        color: Color,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -389,6 +408,71 @@ pub enum Content {
         view_height: f32,
         strokes: Vec<Stroke>,
     },
+    /// 선 아이콘 (24x24 viewBox). `nodes` 는 허용된 SVG 도형 태그만 담고, 내보낼 때 다시 검증한다.
+    Icon {
+        #[serde(default)]
+        name: String,
+        nodes: Vec<SvgNode>,
+        color: Color,
+        #[serde(default = "default_icon_stroke")]
+        stroke_width: f32,
+    },
+    Video {
+        asset_id: Id,
+        #[serde(default)]
+        media: MediaOptions,
+    },
+    Audio {
+        asset_id: Id,
+        #[serde(default)]
+        media: MediaOptions,
+    },
+}
+
+fn default_icon_stroke() -> f32 {
+    2.0
+}
+
+/// 아이콘 SVG 의 도형 하나 (`path`, `circle` ...). 속성은 이름 → 값.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SvgNode {
+    pub tag: String,
+    #[serde(default)]
+    pub attrs: std::collections::BTreeMap<String, String>,
+}
+
+/// 비디오/오디오 재생 옵션.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaOptions {
+    /// 슬라이드가 나타나면 자동 재생 (발표 런타임).
+    #[serde(default)]
+    pub autoplay: bool,
+    #[serde(default, rename = "loop")]
+    pub looping: bool,
+}
+
+/// 머리글/바닥글 (날짜, 바닥글 텍스트, 슬라이드 번호).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Footer {
+    #[serde(default)]
+    pub show_date: bool,
+    /// 표시할 날짜 문자열. `auto_date` 면 발표 런타임이 현재 날짜로 바꾼다.
+    #[serde(default)]
+    pub date_text: String,
+    #[serde(default)]
+    pub auto_date: bool,
+    #[serde(default)]
+    pub show_slide_number: bool,
+    #[serde(default)]
+    pub show_footer: bool,
+    #[serde(default)]
+    pub footer_text: String,
+    /// 첫(제목) 슬라이드에는 표시하지 않음.
+    #[serde(default)]
+    pub hide_on_first: bool,
 }
 
 /// 잉크 획 하나 (펜 누름 ~ 뗌).
@@ -416,6 +500,25 @@ fn one() -> f32 {
 pub enum ShapeKind {
     Rect,
     Ellipse,
+    RoundRect,
+    Triangle,
+    RightTriangle,
+    Diamond,
+    Pentagon,
+    Hexagon,
+    Octagon,
+    Star5,
+    ArrowRight,
+    ArrowLeft,
+    ArrowUp,
+    ArrowDown,
+    Chevron,
+    Parallelogram,
+    Trapezoid,
+    Plus,
+    Heart,
+    SpeechBubble,
+    Line,
 }
 
 /// 스키마화된 리치텍스트 (Tiptap JSON 의 허용 하위집합에서 변환).
@@ -506,6 +609,7 @@ impl Presentation {
             theme: Theme::default(),
             assets: vec![],
             slides: vec![],
+            footer: None,
         };
         let id = p.next_id("s");
         p.slides.push(Slide::new(id));
@@ -571,6 +675,7 @@ impl Slide {
             notes: String::new(),
             elements: vec![],
             memos: vec![],
+            footer: None,
         }
     }
 }

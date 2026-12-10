@@ -163,3 +163,39 @@
     visibility: visible;
   }
 }
+
+/* ── 삽입 탭: 머리글/바닥글, 미디어 자리 표시 ────────────────── */
+.sf-footer {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 2.5%;
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+  font-size: 22px;
+  color: #6b7280;
+  pointer-events: none;
+}
+.sf-footer-date {
+  grid-column: 1;
+  text-align: left;
+}
+.sf-footer-text {
+  grid-column: 2;
+  text-align: center;
+}
+.sf-footer-num {
+  grid-column: 3;
+  text-align: right;
+}
+.sf-media-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #1f2937;
+  color: #e5e7eb;
+  font-size: 24px;
+}

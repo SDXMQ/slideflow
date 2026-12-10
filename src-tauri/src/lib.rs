@@ -53,6 +53,7 @@ pub fn run() {
             file_commands::open_document,
             file_commands::save_document,
             file_commands::export_html,
+            commands::add_asset,
         ])
         .run(tauri::generate_context!())
         .expect("SlideFlow 실행 중 오류");

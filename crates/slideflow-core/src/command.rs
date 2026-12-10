@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Animation, Background, Effect, Element, Frame, Id, Presentation, Slide, Style, TextContent, Transition};
+use crate::model::{Animation, Background, Effect, Element, Footer, Frame, Id, Presentation, Slide, Style, TextContent, Transition};
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -94,6 +94,15 @@ pub enum Command {
     DeleteMemo {
         slide_id: Id,
         memo_id: Id,
+    },
+    /// 슬라이드 하나의 머리글/바닥글 (None = 문서 기본값 따름).
+    SetSlideFooter {
+        slide_id: Id,
+        footer: Option<Footer>,
+    },
+    /// 문서 기본 머리글/바닥글.
+    SetDeckFooter {
+        footer: Option<Footer>,
     },
 }
 
@@ -283,6 +292,15 @@ impl Command {
                     memo,
                 }
             }
+            SetSlideFooter { slide_id, footer } => {
+                let s = slide_mut(doc, &slide_id)?;
+                let old = std::mem::replace(&mut s.footer, footer);
+                SetSlideFooter { slide_id, footer: old }
+            }
+            SetDeckFooter { footer } => {
+                let old = std::mem::replace(&mut doc.footer, footer);
+                SetDeckFooter { footer: old }
+            }
         })
     }
 }
@@ -389,5 +407,11 @@ impl Editor {
     /// 문서를 통째로 교체 (파일 열기 등). 히스토리 초기화.
     pub fn replace_doc(&mut self, doc: Presentation) {
         *self = Self::new(doc);
+    }
+
+    /// Undo 기록 없이 문서를 바꾼다 (에셋 등록처럼 되돌릴 필요 없는 추가 전용 변경). 저장 필요로 표시.
+    pub fn mutate_untracked<R>(&mut self, f: impl FnOnce(&mut Presentation) -> R) -> R {
+        self.revision += 1;
+        f(&mut self.doc)
     }
 }

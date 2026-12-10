@@ -11,6 +11,8 @@ export interface Presentation {
   theme: Theme;
   assets: Asset[];
   slides: Slide[];
+  /** 모든 슬라이드의 기본 머리글/바닥글 (슬라이드별 footer 가 우선) */
+  footer?: Footer;
 }
 
 export interface Meta {
@@ -34,7 +36,7 @@ export interface FontRef {
 
 export interface Asset {
   id: Id;
-  kind: "image" | "font" | "video";
+  kind: "image" | "font" | "video" | "audio";
   path: string;
   mime: string;
   hash: string;
@@ -48,6 +50,8 @@ export interface Slide {
   transition: Transition;
   notes: string;
   elements: Element[];
+  /** 이 슬라이드만의 머리글/바닥글. 없으면 Presentation.footer */
+  footer?: Footer;
   /** 슬라이드 메모 (내보낸 HTML 소스에 주석으로만 남는다). 비어 있으면 생략됨 */
   memos?: Memo[];
 }
@@ -129,7 +133,9 @@ export interface Shadow {
 export type Effect =
   | { type: "glass"; tint: Color; blur: number }
   | { type: "neon"; color: Color; size: number }
-  | { type: "gradientText"; angle: number; stops: GradientStop[] };
+  | { type: "gradientText"; angle: number; stops: GradientStop[] }
+  | { type: "textOutline"; color: Color; width: number }
+  | { type: "textShadow"; x: number; y: number; blur: number; color: Color };
 
 export type AnimPreset =
   | "fade-in"
@@ -150,13 +156,61 @@ export interface Animation {
   easing: Easing;
 }
 
-export type ShapeKind = "rect" | "ellipse";
+export type ShapeKind =
+  | "rect"
+  | "ellipse"
+  | "roundRect"
+  | "triangle"
+  | "rightTriangle"
+  | "diamond"
+  | "pentagon"
+  | "hexagon"
+  | "octagon"
+  | "star5"
+  | "arrowRight"
+  | "arrowLeft"
+  | "arrowUp"
+  | "arrowDown"
+  | "chevron"
+  | "parallelogram"
+  | "trapezoid"
+  | "plus"
+  | "heart"
+  | "speechBubble"
+  | "line";
 
 export type Content =
   | ({ type: "text" } & TextContent)
   | { type: "shape"; shape: ShapeKind }
   | { type: "image"; assetId: Id; alt: string }
-  | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] };
+  | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] }
+  /** 선 아이콘 (24x24 viewBox, 허용된 SVG 도형만) */
+  | { type: "icon"; name: string; nodes: SvgNode[]; color: Color; strokeWidth: number }
+  | { type: "video"; assetId: Id; media: MediaOptions }
+  | { type: "audio"; assetId: Id; media: MediaOptions };
+
+export interface SvgNode {
+  tag: string;
+  attrs: Record<string, string>;
+}
+
+export interface MediaOptions {
+  /** 슬라이드가 나타나면 자동 재생 */
+  autoplay: boolean;
+  loop: boolean;
+}
+
+export interface Footer {
+  showDate: boolean;
+  dateText: string;
+  /** 발표 시 현재 날짜로 바꿈 */
+  autoDate: boolean;
+  showSlideNumber: boolean;
+  showFooter: boolean;
+  footerText: string;
+  /** 첫 슬라이드에는 표시 안 함 */
+  hideOnFirst: boolean;
+}
 
 /** 잉크 획. points 는 [x, y] (잉크 view 좌표, 0..viewWidth × 0..viewHeight) */
 export interface Stroke {
@@ -212,6 +266,8 @@ export type Command =
   | { type: "addMemo"; slideId: Id; index?: number | null; memo: Memo }
   | { type: "updateMemo"; slideId: Id; memo: Memo }
   | { type: "deleteMemo"; slideId: Id; memoId: Id }
+  | { type: "setSlideFooter"; slideId: Id; footer?: Footer | null }
+  | { type: "setDeckFooter"; footer?: Footer | null }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 
