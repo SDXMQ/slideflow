@@ -10,6 +10,7 @@ type Page = "info" | "export";
 function FileTab({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState<Page>("info");
   const [exported, setExported] = useState<string | null>(null);
+  const [quality, setQuality] = useState("85");
   const doc = useEditor((s) => s.doc);
   const fileInfo = useEditor((s) => s.fileInfo);
   const dirty = useEditor((s) => s.status.dirty);
@@ -72,11 +73,19 @@ function FileTab({ onClose }: { onClose: () => void }) {
               <div>
                 <h2>단일 HTML 파일</h2>
                 <p>브라우저에서 바로 발표할 수 있는 파일 하나로 내보냅니다. 이미지·런타임이 포함되고, 나중에 SlideFlow에서 다시 열어 편집할 수 있습니다.</p>
+                <label className="bs-field">
+                  이미지
+                  <select value={quality} onChange={(e) => setQuality(e.target.value)}>
+                    <option value="85">최적화 (WebP, 표시 크기 2배까지 축소)</option>
+                    <option value="95">고화질 (WebP 95)</option>
+                    <option value="original">원본 그대로</option>
+                  </select>
+                </label>
                 <button
                   type="button"
                   className="bs-primary"
                   onClick={async () => {
-                    const p = await exportHtml();
+                    const p = await exportHtml(quality === "original" ? null : Number(quality));
                     if (p) setExported(p);
                   }}
                 >

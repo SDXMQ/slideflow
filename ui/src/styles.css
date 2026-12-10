@@ -2250,3 +2250,16 @@ body.format-painter .canvas-viewport {
   color: #fff;
   white-space: nowrap;
 }
+
+/* 내보내기 옵션 */
+.bs-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+.bs-field select {
+  padding: 4px 6px;
+  font: inherit;
+}

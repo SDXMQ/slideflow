@@ -79,13 +79,14 @@ export async function saveDocumentAs(): Promise<boolean> {
   }
 }
 
-export async function exportHtml(): Promise<string | null> {
+/** imageQuality: WebP 재압축 품질 (1~100), null 이면 원본 이미지 그대로 */
+export async function exportHtml(imageQuality: number | null = 85): Promise<string | null> {
   if (!hasBackend) return null;
   const title = editor().doc?.meta.title ?? "프레젠테이션";
   const path = await save({ defaultPath: `${title}.html`, filters: [HTML] });
   if (!path) return null;
   try {
-    return await invoke<string>("export_html", { path });
+    return await invoke<string>("export_html", { path, imageQuality });
   } catch (e) {
     editor().setError(String(e));
     return null;

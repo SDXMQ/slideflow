@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use slideflow_core::export::html::{DataUriResolver, ExportOptions, render_deck};
+use slideflow_core::export::images::OptimizedImages;
 use slideflow_core::format::sflow;
 use slideflow_core::import::html as html_import;
 use slideflow_core::{MemoryAssets, Presentation};
@@ -105,12 +106,18 @@ pub fn save_document(state: State<'_, AppState>, path: Option<String>) -> IpcRes
 }
 
 /// 단일 HTML 내보내기 (소스 JSON·런타임 포함).
+/// `image_quality`: 이미지를 표시 크기 2배까지 줄이고 이 품질(1~100)의 WebP 로 다시 압축 (DESIGN §6).
+/// None 이면 원본 이미지를 그대로 넣는다.
 #[tauri::command]
-pub fn export_html(state: State<'_, AppState>, path: String) -> IpcResult<String> {
+pub fn export_html(state: State<'_, AppState>, path: String, image_quality: Option<f32>) -> IpcResult<String> {
     let target = with_ext(PathBuf::from(path), "html");
     let ed = lock(&state.editor)?;
     let assets = lock(&state.assets)?;
-    let html = render_deck(ed.doc(), &DataUriResolver(&*assets), &ExportOptions::default());
+    let opts = ExportOptions::default();
+    let html = match image_quality {
+        Some(q) => render_deck(ed.doc(), &OptimizedImages::new(ed.doc(), &*assets, q), &opts),
+        None => render_deck(ed.doc(), &DataUriResolver(&*assets), &opts),
+    };
     std::fs::write(&target, html).map_err(|e| format!("내보내기 실패: {e}"))?;
     Ok(target.display().to_string())
 }
