@@ -771,3 +771,56 @@ fn set_content_replaces_table_and_rejects_kind_change() {
     assert!(ed.undo());
     assert_eq!(ed.doc().element(&id).unwrap().content, Content::Table(TableContent::new(2, 2)));
 }
+
+#[test]
+fn model3d_export_carries_model_once_and_roundtrips() {
+    let mut doc = sample::demo();
+    let mut store = MemoryAssets::default();
+    let model =
+        slideflow_core::assets::register_asset(&mut doc, &mut store, AssetKind::Model, "model/gltf-binary", vec![7, 8, 9, 10], None);
+    let poster = slideflow_core::assets::register_asset(&mut doc, &mut store, AssetKind::Image, "image/png", vec![1, 2, 3], Some((4, 3)));
+    let content = Content::Model3d(Model3dContent {
+        asset_id: model.id.clone(),
+        poster_asset_id: Some(poster.id.clone()),
+        yaw: 30.0,
+        pitch: 15.0,
+        zoom: 1.0,
+        auto_rotate: true,
+        rotate_speed: 20.0,
+        interactive: true,
+        color: None,
+    });
+    for slide in 0..2 {
+        doc.slides[slide].elements.push(Element {
+            id: format!("m{slide}"),
+            frame: Frame {
+                x: 0.0,
+                y: 0.0,
+                w: 400.0,
+                h: 300.0,
+                rotation: 0.0,
+            },
+            style: Style::default(),
+            effects: vec![],
+            animations: vec![],
+            content: content.clone(),
+        });
+    }
+    let out = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());
+    // 모델 바이트는 덱 끝에 한 번, 정지 그림은 요소마다, 런타임 모듈은 모델이 있을 때만
+    let src_tag = format!("class=\"sf-model-src\" data-asset-id=\"{}\"", model.id);
+    assert_eq!(out.matches(&src_tag).count(), 1);
+    assert_eq!(out.matches("class=\"sf-model-poster\"").count(), 2);
+    assert!(out.contains("SlideFlowModel3D"));
+    // 캔버스 조각에는 모델 바이트를 넣지 않는다
+    let frag = html::render_slide_fragment(&doc, &doc.slides[0].id, &DataUriResolver(&store)).unwrap();
+    assert!(!frag.contains("sf-model-src"));
+    // HTML 을 다시 열면 모델·정지 그림 바이트가 돌아온다
+    let (back, assets) = import::html::import(&out).unwrap();
+    let back_model = back.asset(&model.id).unwrap();
+    use slideflow_core::assets::AssetStore;
+    assert_eq!(assets.get(&back_model.path), Some(&[7u8, 8, 9, 10][..]));
+    // 모델이 없는 덱에는 모듈이 들어가지 않는다
+    let plain = html::render_deck(&sample::demo(), &NoAssets, &ExportOptions::default());
+    assert!(!plain.contains("SlideFlowModel3D"));
+}

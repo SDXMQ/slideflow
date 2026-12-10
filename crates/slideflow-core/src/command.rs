@@ -475,6 +475,7 @@ pub(crate) fn validate_content(content: &Content) -> Result<()> {
         Content::Chart(c) => c.validate().map_err(Error::Invalid),
         Content::Diagram(d) => d.validate().map_err(Error::Invalid),
         Content::Equation(e) => e.validate().map_err(Error::Invalid),
+        Content::Model3d(m) => m.validate().map_err(Error::Invalid),
         _ => Ok(()),
     }
 }

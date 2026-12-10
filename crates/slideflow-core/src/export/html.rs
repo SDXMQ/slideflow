@@ -124,6 +124,7 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
         render_slide(&mut out, doc, slide, assets);
     }
     out.push_str("</div>\n");
+    super::objects::push_model_sources(&mut out, doc, assets);
     out
 }
 
@@ -253,6 +254,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Chart(_) => "sf-chart",
         Content::Diagram(_) => "sf-diagram",
         Content::Equation(_) => "sf-equation",
+        Content::Model3d(_) => "sf-model",
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = frame_css(&el.frame);
@@ -393,6 +395,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Chart(c) => super::chart::render_chart(out, c, &doc.theme, el.frame.w, el.frame.h),
         Content::Diagram(d) => super::diagram::render_diagram(out, d, &doc.theme, el.frame.w, el.frame.h),
         Content::Equation(e) => super::objects::render_equation(out, e),
+        Content::Model3d(m) => super::objects::render_model3d(out, doc, m, assets),
     }
     out.push_str("</div>\n");
 }

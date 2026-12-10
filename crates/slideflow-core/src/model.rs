@@ -143,6 +143,8 @@ pub enum AssetKind {
     Font,
     Video,
     Audio,
+    /// 3D 모델 (glb·obj·stl)
+    Model,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -685,6 +687,7 @@ pub enum Content {
     Chart(ChartContent),
     Diagram(DiagramContent),
     Equation(EquationContent),
+    Model3d(Model3dContent),
 }
 
 fn default_icon_stroke() -> f32 {

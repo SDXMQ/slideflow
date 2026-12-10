@@ -2454,3 +2454,21 @@ body.format-painter .canvas-viewport {
 .eq-pane select {
   flex: 1;
 }
+
+/* 3D 모델 창 */
+.m3d-preview {
+  position: relative;
+  height: 220px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: repeating-conic-gradient(#f3f4f6 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+  margin-bottom: 4px;
+}
+.m3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}

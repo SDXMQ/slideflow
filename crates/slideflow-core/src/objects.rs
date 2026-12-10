@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Color, TextAlign};
+use crate::model::{Color, Id, TextAlign};
 
 // ---------- 표 ----------
 
@@ -328,6 +328,63 @@ impl EquationContent {
         }
         if !(6.0..=300.0).contains(&self.font_size) {
             return Err("글자 크기는 6~300px".into());
+        }
+        Ok(())
+    }
+}
+
+// ---------- 3D 모델 ----------
+
+/// 3D 모델 (glTF 바이너리 .glb, OBJ, STL). 모델 바이트는 `AssetKind::Model` 에셋.
+/// 편집 화면과 런타임 없는 정지 화면은 `poster_asset_id` 그림을 보여 주고,
+/// 슬라이드 쇼에서는 런타임 모듈이 실제로 그려 돌리거나 끌어서 돌려 보게 한다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Model3dContent {
+    pub asset_id: Id,
+    /// 정지 그림 (PNG 에셋). 에디터가 같은 렌더러로 만들어 둔다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub poster_asset_id: Option<Id>,
+    /// 좌우 회전 (도)
+    #[serde(default = "model_yaw")]
+    pub yaw: f32,
+    /// 위아래 기울기 (도, -89~89)
+    #[serde(default = "model_pitch")]
+    pub pitch: f32,
+    /// 1 = 상자에 꼭 맞게
+    #[serde(default = "one")]
+    pub zoom: f32,
+    /// 슬라이드 쇼에서 저절로 돌기
+    #[serde(default = "yes")]
+    pub auto_rotate: bool,
+    /// 초당 회전 (도, 음수면 반대로)
+    #[serde(default = "model_speed")]
+    pub rotate_speed: f32,
+    /// 슬라이드 쇼에서 끌어서 돌려 보기
+    #[serde(default = "yes")]
+    pub interactive: bool,
+    /// 재질 색이 없는 모델(STL 등)의 색. 없으면 회색.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+}
+
+fn model_yaw() -> f32 {
+    30.0
+}
+
+fn model_pitch() -> f32 {
+    15.0
+}
+
+fn model_speed() -> f32 {
+    20.0
+}
+
+impl Model3dContent {
+    pub fn validate(&self) -> Result<(), String> {
+        let finite = [self.yaw, self.pitch, self.zoom, self.rotate_speed].iter().all(|v| v.is_finite());
+        if !finite || !(-89.0..=89.0).contains(&self.pitch) || !(0.1..=10.0).contains(&self.zoom) || self.rotate_speed.abs() > 720.0 {
+            return Err("3D 모델 보기 값이 범위를 벗어남".into());
         }
         Ok(())
     }

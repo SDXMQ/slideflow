@@ -45,7 +45,7 @@ export interface FontRef {
 
 export interface Asset {
   id: Id;
-  kind: "image" | "font" | "video" | "audio";
+  kind: "image" | "font" | "video" | "audio" | "model";
   path: string;
   mime: string;
   hash: string;
@@ -276,7 +276,24 @@ export type Content =
   | ({ type: "table" } & TableContent)
   | ({ type: "chart" } & ChartContent)
   | ({ type: "diagram" } & DiagramContent)
-  | ({ type: "equation" } & EquationContent);
+  | ({ type: "equation" } & EquationContent)
+  | ({ type: "model3d" } & Model3dContent);
+
+/** 3D 모델 (glb·obj·stl 에셋). 편집 화면은 정지 그림, 슬라이드 쇼는 돌려 볼 수 있다 */
+export interface Model3dContent {
+  assetId: Id;
+  posterAssetId?: Id | null;
+  /** 도 */
+  yaw: number;
+  /** 도, -89~89 */
+  pitch: number;
+  zoom: number;
+  autoRotate: boolean;
+  /** 초당 도 */
+  rotateSpeed: number;
+  interactive: boolean;
+  color?: Color | null;
+}
 
 /** 수식 (LaTeX, 내보낼 때 MathML) */
 export interface EquationContent {

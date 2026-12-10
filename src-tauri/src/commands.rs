@@ -1,7 +1,7 @@
 //! 프런트엔드에서 호출하는 IPC 명령. 에러는 코어의 한국어 메시지를 문자열로 넘긴다.
 
 use serde::Serialize;
-use slideflow_core::assets::register_asset;
+use slideflow_core::assets::{AssetStore, register_asset};
 use slideflow_core::export::html::{DataUriResolver, RUNTIME_CSS, render_slide_fragment};
 use slideflow_core::model::{Asset, AssetKind};
 use slideflow_core::{Command, Editor, Presentation};
@@ -97,7 +97,7 @@ pub fn runtime_css() -> &'static str {
 }
 
 /// 에셋 등록 (삽입 탭: 그림·비디오·오디오). 본문은 파일 바이트(raw), 메타데이터는 헤더:
-/// `x-sf-kind`(image|video|audio), `x-sf-mime`, 선택 `x-sf-width`/`x-sf-height`.
+/// `x-sf-kind`(image|video|audio|model), `x-sf-mime`, 선택 `x-sf-width`/`x-sf-height`.
 /// Undo 기록 없이 문서 에셋 목록과 메모리 에셋 저장소에 추가하고 에셋을 돌려준다.
 #[tauri::command]
 pub fn add_asset(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<Asset> {
@@ -112,6 +112,7 @@ pub fn add_asset(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -
         "image" => AssetKind::Image,
         "video" => AssetKind::Video,
         "audio" => AssetKind::Audio,
+        "model" => AssetKind::Model,
         other => return Err(format!("지원하지 않는 에셋 종류: {other}")),
     };
     let mime = header("x-sf-mime");
@@ -130,6 +131,16 @@ pub fn add_asset(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -
     let mut ed = editor(&state)?;
     let mut assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
     Ok(ed.mutate_untracked(|doc| register_asset(doc, &mut assets, kind, mime, bytes.clone(), size)))
+}
+
+/// 에셋 바이트 (3D 모델 보기 창이 정지 그림을 다시 만들 때). 본문은 raw 바이트.
+#[tauri::command]
+pub fn get_asset(state: State<'_, AppState>, asset_id: String) -> IpcResult<tauri::ipc::Response> {
+    let ed = editor(&state)?;
+    let asset = ed.doc().asset(&asset_id).ok_or_else(|| format!("에셋 없음: {asset_id}"))?;
+    let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
+    let bytes = assets.get(&asset.path).ok_or_else(|| format!("에셋 바이트 없음: {asset_id}"))?;
+    Ok(tauri::ipc::Response::new(bytes.to_vec()))
 }
 
 /// 슬라이드 쇼용 덱 마크업 (`<div class="sf-deck">…</div>`, 런타임·소스 JSON 없음).

@@ -74,6 +74,7 @@ pub fn run() {
             file_commands::save_document,
             file_commands::export_html,
             commands::add_asset,
+            commands::get_asset,
             commands::render_show_deck,
             session::autosave,
             session::recovery_info,

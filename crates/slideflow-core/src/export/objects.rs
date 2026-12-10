@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use super::html::{color, esc_text, num};
+use super::html::{AssetResolver, color, esc_attr, esc_text, num};
 use crate::model::*;
 
 /// 테마 강조색 (없으면 파랑).
@@ -95,6 +95,64 @@ pub(crate) fn render_equation(out: &mut String, e: &EquationContent) {
         color(e.color.as_deref().unwrap_or("#111827")),
         crate::latex::to_mathml(&e.latex)
     );
+}
+
+/// 3D 모델 자리: 정지 그림과 보기 설정. 모델 바이트는 덱 끝에 한 번만 싣는다 ([`push_model_sources`]).
+/// 런타임 모듈(model3d)이 이 자리에 캔버스를 얹어 그린다. 모듈이 없거나 못 그리면 정지 그림이 남는다.
+pub(crate) fn render_model3d(out: &mut String, doc: &Presentation, m: &Model3dContent, assets: &dyn AssetResolver) {
+    let _ = write!(
+        out,
+        "<div class=\"sf-model3d\" data-model=\"{}\" data-yaw=\"{}\" data-pitch=\"{}\" data-zoom=\"{}\" data-spin=\"{}\" data-interactive=\"{}\"",
+        esc_attr(&m.asset_id),
+        num(m.yaw),
+        num(m.pitch),
+        num(m.zoom),
+        num(if m.auto_rotate { m.rotate_speed } else { 0.0 }),
+        m.interactive
+    );
+    if let Some(c) = &m.color {
+        let _ = write!(out, " data-color=\"{}\"", esc_attr(&color(c)));
+    }
+    out.push('>');
+    let poster = m
+        .poster_asset_id
+        .as_deref()
+        .and_then(|id| doc.asset(id))
+        .and_then(|a| assets.url(a).map(|u| (a, u)));
+    if let Some((asset, url)) = poster {
+        let _ = write!(
+            out,
+            "<img class=\"sf-model-poster\" alt=\"3D 모델\" data-asset-id=\"{}\" src=\"{}\">",
+            esc_attr(&asset.id),
+            esc_attr(&url)
+        );
+    }
+    out.push_str("</div>");
+}
+
+/// 덱이 쓰는 3D 모델 바이트 (모델마다 한 번). 슬라이드 캔버스 조각에는 넣지 않아 편집이 가볍다.
+pub(crate) fn push_model_sources(out: &mut String, doc: &Presentation, assets: &dyn AssetResolver) {
+    let mut seen: Vec<&str> = vec![];
+    let mut buf = String::new();
+    for el in doc.slides.iter().flat_map(|s| &s.elements) {
+        let Content::Model3d(m) = &el.content else { continue };
+        if seen.contains(&m.asset_id.as_str()) {
+            continue;
+        }
+        seen.push(&m.asset_id);
+        let Some(asset) = doc.asset(&m.asset_id) else { continue };
+        let Some(url) = assets.url(asset) else { continue };
+        let _ = write!(
+            buf,
+            "<source class=\"sf-model-src\" data-asset-id=\"{}\" type=\"{}\" src=\"{}\">",
+            esc_attr(&asset.id),
+            esc_attr(&asset.mime),
+            esc_attr(&url)
+        );
+    }
+    if !buf.is_empty() {
+        let _ = writeln!(out, "<div class=\"sf-model-store\" hidden>{buf}</div>");
+    }
 }
 
 #[cfg(test)]

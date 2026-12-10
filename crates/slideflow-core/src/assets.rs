@@ -80,6 +80,7 @@ pub fn extension_for(mime: &str) -> String {
         "audio/mpeg" => "mp3",
         "audio/x-wav" | "audio/wav" => "wav",
         "video/quicktime" => "mov",
+        "model/gltf-binary" => "glb",
         _ => "",
     };
     if !known.is_empty() {

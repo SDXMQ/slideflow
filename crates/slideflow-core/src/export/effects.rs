@@ -50,6 +50,11 @@ pub const TEXT: FxModule = FxModule {
     js: fx_file!("text.js"),
     css: fx_file!("text.css"),
 };
+pub const MODEL3D: FxModule = FxModule {
+    name: "model3d",
+    js: fx_file!("model3d.js"),
+    css: fx_file!("model3d.css"),
+};
 pub const TRANSITIONS3D: FxModule = FxModule {
     name: "transitions3d",
     js: fx_file!("transitions3d.js"),
@@ -59,6 +64,7 @@ pub const TRANSITIONS3D: FxModule = FxModule {
 /// 문서가 쓰는 효과 모듈 (인라인 순서대로). 효과가 없으면 빈 목록.
 pub fn used_modules(doc: &Presentation) -> Vec<&'static FxModule> {
     let (mut ambient, mut scene3d, mut motion, mut text, mut trans) = (false, false, false, false, false);
+    let mut model = false;
     for s in &doc.slides {
         if let Some(a) = &s.ambient {
             ambient = true;
@@ -68,6 +74,7 @@ pub fn used_modules(doc: &Presentation) -> Vec<&'static FxModule> {
             s.transition.kind,
             TransitionKind::Morph | TransitionKind::Cube | TransitionKind::Flip3d | TransitionKind::Tilt
         );
+        model |= s.elements.iter().any(|e| matches!(e.content, Content::Model3d(_)));
         for fx in s.elements.iter().flat_map(|e| &e.effects) {
             match fx {
                 Effect::Motion { .. }
@@ -86,6 +93,7 @@ pub fn used_modules(doc: &Presentation) -> Vec<&'static FxModule> {
         (motion, &MOTION),
         (text, &TEXT),
         (trans, &TRANSITIONS3D),
+        (model, &MODEL3D),
     ]
     .into_iter()
     .filter_map(|(on, m)| on.then_some(m))

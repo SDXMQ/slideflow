@@ -53,7 +53,7 @@ export function pickFile(accept: string): Promise<File | null> {
 }
 
 /** 파일 바이트를 코어 문서 에셋으로 등록 (IPC add_asset) */
-export async function addAsset(file: File, kind: "image" | "video" | "audio", size?: { w: number; h: number }): Promise<Asset> {
+export async function addAsset(file: File, kind: "image" | "video" | "audio" | "model", size?: { w: number; h: number }): Promise<Asset> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const headers: Record<string, string> = { "x-sf-kind": kind, "x-sf-mime": file.type || guessMime(file.name, kind) };
   if (size) {

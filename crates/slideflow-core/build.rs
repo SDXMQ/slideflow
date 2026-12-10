@@ -31,6 +31,8 @@ fn main() {
         "text.css",
         "transitions3d.js",
         "transitions3d.css",
+        "model3d.js",
+        "model3d.css",
     ] {
         let src = runtime_dir.join("effects").join(name);
         println!("cargo:rerun-if-changed={}", src.display());

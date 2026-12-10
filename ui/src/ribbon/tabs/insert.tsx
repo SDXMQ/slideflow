@@ -25,6 +25,7 @@ import {
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { TablePicker } from "../insert/TablePicker.tsx";
+import { insertModel3d } from "../../editor/model3d.ts";
 import { CHART_KINDS, DIAGRAM_LAYOUTS, EQUATION_PRESETS, insertChart, insertDiagram, insertEquation, insertTable } from "../../editor/objects.ts";
 import { LAYOUTS, buildLayout } from "../../editor/layouts.ts";
 import { addSlide } from "../../editor/actions.ts";
@@ -47,7 +48,6 @@ import { SHAPES, ShapePreview } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
 
-const SOON = "곧 지원 예정";
 
 const SYMBOLS: { label: string; chars: string }[] = [
   { label: "수학", chars: "±×÷≠≈≤≥∞√∑∏∫∂∆∇∈∉∩∪⊂⊃∀∃∴∵°′″‰" },
@@ -223,7 +223,7 @@ function InsertTab() {
           )}
         </RibbonDropdown>
         <RibbonStack>
-          <RibbonButton icon={Box} label="3D 모델" disabled title={SOON} />
+          <RibbonButton icon={Box} label="3D 모델" disabled={!hasDoc} title="glb·gltf·obj·stl 파일 넣기 (슬라이드 쇼에서 돌려 볼 수 있음)" onClick={() => void insertModel3d()} />
           <RibbonDropdown icon={Network} label="다이어그램" disabled={!hasDoc} title="프로세스·주기·조직도 같은 도해 삽입">
             {(close) =>
               DIAGRAM_LAYOUTS.map((l) => (
