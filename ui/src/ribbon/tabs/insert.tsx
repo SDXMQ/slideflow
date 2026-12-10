@@ -25,7 +25,7 @@ import {
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { TablePicker } from "../insert/TablePicker.tsx";
-import { CHART_KINDS, insertChart, insertTable } from "../../editor/objects.ts";
+import { CHART_KINDS, DIAGRAM_LAYOUTS, insertChart, insertDiagram, insertTable } from "../../editor/objects.ts";
 import { LAYOUTS, buildLayout } from "../../editor/layouts.ts";
 import { addSlide } from "../../editor/actions.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
@@ -224,7 +224,20 @@ function InsertTab() {
         </RibbonDropdown>
         <RibbonStack>
           <RibbonButton icon={Box} label="3D 모델" disabled title={SOON} />
-          <RibbonButton icon={Network} label="다이어그램" disabled title={SOON} />
+          <RibbonDropdown icon={Network} label="다이어그램" disabled={!hasDoc} title="프로세스·주기·조직도 같은 도해 삽입">
+            {(close) =>
+              DIAGRAM_LAYOUTS.map((l) => (
+                <MenuItem
+                  key={l.layout}
+                  label={l.name}
+                  onClick={() => {
+                    close();
+                    void insertDiagram(l.layout);
+                  }}
+                />
+              ))
+            }
+          </RibbonDropdown>
           <RibbonDropdown icon={ChartColumn} label="차트" disabled={!hasDoc}>
             {(close) =>
               CHART_KINDS.map((k) => (

@@ -285,3 +285,51 @@
     animation: none !important;
   }
 }
+/* 다이어그램 (Content::Diagram) */
+.sf-dg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.sf-dg-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sf-dg-node {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.sf-dg-text {
+  font-weight: 700;
+}
+.sf-dg-sub {
+  align-self: stretch;
+  margin: 0.35em 0 0;
+  padding-left: 1.1em;
+  text-align: left;
+  font-size: 0.78em;
+  font-weight: 400;
+}
+.sf-dg-panel {
+  align-items: stretch;
+  padding: 0.4em 0.8em;
+  background: #f1f5f9;
+  color: #1f2937;
+  border-radius: 0 8px 8px 0;
+}
+.sf-dg-panel .sf-dg-sub {
+  margin: 0;
+  font-size: 1em;
+}

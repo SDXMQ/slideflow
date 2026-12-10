@@ -2412,3 +2412,25 @@ body.format-painter .canvas-viewport {
 .chart-x:hover {
   color: #111827;
 }
+
+/* 다이어그램 창 */
+.dg-layouts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.fmt-btn.is-on {
+  border-color: var(--sel);
+  background: color-mix(in srgb, var(--sel) 12%, #fff);
+}
+.dg-outline {
+  width: 100%;
+  box-sizing: border-box;
+  font: 13px/1.5 inherit;
+  tab-size: 3;
+  padding: 6px;
+  resize: vertical;
+}
+.dg-pane select {
+  flex: 1;
+}

@@ -251,6 +251,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Audio { .. } => "sf-audio",
         Content::Table(_) => "sf-table",
         Content::Chart(_) => "sf-chart",
+        Content::Diagram(_) => "sf-diagram",
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = frame_css(&el.frame);
@@ -389,6 +390,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         } => render_ink(out, *view_width, *view_height, strokes),
         Content::Table(t) => super::objects::render_table(out, t, &doc.theme),
         Content::Chart(c) => super::chart::render_chart(out, c, &doc.theme, el.frame.w, el.frame.h),
+        Content::Diagram(d) => super::diagram::render_diagram(out, d, &doc.theme, el.frame.w, el.frame.h),
     }
     out.push_str("</div>\n");
 }

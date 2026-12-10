@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { clone, type ChartContent, type Content, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
+import { clone, type ChartContent, type Content, type DiagramContent, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
 import { insertElement, newElement } from "./actions.ts";
 import { centered, stageSize } from "./insert.ts";
 import { editor, selectedElements, useEditor } from "./store.ts";
@@ -280,4 +280,80 @@ export function useObjectDraft<T extends Content["type"]>(type: T) {
     [el, flush],
   );
   return { el, draft, update, flush };
+}
+
+// ---------- 다이어그램 ----------
+
+export const DIAGRAM_LAYOUTS: { layout: DiagramContent["layout"]; name: string }[] = [
+  { layout: "process", name: "프로세스" },
+  { layout: "chevron", name: "단계 (갈매기형)" },
+  { layout: "cycle", name: "주기" },
+  { layout: "hierarchy", name: "계층 구조 (조직도)" },
+  { layout: "list", name: "목록" },
+  { layout: "pyramid", name: "피라미드" },
+  { layout: "funnel", name: "깔때기" },
+  { layout: "venn", name: "벤 다이어그램" },
+  { layout: "radial", name: "방사형" },
+  { layout: "timeline", name: "타임라인" },
+];
+
+const DIAGRAM_SAMPLES: Partial<Record<DiagramContent["layout"], [string, number][]>> = {
+  hierarchy: [
+    ["대표", 0],
+    ["개발", 1],
+    ["디자인", 1],
+    ["영업", 1],
+  ],
+  venn: [
+    ["기술", 0],
+    ["디자인", 0],
+    ["사업", 0],
+  ],
+  radial: [
+    ["핵심 가치", 0],
+    ["고객", 1],
+    ["품질", 1],
+    ["속도", 1],
+    ["신뢰", 1],
+  ],
+  pyramid: [
+    ["비전", 0],
+    ["전략", 0],
+    ["실행", 0],
+  ],
+  funnel: [
+    ["방문", 0],
+    ["가입", 0],
+    ["구매", 0],
+  ],
+};
+
+export function sampleDiagram(layout: DiagramContent["layout"]): ContentOf<"diagram"> {
+  const items = DIAGRAM_SAMPLES[layout] ?? [
+    ["기획", 0],
+    ["개발", 0],
+    ["출시", 0],
+  ];
+  return { type: "diagram", layout, palette: "accent", items: items.map(([text, level]) => ({ text, level })) };
+}
+
+export async function insertDiagram(layout: DiagramContent["layout"]) {
+  const id = await insertElement(newElement(sampleDiagram(layout), centered(1200, 600)));
+  if (id) openObjectPane("diagram");
+}
+
+/** 다이어그램 항목 ↔ 개요 글 (한 줄에 하나, 앞의 탭 하나 = 한 단계 들여쓰기) */
+export function diagramToOutline(items: DiagramContent["items"]): string {
+  return items.map((i) => "\t".repeat(i.level) + i.text).join("\n");
+}
+
+export function outlineToDiagram(text: string): DiagramContent["items"] {
+  return text
+    .split("\n")
+    .map((line) => {
+      const m = /^[\t ]*/.exec(line)?.[0] ?? "";
+      const level = [...m].reduce((n, ch) => n + (ch === "\t" ? 1 : 0.5), 0);
+      return { text: line.slice(m.length).trim(), level: Math.min(6, Math.floor(level)) };
+    })
+    .filter((i) => i.text !== "");
 }

@@ -274,7 +274,21 @@ export type Content =
   | { type: "video"; assetId: Id; media: MediaOptions }
   | { type: "audio"; assetId: Id; media: MediaOptions }
   | ({ type: "table" } & TableContent)
-  | ({ type: "chart" } & ChartContent);
+  | ({ type: "chart" } & ChartContent)
+  | ({ type: "diagram" } & DiagramContent);
+
+export type DiagramLayout = "process" | "chevron" | "cycle" | "hierarchy" | "list" | "pyramid" | "funnel" | "venn" | "radial" | "timeline";
+export type DiagramPalette = "accent" | "gradient" | "colorful" | "outline";
+
+/** 다이어그램. 항목은 개요처럼 한 줄씩, level = 들여쓰기 */
+export interface DiagramContent {
+  layout: DiagramLayout;
+  items: { text: string; level: number }[];
+  palette: DiagramPalette;
+  color?: Color | null;
+  /** 없으면 자동 */
+  fontSize?: number | null;
+}
 
 export type ChartKind = "column" | "stackedColumn" | "bar" | "stackedBar" | "line" | "area" | "pie" | "doughnut";
 export type LegendPosition = "none" | "top" | "bottom" | "right";

@@ -683,6 +683,7 @@ pub enum Content {
     },
     Table(TableContent),
     Chart(ChartContent),
+    Diagram(DiagramContent),
 }
 
 fn default_icon_stroke() -> f32 {

@@ -214,3 +214,85 @@ impl ChartContent {
 fn chart_font_size() -> f32 {
     22.0
 }
+
+// ---------- 다이어그램 ----------
+
+/// 다이어그램 (프로세스·주기·계층 구조 등). 항목은 개요처럼 한 줄씩이고 `level` 이 들여쓰기 수준.
+/// 레이아웃을 바꿔도 항목은 그대로라 같은 내용을 다른 모양으로 바로 바꿔 볼 수 있다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagramContent {
+    pub layout: DiagramLayout,
+    pub items: Vec<DiagramItem>,
+    #[serde(default)]
+    pub palette: DiagramPalette,
+    /// 기본색. 없으면 테마 강조색.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// 글자 크기 (px). 없으면 상자 크기에 맞춰 자동.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<f32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DiagramLayout {
+    /// 상자와 화살표
+    Process,
+    /// 갈매기형 단계
+    Chevron,
+    /// 원형 순환
+    Cycle,
+    /// 조직도 (들여쓰기 = 아래 단계)
+    Hierarchy,
+    /// 세로 목록 (제목 + 하위 항목)
+    List,
+    Pyramid,
+    Funnel,
+    /// 겹치는 원
+    Venn,
+    /// 가운데 + 둘레
+    Radial,
+    Timeline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DiagramPalette {
+    /// 기본색 하나
+    #[default]
+    Accent,
+    /// 기본색에서 점점 밝게
+    Gradient,
+    /// 항목마다 다른 색
+    Colorful,
+    /// 윤곽선만
+    Outline,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagramItem {
+    pub text: String,
+    /// 들여쓰기 수준 (0 = 최상위).
+    #[serde(default)]
+    pub level: u8,
+}
+
+pub const DIAGRAM_MAX_ITEMS: usize = 80;
+pub const DIAGRAM_MAX_LEVEL: u8 = 6;
+
+impl DiagramContent {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.items.is_empty() || self.items.len() > DIAGRAM_MAX_ITEMS {
+            return Err(format!("다이어그램 항목은 1~{DIAGRAM_MAX_ITEMS}개"));
+        }
+        if self.items.iter().any(|i| i.level > DIAGRAM_MAX_LEVEL) {
+            return Err(format!("들여쓰기는 {DIAGRAM_MAX_LEVEL}단계까지"));
+        }
+        if self.font_size.is_some_and(|f| !(4.0..=200.0).contains(&f)) {
+            return Err("글자 크기는 4~200px".into());
+        }
+        Ok(())
+    }
+}
