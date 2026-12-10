@@ -1,10 +1,11 @@
-import { Eraser, Highlighter, Lasso, MousePointer2, Pen, PenLine, PenTool, type LucideIcon } from "lucide-react";
+import { Eraser, Highlighter, Lasso, MessageSquarePlus, MessagesSquare, MousePointer2, Pen, PenLine, PenTool, type LucideIcon } from "lucide-react";
 import { editor, useEditor } from "../../editor/store.ts";
 import { HIGHLIGHTER_WIDTHS, PEN_WIDTHS, useInk, type PenPreset } from "../../ink/state.ts";
+import { openNewMemo } from "../../panes/memos.tsx";
 import { ColorPalette, MenuHeader, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
-/** 그리기 탭: 선택·지우개·올가미, 펜 3종 + 형광펜 (각각 색·두께 드롭다운) */
+/** 그리기 탭: 선택·지우개·올가미, 펜 3종 + 형광펜 (각각 색·두께 드롭다운), 메모 */
 function DrawTab() {
   const tool = useEditor((s) => s.tool);
   const setTool = (t: string) => editor().setTool(t);
@@ -12,60 +13,79 @@ function DrawTab() {
   const activePen = useInk((s) => s.activePen);
   const hl = useInk((s) => s.highlighter);
   const themeColors = useEditor((s) => s.doc?.theme.colors);
+  const memoPaneOpen = useEditor((s) => s.rightPane === "memos");
 
   return (
-    <RibbonGroup label="그리기 도구">
-      <RibbonButton size="large" icon={MousePointer2} label="선택" active={tool === "select"} onClick={() => setTool("select")} />
-      <RibbonButton
-        size="large"
-        icon={Eraser}
-        label="지우개"
-        title="지우개: 획을 누르거나 문질러 지웁니다"
-        active={tool === "eraser"}
-        onClick={() => setTool("eraser")}
-      />
-      <RibbonButton
-        size="large"
-        icon={Lasso}
-        label="올가미 선택"
-        title="올가미 선택: 둘러싼 잉크를 선택합니다"
-        active={tool === "lasso"}
-        onClick={() => setTool("lasso")}
-      />
-      {pens.map((p, i) => (
+    <>
+      <RibbonGroup label="그리기 도구">
+        <RibbonButton size="large" icon={MousePointer2} label="선택" active={tool === "select"} onClick={() => setTool("select")} />
+        <RibbonButton
+          size="large"
+          icon={Eraser}
+          label="지우개"
+          title="지우개: 획을 누르거나 문질러 지웁니다"
+          active={tool === "eraser"}
+          onClick={() => setTool("eraser")}
+        />
+        <RibbonButton
+          size="large"
+          icon={Lasso}
+          label="올가미 선택"
+          title="올가미 선택: 둘러싼 잉크를 선택합니다"
+          active={tool === "lasso"}
+          onClick={() => setTool("lasso")}
+        />
+        {pens.map((p, i) => (
+          <PenButton
+            key={i}
+            icon={PEN_ICONS[i] ?? Pen}
+            label={`펜 ${i + 1}`}
+            pen={p}
+            widths={PEN_WIDTHS}
+            themeColors={themeColors}
+            active={tool === "pen" && activePen === i}
+            onSelect={() => {
+              useInk.getState().setActivePen(i);
+              setTool("pen");
+            }}
+            onChange={(patch) => {
+              useInk.getState().setPen(i, patch);
+              useInk.getState().setActivePen(i);
+              setTool("pen");
+            }}
+          />
+        ))}
         <PenButton
-          key={i}
-          icon={PEN_ICONS[i] ?? Pen}
-          label={`펜 ${i + 1}`}
-          pen={p}
-          widths={PEN_WIDTHS}
+          icon={Highlighter}
+          label="형광펜"
+          pen={hl}
+          widths={HIGHLIGHTER_WIDTHS}
           themeColors={themeColors}
-          active={tool === "pen" && activePen === i}
-          onSelect={() => {
-            useInk.getState().setActivePen(i);
-            setTool("pen");
-          }}
+          active={tool === "highlighter"}
+          onSelect={() => setTool("highlighter")}
           onChange={(patch) => {
-            useInk.getState().setPen(i, patch);
-            useInk.getState().setActivePen(i);
-            setTool("pen");
+            useInk.getState().setHighlighter(patch);
+            setTool("highlighter");
           }}
         />
-      ))}
-      <PenButton
-        icon={Highlighter}
-        label="형광펜"
-        pen={hl}
-        widths={HIGHLIGHTER_WIDTHS}
-        themeColors={themeColors}
-        active={tool === "highlighter"}
-        onSelect={() => setTool("highlighter")}
-        onChange={(patch) => {
-          useInk.getState().setHighlighter(patch);
-          setTool("highlighter");
-        }}
-      />
-    </RibbonGroup>
+      </RibbonGroup>
+      <RibbonGroup label="메모">
+        <RibbonButton
+          size="large"
+          icon={MessageSquarePlus}
+          label="새 메모"
+          title="새 메모: 슬라이드에는 보이지 않고 내보낸 HTML 소스에 주석으로 남습니다"
+          onClick={openNewMemo}
+        />
+        <RibbonButton
+          size="large"
+          icon={MessagesSquare}
+          label="메모 창"
+          active={memoPaneOpen}
+          onClick={() => editor().toggleRightPane("memos")}
+        />
+      </RibbonGroup>
+    </>
   );
 }
 
