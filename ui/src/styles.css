@@ -2347,3 +2347,68 @@ body.format-painter .canvas-viewport {
   border-color: var(--sel);
   background: color-mix(in srgb, var(--sel) 22%, #fff);
 }
+
+/* 차트 데이터 창 */
+.chart-pane input[type="text"],
+.chart-pane select {
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  padding: 3px 5px;
+}
+.chart-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+.chart-grid-wrap {
+  overflow: auto;
+  max-height: 360px;
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+.chart-grid {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.chart-grid th,
+.chart-grid td {
+  border: 1px solid var(--border);
+  padding: 0;
+  font-weight: 400;
+}
+.chart-grid thead th {
+  background: #f3f4f6;
+}
+.chart-grid input[type="text"] {
+  width: 72px;
+  border: 0;
+  padding: 4px 5px;
+  background: transparent;
+  font: inherit;
+}
+.chart-grid td input[type="text"] {
+  text-align: right;
+}
+.chart-series-head {
+  display: flex;
+  align-items: center;
+}
+.chart-color {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  margin-left: 3px;
+  background: none;
+}
+.chart-x {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: #6b7280;
+}
+.chart-x:hover {
+  color: #111827;
+}

@@ -472,6 +472,7 @@ fn set_slide_size(doc: &mut Presentation, size: Size, resize: ResizeMode) -> Res
 pub(crate) fn validate_content(content: &Content) -> Result<()> {
     match content {
         Content::Table(t) => t.validate().map_err(Error::Invalid),
+        Content::Chart(c) => c.validate().map_err(Error::Invalid),
         _ => Ok(()),
     }
 }

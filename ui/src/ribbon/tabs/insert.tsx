@@ -25,7 +25,7 @@ import {
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { TablePicker } from "../insert/TablePicker.tsx";
-import { insertTable } from "../../editor/objects.ts";
+import { CHART_KINDS, insertChart, insertTable } from "../../editor/objects.ts";
 import { LAYOUTS, buildLayout } from "../../editor/layouts.ts";
 import { addSlide } from "../../editor/actions.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
@@ -225,7 +225,20 @@ function InsertTab() {
         <RibbonStack>
           <RibbonButton icon={Box} label="3D 모델" disabled title={SOON} />
           <RibbonButton icon={Network} label="다이어그램" disabled title={SOON} />
-          <RibbonButton icon={ChartColumn} label="차트" disabled title={SOON} />
+          <RibbonDropdown icon={ChartColumn} label="차트" disabled={!hasDoc}>
+            {(close) =>
+              CHART_KINDS.map((k) => (
+                <MenuItem
+                  key={k.kind}
+                  label={k.name}
+                  onClick={() => {
+                    close();
+                    void insertChart(k.kind);
+                  }}
+                />
+              ))
+            }
+          </RibbonDropdown>
         </RibbonStack>
       </RibbonGroup>
 

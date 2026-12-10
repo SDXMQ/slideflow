@@ -1,5 +1,6 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { clone, type Content, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
+import { clone, type ChartContent, type Content, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
 import { insertElement, newElement } from "./actions.ts";
 import { centered, stageSize } from "./insert.ts";
 import { editor, selectedElements, useEditor } from "./store.ts";
@@ -172,4 +173,111 @@ export async function insertTable(rows: number, cols: number) {
     editor().setSelection([id]);
     useTableEdit.getState().start(id, [0, 0]);
   }
+}
+
+// ---------- 차트 ----------
+
+export const CHART_KINDS: { kind: ChartContent["kind"]; name: string }[] = [
+  { kind: "column", name: "세로 막대형" },
+  { kind: "stackedColumn", name: "누적 세로 막대형" },
+  { kind: "bar", name: "가로 막대형" },
+  { kind: "stackedBar", name: "누적 가로 막대형" },
+  { kind: "line", name: "꺾은선형" },
+  { kind: "area", name: "영역형" },
+  { kind: "pie", name: "원형" },
+  { kind: "doughnut", name: "도넛형" },
+];
+
+export function sampleChart(kind: ChartContent["kind"]): ContentOf<"chart"> {
+  const pie = kind === "pie" || kind === "doughnut";
+  return {
+    type: "chart",
+    kind,
+    categories: pie ? ["제품 A", "제품 B", "제품 C", "기타"] : ["1분기", "2분기", "3분기", "4분기"],
+    series: pie
+      ? [{ name: "판매 비율", values: [42, 28, 18, 12] }]
+      : [
+          { name: "계열 1", values: [4.3, 2.5, 3.5, 4.5] },
+          { name: "계열 2", values: [2.4, 4.4, 1.8, 2.8] },
+          { name: "계열 3", values: [2, 2, 3, 5] },
+        ],
+    title: "",
+    legend: "bottom",
+    dataLabels: pie,
+    gridlines: true,
+    fontSize: 22,
+    animate: true,
+  };
+}
+
+/** 차트 삽입 후 데이터 창 열기 */
+export async function insertChart(kind: ChartContent["kind"]) {
+  const id = await insertElement(newElement(sampleChart(kind), centered(1100, 640)));
+  if (id) openObjectPane("chart");
+}
+
+/** 엑셀·시트에서 복사한 표(탭·줄바꿈)를 차트 데이터로. 첫 행 = 계열 이름, 첫 열 = 항목 이름 */
+export function parseChartTsv(text: string): Pick<ChartContent, "categories" | "series"> | null {
+  const rows = text
+    .replace(/\r/g, "")
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .map((l) => l.split("\t"));
+  if (rows.length < 2 || rows[0].length < 2) return null;
+  const names = rows[0].slice(1);
+  const body = rows.slice(1);
+  const series = names.map((name, si) => ({
+    name: name.trim() || `계열 ${si + 1}`,
+    values: body.map((r) => parseNumber(r[si + 1])),
+  }));
+  return { categories: body.map((r) => r[0]?.trim() ?? ""), series };
+}
+
+export function parseNumber(s: string | undefined): number | null {
+  if (s === undefined) return null;
+  const t = s.replace(/[,\s%₩$]/g, "");
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+// ---------- 작업 창 공용: 입력 중 사본 ----------
+
+/**
+ * 작업 창에서 개체 내용을 고치는 훅. 입력은 사본에 바로 반영하고 잠시 멈추면(350ms) 한 번 커밋한다.
+ * 다른 요소를 고르거나 창을 닫으면 남은 변경을 커밋한다. 밖에서 바뀌면(Undo 등) 사본을 다시 맞춘다.
+ */
+export function useObjectDraft<T extends Content["type"]>(type: T) {
+  const el = useSelectedObject(type);
+  const [draft, setDraft] = useState<ContentOf<T> | null>(el ? (el.content as ContentOf<T>) : null);
+  const pending = useRef<{ id: Id; content: ContentOf<T> } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const p = pending.current;
+    pending.current = null;
+    if (p) void setContent(p.id, p.content);
+  }, []);
+
+  useEffect(() => {
+    if (!pending.current) setDraft(el ? (el.content as ContentOf<T>) : null);
+  }, [el]);
+  useEffect(() => flush, [el?.id, flush]);
+
+  const update = useCallback(
+    (fn: (c: ContentOf<T>) => void, now = false) => {
+      if (!el) return;
+      const base = pending.current?.id === el.id ? pending.current.content : (el.content as ContentOf<T>);
+      const next = clone(base);
+      fn(next);
+      pending.current = { id: el.id, content: next };
+      setDraft(next);
+      window.clearTimeout(timer.current);
+      if (now) flush();
+      else timer.current = window.setTimeout(flush, 350);
+    },
+    [el, flush],
+  );
+  return { el, draft, update, flush };
 }

@@ -682,6 +682,7 @@ pub enum Content {
         media: MediaOptions,
     },
     Table(TableContent),
+    Chart(ChartContent),
 }
 
 fn default_icon_stroke() -> f32 {

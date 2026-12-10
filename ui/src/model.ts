@@ -273,7 +273,33 @@ export type Content =
   | { type: "icon"; name: string; nodes: SvgNode[]; color: Color; strokeWidth: number }
   | { type: "video"; assetId: Id; media: MediaOptions }
   | { type: "audio"; assetId: Id; media: MediaOptions }
-  | ({ type: "table" } & TableContent);
+  | ({ type: "table" } & TableContent)
+  | ({ type: "chart" } & ChartContent);
+
+export type ChartKind = "column" | "stackedColumn" | "bar" | "stackedBar" | "line" | "area" | "pie" | "doughnut";
+export type LegendPosition = "none" | "top" | "bottom" | "right";
+
+export interface ChartSeries {
+  name: string;
+  /** 빈 칸은 null */
+  values: (number | null)[];
+  color?: Color | null;
+}
+
+/** 차트 (정적 SVG 로 렌더). 원형·도넛은 첫 계열만 쓴다 */
+export interface ChartContent {
+  kind: ChartKind;
+  categories: string[];
+  series: ChartSeries[];
+  title: string;
+  legend: LegendPosition;
+  dataLabels: boolean;
+  gridlines: boolean;
+  fontSize: number;
+  textColor?: Color | null;
+  /** 슬라이드가 나타날 때 막대가 자라는 등의 효과 */
+  animate: boolean;
+}
 
 export interface TableCell {
   /** 일반 텍스트 (\n 줄바꿈) */

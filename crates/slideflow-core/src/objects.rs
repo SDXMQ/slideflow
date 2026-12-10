@@ -124,3 +124,93 @@ pub(crate) fn yes() -> bool {
 pub(crate) fn one() -> f32 {
     1.0
 }
+
+// ---------- 차트 ----------
+
+/// 차트. 정적 SVG 로 그린다 (런타임 JS 없음). 값이 빈 칸이면 `None`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChartContent {
+    pub kind: ChartKind,
+    /// 항목 이름 (가로축 / 원형 조각).
+    pub categories: Vec<String>,
+    pub series: Vec<ChartSeries>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default)]
+    pub legend: LegendPosition,
+    /// 값 표시.
+    #[serde(default)]
+    pub data_labels: bool,
+    /// 눈금선.
+    #[serde(default = "yes")]
+    pub gridlines: bool,
+    /// 기본 글자 크기 (px).
+    #[serde(default = "chart_font_size")]
+    pub font_size: f32,
+    /// 글자·축 색. 없으면 테마 글자색.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<Color>,
+    /// 슬라이드가 나타날 때 막대가 자라는 등의 등장 효과 (CSS 만 사용).
+    #[serde(default = "yes")]
+    pub animate: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChartKind {
+    Column,
+    StackedColumn,
+    Bar,
+    StackedBar,
+    Line,
+    Area,
+    Pie,
+    Doughnut,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LegendPosition {
+    None,
+    Top,
+    #[default]
+    Bottom,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChartSeries {
+    pub name: String,
+    pub values: Vec<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+}
+
+/// 차트 크기 한도.
+pub const CHART_MAX_CATEGORIES: usize = 200;
+pub const CHART_MAX_SERIES: usize = 30;
+
+impl ChartContent {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.categories.is_empty() || self.series.is_empty() {
+            return Err("차트에는 항목과 계열이 하나 이상 있어야 함".into());
+        }
+        if self.categories.len() > CHART_MAX_CATEGORIES || self.series.len() > CHART_MAX_SERIES {
+            return Err(format!("차트는 항목 {CHART_MAX_CATEGORIES}개·계열 {CHART_MAX_SERIES}개까지"));
+        }
+        let n = self.categories.len();
+        if let Some(s) = self.series.iter().find(|s| s.values.len() != n) {
+            return Err(format!("계열 '{}'의 값 수가 항목 수({n})와 다름", s.name));
+        }
+        if self.series.iter().flat_map(|s| &s.values).flatten().any(|v| !v.is_finite()) {
+            return Err("차트 값은 유한한 숫자여야 함".into());
+        }
+        Ok(())
+    }
+}
+
+fn chart_font_size() -> f32 {
+    22.0
+}
