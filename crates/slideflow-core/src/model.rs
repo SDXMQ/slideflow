@@ -365,6 +365,34 @@ pub enum Content {
         #[serde(default)]
         alt: String,
     },
+    /// 손그림(잉크). 점 좌표는 `0..view_width × 0..view_height` 공간이며, 내보낼 때
+    /// SVG `viewBox` 로 쓰고 `preserveAspectRatio="none"` 으로 frame 에 늘린다.
+    /// 따라서 리사이즈하면 선 굵기도 같이 늘어난다 (생성 시 view = frame 크기).
+    Ink {
+        view_width: f32,
+        view_height: f32,
+        strokes: Vec<Stroke>,
+    },
+}
+
+/// 잉크 획 하나 (펜 누름 ~ 뗌).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stroke {
+    /// `[x, y]` 목록 (잉크 view 좌표).
+    pub points: Vec<[f32; 2]>,
+    pub color: Color,
+    /// 선 굵기 (view 좌표 px).
+    pub width: f32,
+    #[serde(default = "one")]
+    pub opacity: f32,
+    /// 형광펜 (반투명·곱하기 혼합).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub highlighter: bool,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

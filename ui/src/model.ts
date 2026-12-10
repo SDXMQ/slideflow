@@ -145,7 +145,17 @@ export type ShapeKind = "rect" | "ellipse";
 export type Content =
   | ({ type: "text" } & TextContent)
   | { type: "shape"; shape: ShapeKind }
-  | { type: "image"; assetId: Id; alt: string };
+  | { type: "image"; assetId: Id; alt: string }
+  | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] };
+
+/** 잉크 획. points 는 [x, y] (잉크 view 좌표, 0..viewWidth × 0..viewHeight) */
+export interface Stroke {
+  points: [number, number][];
+  color: Color;
+  width: number;
+  opacity: number;
+  highlighter?: boolean;
+}
 
 export interface TextContent {
   paragraphs: Paragraph[];
