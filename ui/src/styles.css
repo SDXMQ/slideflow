@@ -694,15 +694,25 @@ button {
 }
 .text-editor {
   position: absolute;
-  margin: 0;
-  padding: 0;
-  border: 1.5px dashed var(--sel);
-  background: rgb(255 255 255 / 0.6);
-  resize: none;
-  outline: none;
-  line-height: 1.3;
-  font-family: Pretendard, "Malgun Gothic", sans-serif;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  outline: 1.5px dashed var(--sel);
+  background: rgb(255 255 255 / 0.35);
+  cursor: text;
   z-index: 5;
+}
+/* 렌더본과 같은 문단 모양 (코어 render_text: p / ul>li, 브라우저 기본 여백) */
+.text-editor .rt-editor {
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.text-editor .rt-editor li > p {
+  margin: 0;
+}
+.text-editor .rt-editor a {
+  color: inherit;
 }
 
 /* 노트 */

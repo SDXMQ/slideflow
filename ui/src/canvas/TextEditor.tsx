@@ -1,74 +1,146 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { EditorContent, useEditor as useTiptap, type JSONContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
+import TextAlign from "@tiptap/extension-text-align";
 import { editor } from "../editor/store.ts";
-import type { Element, Paragraph, TextContent } from "../model.ts";
+import type { Element, Run, TextContent } from "../model.ts";
+import { fromDoc, setActiveRichText, toDoc } from "./richText.ts";
 
 /**
- * 임시 텍스트 편집기 (M1b 의 Tiptap 편집 모드 전까지).
- * 문단 = 줄. 각 줄은 원래 같은 위치 문단의 첫 런 서식을 이어받는다.
- * Esc/바깥 클릭으로 끝나면 바뀐 경우에만 setTextContent 1회 커밋 (DESIGN §10).
+ * 텍스트 편집 모드 (DESIGN §10): 편집 중인 박스에만 Tiptap 을 붙인다.
+ * - 편집 중 Ctrl+Z/Y 는 Tiptap 내부 히스토리만 쓴다 (전역 단축키는 contentEditable 에서 동작하지 않음).
+ * - 끝날 때(Esc, 편집 영역·리본·팝업 밖 클릭, 다른 요소/슬라이드로 이동) 바뀐 경우에만 setTextContent 1회 커밋.
+ * - 리본의 글꼴·단락 명령은 편집 중이면 richText.ts 를 통해 선택 영역에 적용된다.
  */
 export function TextEditor({ element }: { element: Element }) {
   const content = element.content as { type: "text" } & TextContent;
-  const original = content.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join("\n");
-  const [value, setValue] = useState(original);
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const done = useRef(false);
+  const [vAlign, setVAlign] = useState(content.verticalAlign);
+  const vAlignRef = useRef(vAlign);
+  vAlignRef.current = vAlign;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [inherited, setInherited] = useState<CSSProperties>({});
 
+  // 빈 문단에 쓸 서식: 원래 첫 런의 서식
+  const fallback: Run = { ...(content.paragraphs[0]?.runs[0] ?? { text: "" }), text: "" };
+  // 비교 기준도 같은 변환을 거친 모양으로 (키 순서·빈 문단 차이로 헛커밋하지 않게)
+  const originalJson = useRef(JSON.stringify(fromDoc(toDoc(content), content.verticalAlign, fallback)));
+  /** 마지막으로 바뀐 Tiptap 문서 (언마운트 때 인스턴스가 먼저 정리돼도 커밋할 수 있게) */
+  const latest = useRef<JSONContent | null>(null);
+
+  const tiptap = useTiptap({
+    extensions: [
+      StarterKit.configure({
+        heading: false,
+        blockquote: false,
+        codeBlock: false,
+        code: false,
+        strike: false,
+        horizontalRule: false,
+        trailingNode: false,
+        dropcursor: false,
+        link: { openOnClick: false, autolink: false },
+      }),
+      TextStyle,
+      Color,
+      FontSize,
+      FontFamily,
+      TextAlign.configure({ types: ["paragraph"], alignments: ["left", "center", "right", "justify"] }),
+    ],
+    content: toDoc(content),
+    immediatelyRender: true,
+    onUpdate: ({ editor: ed }) => {
+      latest.current = ed.getJSON();
+    },
+    editorProps: { attributes: { class: "rt-editor sf-text-body", spellcheck: "false" } },
+  });
+
+  const current = (): TextContent => fromDoc(tiptap.getJSON(), vAlignRef.current, fallback);
+
+  // 리본이 선택 영역에 서식을 적용할 수 있게 등록
   useEffect(() => {
-    const ta = ref.current;
-    if (!ta) return;
-    ta.focus();
-    ta.select();
+    setActiveRichText({
+      editor: tiptap,
+      content: current,
+      replace: (t) => {
+        const { from, to } = tiptap.state.selection;
+        vAlignRef.current = t.verticalAlign;
+        setVAlign(t.verticalAlign);
+        tiptap.commands.setContent(toDoc(t));
+        latest.current = tiptap.getJSON();
+        const max = tiptap.state.doc.content.size;
+        tiptap.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
+        tiptap.commands.focus();
+      },
+    });
+    tiptap.commands.focus("end");
+    tiptap.commands.selectAll();
+    return () => setActiveRichText(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tiptap]);
+
+  // 끝날 때(언마운트) 바뀌었으면 1회 커밋
+  useEffect(
+    () => () => {
+      if (!latest.current) return;
+      const next = fromDoc(latest.current, vAlignRef.current, fallback);
+      if (JSON.stringify(next) === originalJson.current) return;
+      void editor().apply({ type: "setTextContent", elementId: element.id, content: next });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  // 편집 영역·리본·팝업 밖을 누르면 편집 종료
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t || rootRef.current?.contains(t) || t.closest(".ribbon, .popover, .tabbar")) return;
+      editor().setEditingText(null);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
   }, []);
 
-  const commit = async (text: string) => {
-    if (done.current) return;
-    done.current = true;
-    editor().setEditingText(null);
-    if (text === original) return;
-    const lines = text.split("\n");
-    const paragraphs: Paragraph[] = lines.map((line, i) => {
-      const src = content.paragraphs[Math.min(i, content.paragraphs.length - 1)];
-      const base = src?.runs[0] ?? { text: "" };
-      return { align: src?.align ?? "left", list: src?.list, runs: [{ ...base, text: line }] };
+  // 렌더본(숨겨진 원래 요소)의 글꼴·색·안쪽 여백을 이어받아 같은 자리에 보이게
+  useLayoutEffect(() => {
+    const src = document.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(element.id)}"]`);
+    if (!src) return;
+    const cs = getComputedStyle(src);
+    setInherited({
+      fontFamily: cs.fontFamily,
+      color: cs.color,
+      fontSize: cs.fontSize,
+      padding: cs.padding,
     });
-    await editor().apply({
-      type: "setTextContent",
-      elementId: element.id,
-      content: { paragraphs, verticalAlign: content.verticalAlign },
-    });
-  };
+  }, [element.id]);
 
-  const first = content.paragraphs[0];
-  const run = first?.runs[0];
   const f = element.frame;
   const style: CSSProperties = {
+    ...inherited,
     left: f.x,
     top: f.y,
     width: f.w,
     height: f.h,
     transform: f.rotation ? `rotate(${f.rotation}deg)` : undefined,
-    fontSize: run?.size ?? 32,
-    fontWeight: run?.bold ? 700 : undefined,
-    fontStyle: run?.italic ? "italic" : undefined,
-    fontFamily: run?.font ? `'${run.font}', Pretendard, sans-serif` : undefined,
-    color: run?.color ?? "#111827",
-    textAlign: first?.align ?? "left",
+    justifyContent: vAlign === "top" ? "flex-start" : vAlign === "bottom" ? "flex-end" : "center",
   };
 
   return (
-    <textarea
-      ref={ref}
+    <div
+      ref={rootRef}
       className="text-editor"
       style={style}
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
       onPointerDown={(e) => e.stopPropagation()}
-      onBlur={() => commit(value)}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Escape") commit(value);
+        if (e.key === "Escape") {
+          e.preventDefault();
+          editor().setEditingText(null);
+        }
       }}
-    />
+    >
+      <EditorContent editor={tiptap} />
+    </div>
   );
 }

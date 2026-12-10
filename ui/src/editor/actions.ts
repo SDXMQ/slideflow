@@ -1,5 +1,6 @@
 import { clone, defaultStyle, emptySlide, type Command, type Element, type Frame, type Id, type Paragraph, type Run, type Slide, type TextContent } from "../model.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
+import { activeRichText, updateActiveRuns, updateActiveText } from "../canvas/richText.ts";
 
 /**
  * 여러 탭·단축키가 같이 쓰는 편집 동작. 모두 코어 커맨드 1회(= Undo 1단계)로 커밋한다.
@@ -140,6 +141,7 @@ export async function applyToSelection(fn: (el: Element) => Command | null) {
 
 /** 선택된 텍스트 요소의 모든 런/문단을 수정 (홈 탭 글꼴·단락 서식) */
 export async function updateSelectedText(edit: (t: TextContent) => void) {
+  if (updateActiveText(edit)) return;
   await applyToSelection((el) => {
     if (el.content.type !== "text") return null;
     const { type: _t, ...rest } = el.content;
@@ -149,11 +151,19 @@ export async function updateSelectedText(edit: (t: TextContent) => void) {
   });
 }
 
-export const updateSelectedRuns = (fn: (r: Run) => void) =>
-  updateSelectedText((t) => t.paragraphs.forEach((p) => p.runs.forEach(fn)));
+export const updateSelectedRuns = async (fn: (r: Run) => void) => {
+  // 텍스트 편집 중이면 Tiptap 선택 영역에만
+  if (updateActiveRuns(fn)) return;
+  await updateSelectedText((t) => t.paragraphs.forEach((p) => p.runs.forEach(fn)));
+};
 
 /** 선택 텍스트의 굵게/기울임/밑줄 토글 (모두 켜져 있으면 끄고, 아니면 켠다) */
 export async function toggleRunMark(key: "bold" | "italic" | "underline") {
+  const rt = activeRichText();
+  if (rt) {
+    rt.editor.chain().focus().toggleMark(key).run();
+    return;
+  }
   const texts = selectedElements().filter((e) => e.content.type === "text");
   if (!texts.length) return;
   const allOn = texts.every((e) => e.content.type === "text" && e.content.paragraphs.every((p) => p.runs.every((r) => !!r[key])));
