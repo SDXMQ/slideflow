@@ -11,6 +11,8 @@ export interface PreviewRequest {
   sections: string[];
   /** 고유 키 (같은 버튼을 다시 눌러도 새로 재생) */
   key: number;
+  /** 애니메이션: 이 클릭만 재생 (앞 클릭은 끝난 상태로). 0 = 슬라이드 시작 자동 재생만. 없으면 전부 */
+  only?: number;
 }
 
 interface PreviewState {
@@ -38,12 +40,12 @@ export function previewTransition() {
   });
 }
 
-/** 현재 슬라이드의 애니메이션을 처음부터 끝까지 재생 */
-export function previewAnimations() {
+/** 현재 슬라이드의 애니메이션을 처음부터 끝까지 재생 (only: 그 클릭만) */
+export function previewAnimations(only?: number) {
   const s = editor();
   const slide = currentSlide(s);
   if (!slide) return;
   usePreview.setState({
-    preview: { kind: "animation", sections: [unhide(s.slideHtml[slide.id] ?? "")], key: Date.now() },
+    preview: { kind: "animation", sections: [unhide(s.slideHtml[slide.id] ?? "")], key: Date.now(), only },
   });
 }

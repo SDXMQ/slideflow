@@ -1,4 +1,4 @@
-import { LogIn, LogOut, Star, type LucideIcon } from "lucide-react";
+import { LogIn, LogOut, Move, Star, type LucideIcon } from "lucide-react";
 import { create } from "zustand";
 import { batch } from "../editor/actions.ts";
 import { currentSlide, editor, selectedElements } from "../editor/store.ts";
@@ -13,7 +13,7 @@ import type { AnimPreset, AnimTrigger, Animation, Command, Element, Id, Slide } 
  * 바뀐 요소마다 setAnimations 를 Batch 1개(= Undo 1단계)로 커밋한다.
  */
 
-export type AnimKind = "entrance" | "emphasis" | "exit";
+export type AnimKind = "entrance" | "emphasis" | "exit" | "move";
 
 export interface PresetInfo {
   preset: AnimPreset;
@@ -46,8 +46,10 @@ export const PRESETS: PresetInfo[] = [
   { preset: "blur-out", label: "흐리게", kind: "exit" },
 ];
 
-export const KIND_LABEL: Record<AnimKind, string> = { entrance: "나타내기", emphasis: "강조", exit: "끝내기" };
-export const KIND_ICON: Record<AnimKind, LucideIcon> = { entrance: LogIn, emphasis: Star, exit: LogOut };
+export const KIND_LABEL: Record<AnimKind, string> = { entrance: "나타내기", emphasis: "강조", exit: "끝내기", move: "움직이기" };
+export const KIND_ICON: Record<AnimKind, LucideIcon> = { entrance: LogIn, emphasis: Star, exit: LogOut, move: Move };
+/** 녹화·직접 편집으로 만드는 움직임 (갤러리에는 없다) */
+export const MOVE_INFO: PresetInfo = { preset: "move-to", label: "움직이기", kind: "move" };
 
 export const TRIGGERS: { value: AnimTrigger; label: string }[] = [
   { value: "on-click", label: "클릭할 때" },
@@ -55,9 +57,9 @@ export const TRIGGERS: { value: AnimTrigger; label: string }[] = [
   { value: "after-previous", label: "이전 효과 다음에" },
 ];
 
-export const presetInfo = (p: AnimPreset) => PRESETS.find((x) => x.preset === p) ?? PRESETS[0];
+export const presetInfo = (p: AnimPreset) => (p === "move-to" ? MOVE_INFO : (PRESETS.find((x) => x.preset === p) ?? PRESETS[0]));
 
-const DEFAULT_MS: Record<AnimKind, number> = { entrance: 600, emphasis: 800, exit: 500 };
+const DEFAULT_MS: Record<AnimKind, number> = { entrance: 600, emphasis: 800, exit: 500, move: 800 };
 
 export function newAnimation(preset: AnimPreset, order: number, trigger: AnimTrigger = "on-click"): Animation {
   return { preset, trigger, delayMs: 0, durationMs: DEFAULT_MS[presetInfo(preset).kind], easing: "ease-out", order };
@@ -141,7 +143,7 @@ const curTarget = () => {
   return targetAnim(currentSlide(s), s.selection, useAnimSel.getState().sel);
 };
 
-const maxOrder = (slide: Slide) => Math.max(-1, ...slide.elements.flatMap((e) => e.animations.map((a) => a.order)));
+export const maxOrder = (slide: Slide) => Math.max(-1, ...slide.elements.flatMap((e) => e.animations.map((a) => a.order)));
 
 /* ---------- 동작 ---------- */
 
@@ -231,4 +233,65 @@ export function elementLabel(el: Element): string {
   if (c.type === "image") return c.alt || "그림";
   if (c.type === "shape") return c.shape === "ellipse" ? "타원" : "사각형";
   return (c as { type: string }).type;
+}
+
+/* ---------- 시간표 (요소 × 클릭 표) ---------- */
+
+export interface TimedItem extends SeqItem {
+  /** 클릭 단계 안 시작 시각 (ms) */
+  start: number;
+  dur: number;
+}
+
+/** 재생 순서에 단계 안 시작 시각을 붙인다 (런타임 buildSteps 와 같은 규칙) */
+export function timeline(seq: SeqItem[]): TimedItem[] {
+  let step = -1;
+  let prevStart = 0;
+  let prevEnd = 0;
+  return seq.map((it) => {
+    if (it.step !== step) {
+      step = it.step;
+      prevStart = 0;
+      prevEnd = 0;
+    }
+    const a = it.anim;
+    const base = a.trigger === "after-previous" ? prevEnd : a.trigger === "with-previous" ? prevStart : 0;
+    const start = base + a.delayMs;
+    prevStart = start;
+    prevEnd = start + a.durationMs;
+    return { ...it, start, dur: a.durationMs };
+  });
+}
+
+/**
+ * 표에서 고친 시간표를 커밋한다: 단계·시작 시각으로 정렬하고 트리거·지연을 다시 매긴다.
+ * 단계 0 = 슬라이드 시작 때 자동 재생. 빈 단계는 없어진다.
+ * 앞 항목이 끝날 때 시작하면 "이전 효과 다음에"로 두어, 길이를 바꿔도 계단이 유지되게 한다.
+ */
+export async function commitTimeline(slide: Slide, items: { elementId: Id; index: number; anim: Animation; step: number; start: number; dur: number }[]) {
+  const sorted = items.map((it, i) => ({ ...it, i })).sort((a, b) => a.step - b.step || a.start - b.start || a.i - b.i);
+  let step = -1;
+  let prevStart = 0;
+  let prevEnd = 0;
+  const list = sorted.map((it) => {
+    const start = Math.max(0, Math.round(it.start));
+    const dur = Math.max(50, Math.round(it.dur));
+    let trigger: AnimTrigger;
+    let delayMs: number;
+    if (it.step !== step) {
+      step = it.step;
+      trigger = it.step === 0 ? "with-previous" : "on-click";
+      delayMs = start;
+    } else if (Math.abs(start - prevEnd) < 1) {
+      trigger = "after-previous";
+      delayMs = 0;
+    } else {
+      trigger = "with-previous";
+      delayMs = start - prevStart;
+    }
+    prevStart = start;
+    prevEnd = start + dur;
+    return { elementId: it.elementId, index: it.index, anim: { ...it.anim, trigger, delayMs, durationMs: dur } };
+  });
+  return commitSequence(slide, list);
 }

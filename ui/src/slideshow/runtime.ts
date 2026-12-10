@@ -17,7 +17,7 @@ export interface DeckState {
 export interface Deck {
   next(): void;
   prev(): void;
-  goTo(i: number, o?: { atEnd?: boolean; instant?: boolean; force?: boolean }): void;
+  goTo(i: number, o?: { atEnd?: boolean; instant?: boolean; force?: boolean; step?: number }): void;
   first(): void;
   last(): void;
   render(i: number, steps: number): void;

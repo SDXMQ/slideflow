@@ -31,6 +31,7 @@ fn anim(preset: AnimPreset, trigger: AnimTrigger, delay_ms: u32) -> Animation {
         duration_ms: 700,
         easing: Easing::EaseOut,
         order: 0,
+        to: None,
     }
 }
 

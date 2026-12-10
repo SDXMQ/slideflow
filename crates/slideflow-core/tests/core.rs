@@ -467,6 +467,7 @@ fn anim_of(preset: AnimPreset, trigger: AnimTrigger, order: u32) -> Animation {
         duration_ms: 500,
         easing: Easing::EaseOut,
         order,
+        to: None,
     }
 }
 
@@ -633,6 +634,31 @@ fn anim_sequence_orders_across_elements() {
     slide.elements = vec![a, b, c];
     // (order, 요소, 인덱스): a0(0) c0(0) b0(1) a1(2)
     assert_eq!(html::anim_sequence(&slide), vec![vec![0, 3], vec![2], vec![1]]);
+}
+
+#[test]
+fn move_to_animation_exports_target_and_roundtrips() {
+    let mut doc = sample::demo();
+    let mut a = anim_of(AnimPreset::MoveTo, AnimTrigger::OnClick, 0);
+    a.to = Some(MoveTarget {
+        x: 120.0,
+        y: -40.0,
+        scale_x: 1.5,
+        scale_y: 1.5,
+        rotate: 30.0,
+        opacity: 0.5,
+    });
+    let el = &mut doc.slides[0].elements[0];
+    el.animations = vec![a.clone()];
+    let json = serde_json::to_string(&a).unwrap();
+    assert!(json.contains("\"preset\":\"move-to\"") && json.contains("\"scaleX\":1.5"));
+    assert_eq!(serde_json::from_str::<Animation>(&json).unwrap(), a);
+    let out = html::render_deck(&doc, &NoAssets, &ExportOptions::default());
+    // 하나뿐이어도 도착 상태는 data-anims 로 간다
+    assert!(out.contains("data-anim=\"move-to\""));
+    assert!(out.contains(
+        "&quot;to&quot;:{&quot;x&quot;:120,&quot;y&quot;:-40,&quot;sx&quot;:1.5,&quot;sy&quot;:1.5,&quot;r&quot;:30,&quot;o&quot;:0.5}"
+    ));
 }
 
 #[test]

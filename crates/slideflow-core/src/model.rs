@@ -628,6 +628,42 @@ pub struct Animation {
     /// 기본 0 이면 기존 문서처럼 요소 순서를 따른다. 애니메이션 창이 0..n 으로 다시 매긴다.
     #[serde(default)]
     pub order: u32,
+    /// `MoveTo`: 옮겨 갈 상태 (원래 자리 기준). 녹화·전후 상태로 만든다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<MoveTarget>,
+}
+
+/// 움직임의 도착 상태. 원래 자리·크기·각도 기준이라, 앞의 움직임이 끝난 곳에서 여기로 간다.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveTarget {
+    /// 이동량 (px)
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    /// 가로·세로 배율
+    #[serde(default = "one")]
+    pub scale_x: f32,
+    #[serde(default = "one")]
+    pub scale_y: f32,
+    /// 더 돌릴 각도 (도)
+    #[serde(default)]
+    pub rotate: f32,
+    #[serde(default = "one")]
+    pub opacity: f32,
+}
+
+impl MoveTarget {
+    pub fn is_valid(&self) -> bool {
+        let v = [self.x, self.y, self.scale_x, self.scale_y, self.rotate, self.opacity];
+        v.iter().all(|x| x.is_finite())
+            && self.x.abs() <= 100_000.0
+            && self.y.abs() <= 100_000.0
+            && (0.0..=100.0).contains(&self.scale_x)
+            && (0.0..=100.0).contains(&self.scale_y)
+            && (0.0..=1.0).contains(&self.opacity)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -655,6 +691,8 @@ pub enum AnimPreset {
     Glow,
     Spin,
     Grow,
+    /// 지정한 상태로 옮겨 가기 (`Animation::to`). 끝 상태를 유지한다.
+    MoveTo,
 }
 
 impl AnimPreset {

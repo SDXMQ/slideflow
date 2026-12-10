@@ -239,7 +239,8 @@ export type AnimPreset =
   | "shake"
   | "glow"
   | "spin"
-  | "grow";
+  | "grow"
+  | "move-to";
 export type AnimTrigger = "on-click" | "with-previous" | "after-previous";
 
 export interface Animation {
@@ -250,6 +251,18 @@ export interface Animation {
   easing: Easing;
   /** 슬라이드 안 재생 순서 키 (요소를 가로지름). 정렬: (order, 요소 z 순서, 요소 안 인덱스) */
   order: number;
+  /** move-to: 옮겨 갈 상태 (원래 자리 기준) */
+  to?: MoveTarget;
+}
+
+/** 움직임 도착 상태. 원래 자리·크기·각도 기준 (x/y: 중심 이동량 px, scale: 배율, rotate: 더 돌릴 각도) */
+export interface MoveTarget {
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+  rotate: number;
+  opacity: number;
 }
 
 export type ShapeKind =

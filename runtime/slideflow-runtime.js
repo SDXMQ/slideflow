@@ -25,7 +25,8 @@
  *             data-click="false", data-hash="false", data-debug, data-manual
  *   .sf-el:   data-anim-iterations, data-anim-distance, data-anim-color
  *   (data-anim-order 와 img.sf-bg 는 core가 출력: 순서는 data-anim-order 우선, sf-bg 는 애니메이션 대상 아님)
- *   추가 프리셋: 퇴장(fade-out, slide-out-*, zoom-out, blur-out), 강조(pulse, shake, glow, spin, grow)
+ *   추가 프리셋: 퇴장(fade-out, slide-out-*, zoom-out, blur-out), 강조(pulse, shake, glow, spin, grow),
+ *   움직이기(move-to: data-anims 항목의 to {x, y, sx, sy, r, o} 상태로 옮겨 가고 유지)
  *
  * 계약 확장 (v0.0.2, 모두 생략 가능 — 없으면 v0.0.1 과 같게 동작):
  *   .sf-deck:  data-loop="true"                 마지막 슬라이드 다음에 처음으로
@@ -222,7 +223,7 @@
           if (!a || typeof a !== 'object') return;
           entries.push({
             el: el, i: i, j: j, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
-            delay: a.delay, duration: a.duration, easing: a.easing
+            delay: a.delay, duration: a.duration, easing: a.easing, to: a.to
           });
         });
       } else if (el.hasAttribute('data-anim')) {
@@ -248,11 +249,13 @@
     var prevStart = 0;
     var prevEnd = 0;
 
+    var moved = []; // move-to: 요소별 마지막 도착 상태 [{ el, st }]
+
     animEntries(slide).forEach(function (en) {
       var el = en.el;
       var name = en.name;
       if (!name || name === 'none') return;
-      var def = resolvePreset(name, el);
+      var def = name === 'move-to' ? moveDef(el, en.to, moved) : resolvePreset(name, el);
       if (!def) {
         warn('알 수 없는 애니메이션 프리셋: ' + name, el);
         return;
@@ -281,6 +284,26 @@
       prevEnd = start + duration * (iterations === Infinity ? 1 : iterations);
     });
     return steps;
+  }
+
+  /* move-to: 앞 움직임이 끝난 상태 → 이번 도착 상태. 상태는 원래 자리 기준이고 요소 자체 회전을 더한다. */
+  function moveDef(el, to, moved) {
+    if (!to || typeof to !== 'object') return null;
+    var rec = null;
+    for (var i = 0; i < moved.length; i++) if (moved[i].el === el) rec = moved[i];
+    var base = /rotate\((-?[\d.]+)deg\)/.exec(el.style.transform || '');
+    var rot0 = base ? parseFloat(base[1]) : 0;
+    var from = rec ? rec.st : { x: 0, y: 0, sx: 1, sy: 1, r: 0, o: 1 };
+    var st = { x: num(to.x, 0), y: num(to.y, 0), sx: num(to.sx, 1), sy: num(to.sy, 1), r: num(to.r, 0), o: num(to.o, 1) };
+    if (rec) rec.st = st;
+    else moved.push({ el: el, st: st });
+    function frame(s) {
+      return {
+        transform: 'translate(' + s.x + 'px,' + s.y + 'px) rotate(' + (rot0 + s.r) + 'deg) scale(' + s.sx + ',' + s.sy + ')',
+        opacity: s.o
+      };
+    }
+    return { kind: 'move', keyframes: [frame(from), frame(st)], duration: 800, easing: 'cubic-bezier(.4,0,.2,1)' };
   }
 
   /* ───────────────────────── 전환 keyframes ─────────────────────────
@@ -628,6 +651,7 @@
      * 슬라이드 i로 이동.
      * options.atEnd: 모든 애니메이션이 끝난 상태로 보여 준다 (뒤로 가기).
      * options.instant: 전환·자동 재생 애니메이션 없이 즉시.
+     * options.step: 클릭 단계 n 개가 끝난 상태로 보여 준다 (미리 보기).
      */
     this.goTo = function (i, options) {
       var o = options || {};
@@ -650,6 +674,8 @@
       var autoLen = 0;
       if (o.atEnd) {
         applyState(i, steps[i].length);
+      } else if (typeof o.step === 'number') {
+        applyState(i, Math.max(minSteps(i), Math.min(steps[i].length, o.step | 0)));
       } else {
         applyState(i, 0);
         if (steps[i].length && steps[i][0].auto) {

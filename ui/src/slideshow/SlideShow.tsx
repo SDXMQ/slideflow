@@ -254,6 +254,16 @@ function PreviewPlayer({ req }: { req: PreviewRequest }) {
       deck.goTo(1);
       t = Number(last.getAttribute("data-transition-duration") ?? 500);
       if (steps[0]?.auto) t += stepLength(steps[0]);
+    } else if (req.only !== undefined && req.only > 0) {
+      // 클릭 n 만: 앞 단계는 끝난 상태로 두고 그 단계를 재생
+      const auto = steps[0]?.auto ? 1 : 0;
+      deck.goTo(0, { instant: true, force: true, step: auto + req.only - 1 });
+      const step = steps[auto + req.only - 1];
+      at(300, () => deck.next());
+      t = 300 + (step ? stepLength(step) : 0);
+    } else if (req.only === 0) {
+      deck.goTo(0, { force: true });
+      if (steps[0]?.auto) t = stepLength(steps[0]);
     } else {
       deck.goTo(0, { force: true });
       if (steps[0]?.auto) t = stepLength(steps[0]);

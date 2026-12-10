@@ -336,14 +336,26 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
             seq[ai]
         );
     }
-    if el.animations.len() > 1 {
+    if el.animations.len() > 1 || el.animations.iter().any(|a| a.to.is_some()) {
         let list: Vec<String> = el
             .animations
             .iter()
             .zip(seq)
             .map(|(a, n)| {
+                let to = match a.to.filter(|t| t.is_valid()) {
+                    Some(t) => format!(
+                        ",\"to\":{{\"x\":{},\"y\":{},\"sx\":{},\"sy\":{},\"r\":{},\"o\":{}}}",
+                        num(t.x),
+                        num(t.y),
+                        num(t.scale_x),
+                        num(t.scale_y),
+                        num(t.rotate),
+                        num(t.opacity)
+                    ),
+                    None => String::new(),
+                };
                 format!(
-                    "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}}}",
+                    "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}{to}}}",
                     anim_name(a.preset),
                     trigger_name(a.trigger),
                     a.delay_ms,
@@ -1005,6 +1017,7 @@ fn anim_name(p: AnimPreset) -> &'static str {
         AnimPreset::Glow => "glow",
         AnimPreset::Spin => "spin",
         AnimPreset::Grow => "grow",
+        AnimPreset::MoveTo => "move-to",
     }
 }
 

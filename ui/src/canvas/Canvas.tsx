@@ -17,6 +17,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage/constants.ts";
 import { fitStage } from "../stage/fit.ts";
 import { boundsOf, HANDLES, resizeFrame, rotationFromPointer, roundFrame, snapBox, type Handle } from "./geometry.ts";
 import { canvasLayers } from "./registry.ts";
+import { recordMoves, useAnimRec } from "../animation/record.ts";
 import { TextEditor } from "./TextEditor.tsx";
 import { startTableEditAt } from "./layers/table.tsx";
 import { openObjectPane } from "../editor/objects.ts";
@@ -225,6 +226,13 @@ export function Canvas() {
       return;
     }
     const changed = Object.entries(pv).map(([id, f]) => [id, roundFrame(f)] as [Id, Frame]);
+    if (useAnimRec.getState().recording) {
+      // 움직임 녹화: 요소는 제자리에 두고 다음 클릭의 움직임으로 더한다
+      if (contentRef.current) contentRef.current.innerHTML = slideHtml;
+      setPreview(null);
+      await recordMoves(changed);
+      return;
+    }
     const ok = await editor().apply({ type: "setFrames", frames: changed });
     // 실패하면 DOM 에 남은 미리보기를 지우고 원래 렌더로 롤백
     if (!ok && contentRef.current) contentRef.current.innerHTML = slideHtml;
