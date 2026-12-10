@@ -176,3 +176,46 @@ export async function toggleRunMark(key: "bold" | "italic" | "underline") {
 export function batch(commands: Command[]): Command {
   return commands.length === 1 ? commands[0] : { type: "batch", commands };
 }
+
+// ---------- 그룹 ----------
+
+/** 지금 슬라이드에 남아 있는 요소만 남긴 그룹 (요소를 지우면 그룹이 줄거나 사라진다) */
+export function liveGroups(slide: Slide | undefined): Id[][] {
+  if (!slide) return [];
+  const live = new Set(slide.elements.map((e) => e.id));
+  return (slide.groups ?? []).map((g) => g.filter((id) => live.has(id))).filter((g) => g.length >= 2);
+}
+
+/** 선택을 그룹 단위로 넓힌다 */
+export function expandToGroups(slide: Slide | undefined, ids: Id[]): Id[] {
+  const out = new Set(ids);
+  for (const g of liveGroups(slide)) if (g.some((id) => out.has(id))) g.forEach((id) => out.add(id));
+  return [...out];
+}
+
+/** 선택한 요소(와 그 그룹)를 하나의 그룹으로 (Ctrl+G) */
+export async function groupSelection() {
+  const slide = currentSlide();
+  const sel = expandToGroups(slide, editor().selection);
+  if (!slide || sel.length < 2) return;
+  const set = new Set(sel);
+  const groups = [...liveGroups(slide).filter((g) => !g.some((id) => set.has(id))), sel];
+  await editor().apply({ type: "setSlideGroups", slideId: slide.id, groups });
+}
+
+/** 선택한 요소가 속한 그룹을 푼다 (Ctrl+Shift+G) */
+export async function ungroupSelection() {
+  const slide = currentSlide();
+  if (!slide) return;
+  const set = new Set(editor().selection);
+  const live = liveGroups(slide);
+  const groups = live.filter((g) => !g.some((id) => set.has(id)));
+  if (groups.length === live.length && live.length === (slide.groups ?? []).length) return;
+  await editor().apply({ type: "setSlideGroups", slideId: slide.id, groups });
+}
+
+/** 선택 요소가 그룹에 들어 있는지 */
+export function selectionHasGroup(): boolean {
+  const set = new Set(editor().selection);
+  return liveGroups(currentSlide()).some((g) => g.some((id) => set.has(id)));
+}

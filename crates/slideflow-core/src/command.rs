@@ -130,6 +130,11 @@ pub enum Command {
         slide_id: Id,
         ambient: Option<crate::model::AmbientEffect>,
     },
+    /// 슬라이드의 요소 그룹 목록을 통째로 교체 (그룹 / 그룹 해제).
+    SetSlideGroups {
+        slide_id: Id,
+        groups: Vec<Vec<Id>>,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -361,6 +366,26 @@ impl Command {
                 let s = slide_mut(doc, &slide_id)?;
                 let old = std::mem::replace(&mut s.ambient, ambient);
                 SetSlideAmbient { slide_id, ambient: old }
+            }
+            SetSlideGroups { slide_id, groups } => {
+                let s = slide_mut(doc, &slide_id)?;
+                // 2개 이상, 이 슬라이드에 있는 요소만, 한 요소는 한 그룹에만
+                let mut seen = std::collections::HashSet::new();
+                for g in &groups {
+                    if g.len() < 2 {
+                        return Err(Error::Invalid("그룹은 요소 2개 이상".into()));
+                    }
+                    for id in g {
+                        if !s.elements.iter().any(|e| &e.id == id) {
+                            return Err(Error::NotFound(id.clone()));
+                        }
+                        if !seen.insert(id.clone()) {
+                            return Err(Error::Invalid(format!("요소가 두 그룹에 들어 있음: {id}")));
+                        }
+                    }
+                }
+                let old = std::mem::replace(&mut s.groups, groups);
+                SetSlideGroups { slide_id, groups: old }
             }
         })
     }

@@ -67,6 +67,8 @@ export interface Slide {
   memos?: Memo[];
   /** 상시(앰비언트) 배경 효과. 없으면 생략됨 */
   ambient?: AmbientEffect;
+  /** 요소 그룹 (함께 선택·이동·크기 조절). 비어 있으면 생략됨 */
+  groups?: Id[][];
 }
 
 export interface Memo {
@@ -356,6 +358,7 @@ export type Command =
   | { type: "setSlideSize"; size: { width: number; height: number }; resize: "keep" | "scale" | "clamp" }
   | { type: "setSlideHidden"; slideId: Id; hidden: boolean }
   | { type: "setShowSettings"; show: ShowSettings }
+  | { type: "setSlideGroups"; slideId: Id; groups: Id[][] }
   | { type: "setSlideAmbient"; slideId: Id; ambient?: AmbientEffect | null }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);

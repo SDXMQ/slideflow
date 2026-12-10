@@ -2263,3 +2263,22 @@ body.format-painter .canvas-viewport {
   padding: 4px 6px;
   font: inherit;
 }
+
+/* 서식 창 */
+.fmt-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+}
+.fmt-btn {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+.fmt-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

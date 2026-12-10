@@ -7,7 +7,7 @@ import { backgroundCss, GRADIENTS } from "../design/themes.ts";
 import type { PaneDef } from "./registry.ts";
 
 /** 색 입력: 선택기를 닫을 때(change)만 커밋해 Undo 가 한 단계로 남게 한다 */
-function ColorField({ value, onCommit }: { value: string; onCommit: (c: string) => void }) {
+export function ColorField({ value, onCommit }: { value: string; onCommit: (c: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);

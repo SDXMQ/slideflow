@@ -684,3 +684,26 @@ fn deck_markup_is_shared_with_export() {
     assert!(html::render_deck(&doc, &NoAssets, &ExportOptions::default()).contains(&deck));
     assert_eq!(html::theme_font_urls(&doc).len(), 1);
 }
+
+#[test]
+fn slide_groups_undo_and_validation() {
+    let mut ed = Editor::new(sample::demo());
+    let s = ed.doc().slides[0].clone();
+    assert!(s.elements.len() >= 2, "데모 첫 슬라이드에 요소 2개 이상");
+    let ids: Vec<Id> = s.elements.iter().take(2).map(|e| e.id.clone()).collect();
+    ed.apply(Command::SetSlideGroups {
+        slide_id: s.id.clone(),
+        groups: vec![ids.clone()],
+    })
+    .unwrap();
+    assert_eq!(ed.doc().slides[0].groups, vec![ids.clone()]);
+    // 저장 형식 왕복
+    let json = serde_json::to_string(ed.doc()).unwrap();
+    assert!(json.contains("\"groups\""));
+    assert!(ed.undo());
+    assert!(ed.doc().slides[0].groups.is_empty());
+    // 1개짜리, 없는 요소, 중복은 거부
+    for bad in [vec![vec![ids[0].clone()]], vec![vec![ids[0].clone(), "nope".into()]], vec![ids.clone(), ids.clone()]] {
+        assert!(ed.apply(Command::SetSlideGroups { slide_id: s.id.clone(), groups: bad }).is_err());
+    }
+}

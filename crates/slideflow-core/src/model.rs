@@ -167,6 +167,9 @@ pub struct Slide {
     /// 상시(앰비언트) 배경 효과. 에디터에는 정지 화면, 내보낸 HTML 에서만 움직인다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ambient: Option<AmbientEffect>,
+    /// 요소 그룹 (요소 id 목록들). 그룹은 함께 선택·이동·크기 조절된다. 렌더링에는 영향 없음.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Vec<Id>>,
 }
 
 /// 슬라이드 메모 (검토용 코멘트).
@@ -932,6 +935,7 @@ impl Slide {
             footer: None,
             hidden: false,
             ambient: None,
+            groups: vec![],
         }
     }
 }

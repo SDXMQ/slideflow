@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { toggleRunMark, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
+import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
 import { newDocument, openDocument, saveDocument } from "./file.ts";
 import { editor } from "./store.ts";
 
@@ -53,6 +53,8 @@ export function useGlobalShortcuts() {
       if (ctrl && key === "v") return run(() => paste());
       if (ctrl && key === "d") return run(duplicateSelection);
       if (ctrl && key === "a") return run(selectAll);
+      if (ctrl && key === "g" && !e.shiftKey) return run(groupSelection);
+      if (ctrl && key === "g" && e.shiftKey) return run(ungroupSelection);
       if (ctrl && key === "b") return run(() => toggleRunMark("bold"));
       if (ctrl && key === "i") return run(() => toggleRunMark("italic"));
       if (ctrl && key === "u") return run(() => toggleRunMark("underline"));

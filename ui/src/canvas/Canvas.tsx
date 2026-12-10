@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Clipboard, Copy, Group, Scissors, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
+import {
+  copySelection,
+  cutSelection,
+  deleteSelection,
+  expandToGroups,
+  groupSelection,
+  paste,
+  selectionHasGroup,
+  ungroupSelection,
+} from "../editor/actions.ts";
+import { ContextMenu, type ContextMenuState } from "../shell/ContextMenu.tsx";
 import { editor, useEditor } from "../editor/store.ts";
 import type { Frame, Id } from "../model.ts";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage/constants.ts";
@@ -13,6 +25,7 @@ const SNAP_PX = 6;
 type Drag =
   | { kind: "move"; ids: Id[]; start: Record<Id, Frame>; px: number; py: number; moved: boolean }
   | { kind: "resize"; id: Id; start: Frame; handle: Handle; px: number; py: number }
+  | { kind: "groupResize"; start: Record<Id, Frame>; box: Frame; handle: Handle; px: number; py: number }
   | { kind: "rotate"; id: Id; start: Frame }
   | { kind: "marquee"; x0: number; y0: number; x1: number; y1: number; additive: boolean; base: Id[] };
 
@@ -49,6 +62,7 @@ export function Canvas() {
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const rafRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -167,6 +181,16 @@ export function Canvas() {
       } else if (d.kind === "resize") {
         const f = resizeFrame(d.start, d.handle, p.x - d.px, p.y - d.py, shift, e.ctrlKey);
         setPreview({ [d.id]: f });
+      } else if (d.kind === "groupResize") {
+        // 묶음 상자를 늘린 비율대로 각 요소의 위치·크기를 함께 바꾼다
+        const nb = resizeFrame(d.box, d.handle, p.x - d.px, p.y - d.py, shift, e.ctrlKey);
+        const sx = nb.w / Math.max(d.box.w, 1e-6);
+        const sy = nb.h / Math.max(d.box.h, 1e-6);
+        const next: Record<Id, Frame> = {};
+        for (const [id, f] of Object.entries(d.start)) {
+          next[id] = { ...f, x: nb.x + (f.x - d.box.x) * sx, y: nb.y + (f.y - d.box.y) * sy, w: Math.max(1, f.w * sx), h: Math.max(1, f.h * sy) };
+        }
+        setPreview(next);
       } else if (d.kind === "rotate") {
         setPreview({ [d.id]: { ...d.start, rotation: rotationFromPointer(d.start, p.x, p.y, shift) } });
       } else if (d.kind === "marquee") {
@@ -180,7 +204,8 @@ export function Canvas() {
             return b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
           })
           .map((el) => el.id);
-        editor().setSelection(d.additive ? [...new Set([...d.base, ...hit])] : hit);
+        const grouped = expandToGroups(slide, hit);
+        editor().setSelection(d.additive ? [...new Set([...d.base, ...grouped])] : grouped);
       }
     });
   };
@@ -209,12 +234,14 @@ export function Canvas() {
     e.stopPropagation();
     const s = editor();
     let sel = s.selection;
+    // 그룹 요소는 그룹째 (Alt: 그룹 안의 요소 하나만)
+    const unit = e.altKey ? [id] : expandToGroups(slide, [id]);
     if (e.shiftKey || e.ctrlKey) {
-      sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+      sel = sel.includes(id) ? sel.filter((x) => !unit.includes(x)) : [...new Set([...sel, ...unit])];
       s.setSelection(sel);
       if (!sel.includes(id)) return;
     } else if (!sel.includes(id)) {
-      sel = [id];
+      sel = unit;
       s.setSelection(sel);
     }
     if (s.editingTextId) s.setEditingText(null);
@@ -229,6 +256,15 @@ export function Canvas() {
     e.stopPropagation();
     const p = toStage(e.clientX, e.clientY);
     dragRef.current = { kind: "resize", id, start: frames[id], handle, px: p.x, py: p.y };
+    viewportRef.current?.setPointerCapture(e.pointerId);
+  };
+
+  const startGroupResize = (e: React.PointerEvent, box: Frame, handle: Handle) => {
+    e.stopPropagation();
+    const p = toStage(e.clientX, e.clientY);
+    const start: Record<Id, Frame> = {};
+    selection.forEach((sid) => frames[sid] && (start[sid] = frames[sid]));
+    dragRef.current = { kind: "groupResize", start, box, handle, px: p.x, py: p.y };
     viewportRef.current?.setPointerCapture(e.pointerId);
   };
 
@@ -290,6 +326,28 @@ export function Canvas() {
                   className={`hitbox${isSel ? " is-selected" : ""}`}
                   style={frameStyle(f)}
                   onPointerDown={(e) => startMove(e, el.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const s = editor();
+                    if (!s.selection.includes(el.id)) s.setSelection(expandToGroups(slide, [el.id]));
+                    const n = editor().selection.length;
+                    setMenu({
+                      x: e.clientX,
+                      y: e.clientY,
+                      items: [
+                        { label: "잘라내기", icon: Scissors, hint: "Ctrl+X", onClick: cutSelection },
+                        { label: "복사", icon: Copy, hint: "Ctrl+C", onClick: copySelection },
+                        { label: "붙여넣기", icon: Clipboard, hint: "Ctrl+V", onClick: () => paste(), disabled: !s.clipboard.length },
+                        { label: "삭제", icon: Trash2, hint: "Del", onClick: deleteSelection },
+                        { label: "", separator: true },
+                        { label: "그룹", icon: Group, hint: "Ctrl+G", onClick: groupSelection, disabled: n < 2 },
+                        { label: "그룹 해제", icon: Ungroup, hint: "Ctrl+Shift+G", onClick: ungroupSelection, disabled: !selectionHasGroup() },
+                        { label: "", separator: true },
+                        { label: "개체 서식", icon: SlidersHorizontal, onClick: () => editor().rightPane !== "format" && editor().toggleRightPane("format") },
+                      ],
+                    });
+                  }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     if (el.content.type === "text") editor().setEditingText(el.id);
@@ -324,7 +382,27 @@ export function Canvas() {
                 </div>
               );
             })}
-            {groupBox && <div className="group-box" style={{ ...frameStyle({ ...groupBox, rotation: 0 }), borderWidth: 1 / scale }} />}
+            {groupBox && (
+              <div className="group-box" style={{ ...frameStyle({ ...groupBox, rotation: 0 }), borderWidth: 1 / scale }}>
+                {!editingTextId &&
+                  HANDLES.map((h) => (
+                    <div
+                      key={`${h.dx}${h.dy}`}
+                      className="handle"
+                      style={{
+                        width: handleSize,
+                        height: handleSize,
+                        left: `calc(${(h.dx + 1) * 50}% - ${handleSize / 2}px)`,
+                        top: `calc(${(h.dy + 1) * 50}% - ${handleSize / 2}px)`,
+                        cursor: h.cursor,
+                        borderWidth: 1 / scale,
+                        pointerEvents: "auto",
+                      }}
+                      onPointerDown={(e) => startGroupResize(e, { ...groupBox, rotation: 0 }, h)}
+                    />
+                  ))}
+              </div>
+            )}
             {marquee && <div className="marquee" style={{ ...frameStyle({ ...marquee, rotation: 0 }), borderWidth: 1 / scale }} />}
             {guides.v.map((x) => (
               <div key={`v${x}`} className="guide guide-v" style={{ left: x, width: 1 / scale }} />
@@ -343,6 +421,7 @@ export function Canvas() {
           ))}
         </div>
       </div>
+      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }

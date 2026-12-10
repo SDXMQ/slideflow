@@ -13,9 +13,11 @@ import {
   RotateCcw,
   RotateCw,
   SendToBack,
+  Group,
+  Ungroup,
 } from "lucide-react";
 import { boundsOf } from "../../../canvas/geometry.ts";
-import { batch } from "../../../editor/actions.ts";
+import { batch, groupSelection, selectionHasGroup, ungroupSelection } from "../../../editor/actions.ts";
 import { currentSlide, editor, selectedElements } from "../../../editor/store.ts";
 import type { Command, Frame, Id } from "../../../model.ts";
 import { MenuHeader, MenuItem, MenuSeparator } from "../../components.tsx";
@@ -123,6 +125,10 @@ export function ArrangeMenu({ close }: { close: () => void }) {
       <MenuItem icon={AlignEndHorizontal} label="아래쪽 맞춤" onClick={run(() => align("bottom"))} />
       <MenuItem icon={AlignHorizontalDistributeCenter} label="가로 간격을 동일하게" disabled={n < 3} onClick={run(() => distribute("h"))} />
       <MenuItem icon={AlignVerticalDistributeCenter} label="세로 간격을 동일하게" disabled={n < 3} onClick={run(() => distribute("v"))} />
+      <MenuSeparator />
+      <MenuHeader>그룹</MenuHeader>
+      <MenuItem icon={Group} label="그룹 (Ctrl+G)" disabled={n < 2} onClick={run(groupSelection)} />
+      <MenuItem icon={Ungroup} label="그룹 해제 (Ctrl+Shift+G)" disabled={!selectionHasGroup()} onClick={run(ungroupSelection)} />
       <MenuSeparator />
       <MenuHeader>회전</MenuHeader>
       <MenuItem icon={RotateCw} label="오른쪽으로 90도 회전" onClick={run(() => rotateBy(90))} />
