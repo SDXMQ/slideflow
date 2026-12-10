@@ -1,0 +1,81 @@
+/*!
+ * SlideFlow effects — ambient
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ */
+.sf-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sf-ambient .sf-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sf-ambient-grain {
+  z-index: 1;
+}
+.sf-amb-blob {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  animation: sf-amb-drift-a calc(18s / var(--sf-amb-speed, 1)) ease-in-out infinite alternate;
+}
+.sf-ambient[data-ambient="aurora"] .sf-amb-blob {
+  mix-blend-mode: screen;
+  opacity: 0.8;
+}
+.sf-amb-drift-1 { animation-name: sf-amb-drift-b; }
+.sf-amb-drift-2 { animation-name: sf-amb-drift-c; }
+@keyframes sf-amb-drift-a {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate(18%, 12%) rotate(20deg) scale(1.15); }
+  100% { transform: translate(-8%, 20%) rotate(-10deg) scale(0.95); }
+}
+@keyframes sf-amb-drift-b {
+  0% { transform: translate(0, 0) scale(1.1); }
+  50% { transform: translate(-20%, 8%) scale(0.9); }
+  100% { transform: translate(10%, -12%) scale(1.2); }
+}
+@keyframes sf-amb-drift-c {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(12%, -16%) rotate(-25deg); }
+  100% { transform: translate(-14%, 6%) rotate(15deg); }
+}
+
+/* 흐르는 그라디언트: 인라인 background 위에 크기·위치만 움직인다 */
+.sf-ambient.sf-amb-run[data-ambient="gradient"] {
+  background-size: 300% 300% !important;
+  animation: sf-amb-pan calc(14s / var(--sf-amb-speed, 1)) ease-in-out infinite alternate;
+}
+@keyframes sf-amb-pan {
+  0% { background-position: 0% 30%; }
+  100% { background-position: 100% 70%; }
+}
+
+.sf-ambient.sf-amb-run .sf-ambient-grain {
+  animation: sf-amb-grain 0.9s steps(6) infinite;
+}
+@keyframes sf-amb-grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -4%); }
+  60% { transform: translate(-1%, 3%); }
+  80% { transform: translate(4%, 1%); }
+  100% { transform: translate(0, 0); }
+}
+
+/* 보이지 않는 슬라이드는 멈춘다 */
+.sf-slide:not(.sf-current):not(.sf-leaving) .sf-ambient,
+.sf-slide:not(.sf-current):not(.sf-leaving) .sf-ambient * {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-ambient,
+  .sf-ambient * {
+    animation: none !important;
+  }
+}
