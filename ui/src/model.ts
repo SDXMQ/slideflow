@@ -11,6 +11,13 @@ export interface Presentation {
   theme: Theme;
   assets: Asset[];
   slides: Slide[];
+  /** 슬라이드 쇼 설정 */
+  show: ShowSettings;
+}
+
+export interface ShowSettings {
+  /** 마지막 다음에 처음으로, Esc 까지 반복 */
+  loopUntilEsc: boolean;
 }
 
 export interface Meta {
@@ -24,6 +31,8 @@ export interface Theme {
   colors: Color[];
   fonts: { heading: FontRef; body: FontRef };
   background: Background;
+  /** 테마 갤러리 이름 (없으면 사용자 지정) */
+  name?: string;
 }
 
 export interface FontRef {
@@ -48,6 +57,8 @@ export interface Slide {
   transition: Transition;
   notes: string;
   elements: Element[];
+  /** 슬라이드 숨기기 (쇼·내보내기 탐색에서 건너뜀) */
+  hidden?: boolean;
 }
 
 export interface GradientStop {
@@ -60,13 +71,22 @@ export type Background =
   | { type: "linearGradient"; angle: number; stops: GradientStop[] }
   | { type: "image"; assetId: Id };
 
-export type TransitionKind = "none" | "fade" | "slide" | "zoom";
+export type TransitionKind = "none" | "fade" | "slide" | "zoom" | "wipe" | "cover" | "reveal" | "flip" | "blur";
+/** 새 슬라이드가 들어오는 쪽 */
+export type TransitionDirection = "from-right" | "from-left" | "from-bottom" | "from-top";
+export type TransitionSound = "none" | "chime" | "click" | "whoosh" | "pop" | "bell";
 export type Easing = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
 
 export interface Transition {
   kind: TransitionKind;
   durationMs: number;
   easing: Easing;
+  direction: TransitionDirection;
+  sound: TransitionSound;
+  /** 화면 전환: 마우스를 클릭할 때 */
+  advanceOnClick: boolean;
+  /** 화면 전환: 다음 시간 후 (ms) */
+  advanceAfterMs?: number | null;
 }
 
 export interface Frame {
@@ -129,7 +149,19 @@ export type AnimPreset =
   | "slide-in-down"
   | "zoom-in"
   | "blur-in"
-  | "typewriter";
+  | "typewriter"
+  | "fade-out"
+  | "slide-out-left"
+  | "slide-out-right"
+  | "slide-out-up"
+  | "slide-out-down"
+  | "zoom-out"
+  | "blur-out"
+  | "pulse"
+  | "shake"
+  | "glow"
+  | "spin"
+  | "grow";
 export type AnimTrigger = "on-click" | "with-previous" | "after-previous";
 
 export interface Animation {
@@ -138,6 +170,8 @@ export interface Animation {
   delayMs: number;
   durationMs: number;
   easing: Easing;
+  /** 슬라이드 안 재생 순서 키 (요소를 가로지름). 정렬: (order, 요소 z 순서, 요소 안 인덱스) */
+  order: number;
 }
 
 export type ShapeKind = "rect" | "ellipse";
@@ -189,6 +223,11 @@ export type Command =
   | { type: "setAnimations"; elementId: Id; animations: Animation[] }
   | { type: "setTextContent"; elementId: Id; content: TextContent }
   | { type: "batch"; commands: Command[] }
+  | { type: "setTheme"; theme: Theme }
+  /** resize: keep(그대로) | scale(맞춤 확인) | clamp(최대화) */
+  | { type: "setSlideSize"; size: { width: number; height: number }; resize: "keep" | "scale" | "clamp" }
+  | { type: "setSlideHidden"; slideId: Id; hidden: boolean }
+  | { type: "setShowSettings"; show: ShowSettings }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 
@@ -202,7 +241,7 @@ export const defaultStyle = (): Style => ({
 
 export const emptySlide = (): Slide => ({
   id: "",
-  transition: { kind: "none", durationMs: 500, easing: "ease-out" },
+  transition: { kind: "none", durationMs: 500, easing: "ease-out", direction: "from-right", sound: "none", advanceOnClick: true },
   notes: "",
   elements: [],
 });

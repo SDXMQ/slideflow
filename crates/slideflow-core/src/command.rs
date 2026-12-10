@@ -9,7 +9,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Animation, Background, Effect, Element, Frame, Id, Presentation, Slide, Style, TextContent, Transition};
+use crate::model::{
+    Animation, Background, Content, Effect, Element, Frame, Id, Presentation, ShowSettings, Size, Slide, Style, TextContent, Theme,
+    Transition,
+};
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,7 +82,42 @@ pub enum Command {
     Batch {
         commands: Vec<Command>,
     },
+
+    /// 문서 테마 교체 (디자인 탭 테마·색·글꼴·배경 모두 적용).
+    SetTheme {
+        theme: Theme,
+    },
+    /// 슬라이드 크기 변경. `resize` 로 기존 요소를 맞추는 방식을 고른다.
+    SetSlideSize {
+        size: Size,
+        #[serde(default)]
+        resize: ResizeMode,
+    },
+    /// 슬라이드 숨기기 (쇼·내보내기 탐색에서 건너뜀).
+    SetSlideHidden {
+        slide_id: Id,
+        hidden: bool,
+    },
+    SetShowSettings {
+        show: ShowSettings,
+    },
 }
+
+/// 슬라이드 크기 변경 시 기존 요소 처리.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ResizeMode {
+    /// 요소를 그대로 둔다 (Undo 내부용).
+    #[default]
+    Keep,
+    /// 맞춤 확인: 새 크기 안에 들어가도록 균등 축소/확대 후 가운데 정렬 (글자 크기 포함).
+    Scale,
+    /// 최대화: 크기는 그대로, 가운데 기준으로 옮긴 뒤 슬라이드 안으로 당긴다.
+    Clamp,
+}
+
+/// 허용 슬라이드 크기 (px).
+pub const SLIDE_SIZE_RANGE: std::ops::RangeInclusive<u32> = 100..=7680;
 
 impl Command {
     /// 커맨드를 적용하고 역 커맨드를 반환. 실패하면 문서는 변경되지 않는다.
@@ -229,8 +267,89 @@ impl Command {
                 inverses.reverse();
                 Batch { commands: inverses }
             }
+            SetTheme { theme } => {
+                let old = std::mem::replace(&mut doc.theme, theme);
+                SetTheme { theme: old }
+            }
+            SetSlideSize { size, resize } => set_slide_size(doc, size, resize)?,
+            SetSlideHidden { slide_id, hidden } => {
+                let s = slide_mut(doc, &slide_id)?;
+                let old = std::mem::replace(&mut s.hidden, hidden);
+                SetSlideHidden { slide_id, hidden: old }
+            }
+            SetShowSettings { show } => {
+                let old = std::mem::replace(&mut doc.show, show);
+                SetShowSettings { show: old }
+            }
         })
     }
+}
+
+/// 슬라이드 크기 변경. 역 커맨드는 이전 크기(Keep) + 바뀐 frame·텍스트 원복 Batch.
+fn set_slide_size(doc: &mut Presentation, size: Size, resize: ResizeMode) -> Result<Command> {
+    if !SLIDE_SIZE_RANGE.contains(&size.width) || !SLIDE_SIZE_RANGE.contains(&size.height) {
+        return Err(Error::Invalid(format!("슬라이드 크기 범위 밖: {}x{}", size.width, size.height)));
+    }
+    let old_size = std::mem::replace(&mut doc.meta.size, size);
+    let mut inverse = vec![Command::SetSlideSize {
+        size: old_size,
+        resize: ResizeMode::Keep,
+    }];
+    let (ow, oh) = (old_size.width as f32, old_size.height as f32);
+    let (nw, nh) = (size.width as f32, size.height as f32);
+    if resize == ResizeMode::Keep || (ow == nw && oh == nh) {
+        return Ok(Command::Batch { commands: inverse });
+    }
+    let mut old_frames = vec![];
+    for slide in &mut doc.slides {
+        for el in &mut slide.elements {
+            let f = el.frame;
+            let mut nf = f;
+            match resize {
+                ResizeMode::Scale => {
+                    let k = (nw / ow).min(nh / oh);
+                    nf.x = f.x * k + (nw - ow * k) / 2.0;
+                    nf.y = f.y * k + (nh - oh * k) / 2.0;
+                    nf.w = (f.w * k).max(1.0);
+                    nf.h = (f.h * k).max(1.0);
+                    if let Content::Text(t) = &mut el.content {
+                        let old = t.clone();
+                        let mut changed = false;
+                        for r in t.paragraphs.iter_mut().flat_map(|p| p.runs.iter_mut()) {
+                            if let Some(sz) = &mut r.size {
+                                *sz = (*sz * k * 10.0).round() / 10.0;
+                                changed = true;
+                            }
+                        }
+                        if changed {
+                            inverse.push(Command::SetTextContent {
+                                element_id: el.id.clone(),
+                                content: old,
+                            });
+                        }
+                    }
+                }
+                ResizeMode::Clamp => {
+                    nf.x = clamp_axis(f.x + (nw - ow) / 2.0, f.w, nw);
+                    nf.y = clamp_axis(f.y + (nh - oh) / 2.0, f.h, nh);
+                }
+                ResizeMode::Keep => unreachable!(),
+            }
+            if nf != f {
+                old_frames.push((el.id.clone(), f));
+                el.frame = nf;
+            }
+        }
+    }
+    if !old_frames.is_empty() {
+        inverse.push(Command::SetFrames { frames: old_frames });
+    }
+    Ok(Command::Batch { commands: inverse })
+}
+
+/// 요소가 슬라이드보다 작으면 안쪽으로 당기고, 크면 가운데 정렬.
+fn clamp_axis(pos: f32, len: f32, max: f32) -> f32 {
+    if len >= max { (max - len) / 2.0 } else { pos.clamp(0.0, max - len) }
 }
 
 fn slide_index(doc: &Presentation, id: &str) -> Result<usize> {
