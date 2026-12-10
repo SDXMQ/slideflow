@@ -159,10 +159,7 @@ fn set_slide_ambient_is_undoable() {
     assert_eq!(ed.doc().slides[0].ambient, None);
     assert!(ed.redo());
     assert_eq!(ed.doc().slides[0].ambient, Some(aurora()));
-    let cmd: Command = serde_json::from_str(&format!(
-        r#"{{"type":"setSlideAmbient","slideId":"{sid}","ambient":null}}"#
-    ))
-    .unwrap();
+    let cmd: Command = serde_json::from_str(&format!(r#"{{"type":"setSlideAmbient","slideId":"{sid}","ambient":null}}"#)).unwrap();
     ed.apply(cmd).unwrap();
     assert_eq!(ed.doc().slides[0].ambient, None);
 }
@@ -300,16 +297,16 @@ fn element_effects_become_data_attributes() {
                 auto_rotate: false,
                 easing: Easing::Linear,
             },
-            Effect::MorphKey {
-                key: "a\"b".into(),
-            },
+            Effect::MorphKey { key: "a\"b".into() },
             Effect::Tilt { max_deg: 99.0 },
             Effect::DrawOn { duration_ms: 900 },
         ],
         None,
     );
     let out = export(&doc);
-    assert!(out.contains("data-fx-motion=\"glow\" data-fx-motion-speed=\"2\" data-fx-motion-amount=\"0.8\" data-fx-motion-color=\"#ff0000\""));
+    assert!(
+        out.contains("data-fx-motion=\"glow\" data-fx-motion-speed=\"2\" data-fx-motion-amount=\"0.8\" data-fx-motion-color=\"#ff0000\"")
+    );
     assert!(out.contains(
         "data-fx-keyframes=\"{&quot;d&quot;:1500,&quot;e&quot;:&quot;ease-out&quot;,&quot;f&quot;:[[0.0,0.0,0.0,1.0,0.0,0.0],[1.0,120.5,0.0,1.0,0.0,1.0]],&quot;r&quot;:false}\""
     ));

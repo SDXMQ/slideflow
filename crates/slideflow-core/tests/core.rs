@@ -703,7 +703,17 @@ fn slide_groups_undo_and_validation() {
     assert!(ed.undo());
     assert!(ed.doc().slides[0].groups.is_empty());
     // 1개짜리, 없는 요소, 중복은 거부
-    for bad in [vec![vec![ids[0].clone()]], vec![vec![ids[0].clone(), "nope".into()]], vec![ids.clone(), ids.clone()]] {
-        assert!(ed.apply(Command::SetSlideGroups { slide_id: s.id.clone(), groups: bad }).is_err());
+    for bad in [
+        vec![vec![ids[0].clone()]],
+        vec![vec![ids[0].clone(), "nope".into()]],
+        vec![ids.clone(), ids.clone()],
+    ] {
+        assert!(
+            ed.apply(Command::SetSlideGroups {
+                slide_id: s.id.clone(),
+                groups: bad
+            })
+            .is_err()
+        );
     }
 }

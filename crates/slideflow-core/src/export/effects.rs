@@ -193,9 +193,7 @@ pub(crate) fn render_ambient(out: &mut String, slide: &Slide) {
             c(0)
         ),
         AmbientKind::Stars => "background:linear-gradient(#04060f,#0d1533 70%,#1b1f4a);".into(),
-        AmbientKind::Shapes3d | AmbientKind::Particles3d => {
-            "background:radial-gradient(circle at 50% 40%,#1a1f3a,#05060d 75%);".into()
-        }
+        AmbientKind::Shapes3d | AmbientKind::Particles3d => "background:radial-gradient(circle at 50% 40%,#1a1f3a,#05060d 75%);".into(),
         _ => String::new(),
     };
     let _ = write!(

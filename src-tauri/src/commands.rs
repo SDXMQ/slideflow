@@ -87,8 +87,7 @@ pub fn redo(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
 pub fn render_slide(state: State<'_, AppState>, slide_id: String) -> IpcResult<String> {
     let ed = editor(&state)?;
     let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
-    render_slide_fragment(ed.doc(), &slide_id, &DataUriResolver(&*assets))
-        .ok_or_else(|| format!("슬라이드를 찾을 수 없음: {slide_id}"))
+    render_slide_fragment(ed.doc(), &slide_id, &DataUriResolver(&*assets)).ok_or_else(|| format!("슬라이드를 찾을 수 없음: {slide_id}"))
 }
 
 /// 캔버스에 주입할 런타임 CSS (내보낸 HTML과 동일 렌더링).
@@ -139,5 +138,8 @@ pub fn add_asset(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -
 pub fn render_show_deck(state: State<'_, AppState>) -> IpcResult<String> {
     let ed = editor(&state)?;
     let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
-    Ok(slideflow_core::export::html::render_deck_markup(ed.doc(), &DataUriResolver(&*assets)))
+    Ok(slideflow_core::export::html::render_deck_markup(
+        ed.doc(),
+        &DataUriResolver(&*assets),
+    ))
 }

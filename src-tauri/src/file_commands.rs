@@ -55,7 +55,13 @@ pub fn file_info(state: State<'_, AppState>) -> IpcResult<FileInfo> {
 
 #[tauri::command]
 pub fn new_document(state: State<'_, AppState>) -> IpcResult<FileInfo> {
-    replace(&state, Presentation::new("제목 없는 프레젠테이션"), MemoryAssets::default(), None, false)?;
+    replace(
+        &state,
+        Presentation::new("제목 없는 프레젠테이션"),
+        MemoryAssets::default(),
+        None,
+        false,
+    )?;
     info(&state)
 }
 
@@ -129,5 +135,9 @@ fn ext(p: &Path) -> Option<String> {
 }
 
 fn with_ext(p: PathBuf, want: &str) -> PathBuf {
-    if ext(&p).as_deref() == Some(want) { p } else { p.with_extension(want) }
+    if ext(&p).as_deref() == Some(want) {
+        p
+    } else {
+        p.with_extension(want)
+    }
 }

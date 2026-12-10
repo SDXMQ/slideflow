@@ -115,7 +115,9 @@ mod tests {
     use crate::model::{Element, Frame, Style};
 
     fn png(w: u32, h: u32) -> Vec<u8> {
-        let img = image::RgbaImage::from_fn(w, h, |x, y| image::Rgba([(x % 256) as u8, (y % 256) as u8, 128, if x < 4 { 0 } else { 255 }]));
+        let img = image::RgbaImage::from_fn(w, h, |x, y| {
+            image::Rgba([(x % 256) as u8, (y % 256) as u8, 128, if x < 4 { 0 } else { 255 }])
+        });
         let mut buf = std::io::Cursor::new(Vec::new());
         img.write_to(&mut buf, image::ImageFormat::Png).unwrap();
         buf.into_inner()
@@ -125,20 +127,38 @@ mod tests {
     fn resizes_to_twice_display_size_and_encodes_webp() {
         let mut doc = Presentation::new("t");
         let mut store = MemoryAssets::default();
-        let a = register_asset(&mut doc, &mut store, AssetKind::Image, "image/png", png(1600, 800), Some((1600, 800)));
+        let a = register_asset(
+            &mut doc,
+            &mut store,
+            AssetKind::Image,
+            "image/png",
+            png(1600, 800),
+            Some((1600, 800)),
+        );
         doc.slides[0].elements.push(Element {
             id: "e1".into(),
-            frame: Frame { x: 0.0, y: 0.0, w: 200.0, h: 100.0, rotation: 0.0 },
+            frame: Frame {
+                x: 0.0,
+                y: 0.0,
+                w: 200.0,
+                h: 100.0,
+                rotation: 0.0,
+            },
             style: Style::default(),
             effects: vec![],
             animations: vec![],
-            content: Content::Image { asset_id: a.id.clone(), alt: String::new() },
+            content: Content::Image {
+                asset_id: a.id.clone(),
+                alt: String::new(),
+            },
         });
 
         let r = OptimizedImages::new(&doc, &store, 85.0);
         let url = r.url(&a).unwrap();
         assert!(url.starts_with("data:image/webp;base64,"));
-        let bytes = base64::engine::general_purpose::STANDARD.decode(&url["data:image/webp;base64,".len()..]).unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(&url["data:image/webp;base64,".len()..])
+            .unwrap();
         let back = image::load_from_memory(&bytes).unwrap();
         assert_eq!(back.dimensions(), (400, 200));
         // 투명도 유지
