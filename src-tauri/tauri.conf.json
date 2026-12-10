@@ -48,11 +48,33 @@
         "ext": [
           "sflow"
         ],
-        "name": "SlideFlow 프레젠테이션",
-        "description": "SlideFlow 프레젠테이션",
+        "name": "SlideFlow Presentation",
+        "description": "SlideFlow Presentation",
         "role": "Editor",
         "mimeType": "application/x-slideflow"
       }
-    ]
+    ],
+    "publisher": "SlideFlow contributors",
+    "copyright": "Copyright © 2026 SlideFlow contributors. GPL-3.0-or-later",
+    "category": "Productivity",
+    "shortDescription": "Presentation editor that exports a single HTML file",
+    "longDescription": "Desktop presentation editor. Build slides and export one self-contained HTML file that presents in any browser.",
+    "licenseFile": "../LICENSE",
+    "windows": {
+      "nsis": {
+        "languages": [
+          "Korean",
+          "English"
+        ],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser"
+      },
+      "wix": {
+        "language": [
+          "ko-KR",
+          "en-US"
+        ]
+      }
+    }
   }
 }
