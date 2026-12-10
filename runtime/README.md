@@ -100,7 +100,7 @@ google-chrome --headless=new --dump-dom --virtual-time-budget=3000 runtime/tests
 `<pre id="out">` 와 문서 제목에 `PASS n` / `FAIL n/m` 이 기록된다. 데모: `examples/demo.html`.
 
 스케일 × 글래스 회귀 테스트 (§7): `tests/scale-glass.html` 을 브라우저로 열거나
-`NODE_PATH=<playwright-core> node tests/scale-glass-capture.cjs out && python3 -I tests/scale-glass-analyze.py out`.
+`NODE_PATH=<playwright-core> node tests/scale-glass-capture.cjs out && node tests/scale-glass-analyze.cjs out`.
 
 ## 효과 모듈 (`effects/`, 선택형)
 

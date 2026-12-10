@@ -5,7 +5,7 @@
 //   COMPOSITOR=gpu (기본)  : GPU 합성 경로. GPU가 없는 리눅스에선 SwiftShader Vulkan으로 흉내 낸다.
 //   COMPOSITOR=software    : 소프트웨어 합성 (GPU 차단 목록·원격 데스크톱·VM에서 WebView2가 떨어지는 경로)
 // 결과: <출력폴더>/<케이스>.png, <케이스>.ref.png(참조), results.json
-// 분석: python3 scale-glass-analyze.py <출력폴더>
+// 분석: node scale-glass-analyze.cjs <출력폴더>
 'use strict';
 const path = require('path');
 const fs = require('fs');

@@ -2,7 +2,7 @@
 
 - 대상: `runtime/tests/scale-glass.html` (정수/소수 좌표·회전 글래스 카드, 18/16/13px 텍스트, 1px 선 패턴, 줄바꿈 스트레스 문단 300개)
 - 환경: Chrome for Testing 158 (헤드리스, Linux). 배율 100/125/150% × 창 1280x720, 1366x768, 1536x864, 1100x619 × 방식 4종 = 48케이스, 합성 경로 2종(GPU, 소프트웨어)
-- 재현: `NODE_PATH=… node runtime/tests/scale-glass-capture.cjs out` → `python3 -I runtime/tests/scale-glass-analyze.py out`
+- 재현: `NODE_PATH=… node runtime/tests/scale-glass-capture.cjs out` → `node runtime/tests/scale-glass-analyze.cjs out`
 
 ## 결론: 기본값은 `transform: scale()` + 장치 픽셀 스냅
 
