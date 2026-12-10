@@ -1,7 +1,9 @@
 //! 프런트엔드에서 호출하는 IPC 명령. 에러는 코어의 한국어 메시지를 문자열로 넘긴다.
 
 use serde::Serialize;
+use slideflow_core::assets::register_asset;
 use slideflow_core::export::html::{DataUriResolver, RUNTIME_CSS, render_slide_fragment};
+use slideflow_core::model::{Asset, AssetKind};
 use slideflow_core::{Command, Editor, Presentation};
 use tauri::State;
 
@@ -93,4 +95,40 @@ pub fn render_slide(state: State<'_, AppState>, slide_id: String) -> IpcResult<S
 #[tauri::command]
 pub fn runtime_css() -> &'static str {
     RUNTIME_CSS
+}
+
+/// 에셋 등록 (삽입 탭: 그림·비디오·오디오). 본문은 파일 바이트(raw), 메타데이터는 헤더:
+/// `x-sf-kind`(image|video|audio), `x-sf-mime`, 선택 `x-sf-width`/`x-sf-height`.
+/// Undo 기록 없이 문서 에셋 목록과 메모리 에셋 저장소에 추가하고 에셋을 돌려준다.
+#[tauri::command]
+pub fn add_asset(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<Asset> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("에셋 본문은 바이트여야 함".into());
+    };
+    if bytes.is_empty() {
+        return Err("빈 파일".into());
+    }
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let kind = match header("x-sf-kind") {
+        "image" => AssetKind::Image,
+        "video" => AssetKind::Video,
+        "audio" => AssetKind::Audio,
+        other => return Err(format!("지원하지 않는 에셋 종류: {other}")),
+    };
+    let mime = header("x-sf-mime");
+    let mime_ok = !mime.is_empty()
+        && mime.len() <= 100
+        && mime
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '+' | '-' | '.'));
+    if !mime_ok {
+        return Err(format!("잘못된 MIME 형식: {mime}"));
+    }
+    let size = match (header("x-sf-width").parse::<u32>(), header("x-sf-height").parse::<u32>()) {
+        (Ok(w), Ok(h)) if w > 0 && h > 0 => Some((w, h)),
+        _ => None,
+    };
+    let mut ed = editor(&state)?;
+    let mut assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
+    Ok(ed.mutate_untracked(|doc| register_asset(doc, &mut assets, kind, mime, bytes.clone(), size)))
 }
