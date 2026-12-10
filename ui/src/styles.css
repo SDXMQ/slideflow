@@ -1137,3 +1137,42 @@ body.format-painter .canvas-viewport {
   color: var(--text-muted);
   font-size: 12px;
 }
+
+/* ---------- 보기 탭: 눈금자 ---------- */
+.ruler {
+  position: absolute;
+  background-color: #fff;
+  border: 1px solid var(--border);
+  font-size: 9px;
+  color: var(--text-muted);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.ruler-h {
+  height: 18px;
+  background-image: linear-gradient(to right, #b8bbc4 1px, transparent 1px);
+  background-position: 0 12px;
+  background-repeat: repeat-x;
+}
+.ruler-v {
+  width: 18px;
+  background-image: linear-gradient(to bottom, #b8bbc4 1px, transparent 1px);
+  background-position: 12px 0;
+  background-repeat: repeat-y;
+}
+.ruler-h span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding-left: 2px;
+  border-left: 1px solid #8a8e99;
+}
+.ruler-v span {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  padding-top: 1px;
+  border-top: 1px solid #8a8e99;
+  writing-mode: vertical-rl;
+}

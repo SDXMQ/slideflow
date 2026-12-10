@@ -275,6 +275,7 @@ export function Canvas() {
     >
       {runtimeCss && <style>{runtimeCss}</style>}
       <div className="canvas-inner" style={{ width: innerW, height: innerH }}>
+        {showRuler && scale > 0 && <Rulers left={offX} top={offY} scale={scale} w={stageW} h={stageH} />}
         <div className="canvas-stage" style={contentStyle}>
           <div ref={contentRef} className="slide-render" key={slideId ?? ""} dangerouslySetInnerHTML={{ __html: slideHtml }} />
           {showGrid && <div className="canvas-grid" />}
@@ -343,6 +344,37 @@ export function Canvas() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** 스테이지 위·왼쪽 눈금자 (스테이지 px 기준 눈금, 100px마다 숫자) */
+function Rulers({ left, top, scale, w, h }: { left: number; top: number; scale: number; w: number; h: number }) {
+  const major = scale < 0.3 ? 200 : 100;
+  const ticks = (len: number) => Array.from({ length: Math.floor(len / major) + 1 }, (_, i) => i * major);
+  const minor = (major / 4) * scale;
+  return (
+    <>
+      <div
+        className="ruler ruler-h"
+        style={{ left, top: top - 20, width: w * scale, backgroundSize: `${minor}px 100%` }}
+      >
+        {ticks(w).map((v) => (
+          <span key={v} style={{ left: v * scale }}>
+            {v}
+          </span>
+        ))}
+      </div>
+      <div
+        className="ruler ruler-v"
+        style={{ left: left - 20, top, height: h * scale, backgroundSize: `100% ${minor}px` }}
+      >
+        {ticks(h).map((v) => (
+          <span key={v} style={{ top: v * scale }}>
+            {v}
+          </span>
+        ))}
+      </div>
+    </>
   );
 }
 
