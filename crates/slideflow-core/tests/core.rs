@@ -717,3 +717,57 @@ fn slide_groups_undo_and_validation() {
         );
     }
 }
+
+#[test]
+fn set_content_replaces_table_and_rejects_kind_change() {
+    let mut ed = Editor::new(sample::demo());
+    let slide_id = ed.doc().slides[0].id.clone();
+    let el = Element {
+        id: String::new(),
+        frame: Frame {
+            x: 0.0,
+            y: 0.0,
+            w: 600.0,
+            h: 300.0,
+            rotation: 0.0,
+        },
+        style: Style::default(),
+        effects: vec![],
+        animations: vec![],
+        content: Content::Table(TableContent::new(2, 2)),
+    };
+    ed.apply(Command::InsertElement {
+        slide_id,
+        index: None,
+        element: el,
+    })
+    .unwrap();
+    let id = ed.doc().slides[0].elements.last().unwrap().id.clone();
+    let mut t = TableContent::new(3, 2);
+    t.rows[2].cells[1].text = "셀".into();
+    ed.apply(Command::SetContent {
+        element_id: id.clone(),
+        content: Content::Table(t.clone()),
+    })
+    .unwrap();
+    assert_eq!(ed.doc().element(&id).unwrap().content, Content::Table(t));
+    // 칸 수가 안 맞는 표, 다른 종류로 바꾸기는 거부
+    let mut bad = TableContent::new(2, 2);
+    bad.rows[1].cells.pop();
+    assert!(
+        ed.apply(Command::SetContent {
+            element_id: id.clone(),
+            content: Content::Table(bad)
+        })
+        .is_err()
+    );
+    assert!(
+        ed.apply(Command::SetContent {
+            element_id: id.clone(),
+            content: Content::Shape { shape: ShapeKind::Rect }
+        })
+        .is_err()
+    );
+    assert!(ed.undo());
+    assert_eq!(ed.doc().element(&id).unwrap().content, Content::Table(TableContent::new(2, 2)));
+}

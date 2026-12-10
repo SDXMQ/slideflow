@@ -18,6 +18,8 @@ import { fitStage } from "../stage/fit.ts";
 import { boundsOf, HANDLES, resizeFrame, rotationFromPointer, roundFrame, snapBox, type Handle } from "./geometry.ts";
 import { canvasLayers } from "./registry.ts";
 import { TextEditor } from "./TextEditor.tsx";
+import { startTableEditAt } from "./layers/table.tsx";
+import { openObjectPane } from "../editor/objects.ts";
 
 const PAD = 40;
 const SNAP_PX = 6;
@@ -351,6 +353,8 @@ export function Canvas() {
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     if (el.content.type === "text") editor().setEditingText(el.id);
+                    else if (el.content.type === "table") startTableEditAt(el.id, toStage(e.clientX, e.clientY));
+                    else openObjectPane(el.content.type);
                   }}
                 >
                   {isSel && <div className="sel-outline" style={{ borderWidth: 1.5 / scale }} />}

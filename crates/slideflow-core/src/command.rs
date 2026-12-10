@@ -135,6 +135,11 @@ pub enum Command {
         slide_id: Id,
         groups: Vec<Vec<Id>>,
     },
+    /// 요소 내용을 통째로 교체 (표·차트·다이어그램·수식·3D 모델 편집). 종류는 바꿀 수 없다.
+    SetContent {
+        element_id: Id,
+        content: Content,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -209,6 +214,7 @@ impl Command {
                 index,
                 mut element,
             } => {
+                validate_content(&element.content)?;
                 if element.id.is_empty() {
                     element.id = doc.next_id("e");
                 } else if doc.element(&element.id).is_some() {
@@ -387,6 +393,15 @@ impl Command {
                 let old = std::mem::replace(&mut s.groups, groups);
                 SetSlideGroups { slide_id, groups: old }
             }
+            SetContent { element_id, content } => {
+                validate_content(&content)?;
+                let el = element_mut(doc, &element_id)?;
+                if std::mem::discriminant(&el.content) != std::mem::discriminant(&content) {
+                    return Err(Error::Invalid(format!("요소 종류를 바꿀 수 없음: {element_id}")));
+                }
+                let old = std::mem::replace(&mut el.content, content);
+                SetContent { element_id, content: old }
+            }
         })
     }
 }
@@ -451,6 +466,14 @@ fn set_slide_size(doc: &mut Presentation, size: Size, resize: ResizeMode) -> Res
         inverse.push(Command::SetFrames { frames: old_frames });
     }
     Ok(Command::Batch { commands: inverse })
+}
+
+/// 개체 내용 검사 (삽입·교체 공통).
+pub(crate) fn validate_content(content: &Content) -> Result<()> {
+    match content {
+        Content::Table(t) => t.validate().map_err(Error::Invalid),
+        _ => Ok(()),
+    }
 }
 
 /// 요소가 슬라이드보다 작으면 안쪽으로 당기고, 크면 가운데 정렬.

@@ -24,7 +24,7 @@ export function Ribbon() {
             key={t.id}
             type="button"
             role="tab"
-            className={`tab${t.backstage ? " tab-file" : ""}${current?.id === t.id ? " is-active" : ""}`}
+            className={`tab${t.backstage ? " tab-file" : ""}${t.visible ? " tab-context" : ""}${current?.id === t.id ? " is-active" : ""}`}
             aria-selected={current?.id === t.id}
             onClick={() => {
               if (t.backstage) setBackstage(t.id);

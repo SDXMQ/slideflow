@@ -2282,3 +2282,68 @@ body.format-painter .canvas-viewport {
   opacity: 0.5;
   cursor: default;
 }
+
+/* ---------- 상황별 탭 · 표 ---------- */
+.tab.tab-context {
+  color: var(--sel);
+  font-weight: 600;
+}
+.tbl-edit {
+  box-sizing: border-box;
+  outline: 1.5px dashed var(--sel);
+}
+.tbl-cell {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0.3em 0.55em;
+  border: 1px solid;
+  resize: none;
+  font: inherit;
+  color: inherit;
+  line-height: 1.3;
+  overflow: hidden;
+  background-clip: padding-box;
+}
+.tbl-cell:focus,
+.tbl-cell.is-current {
+  outline: 2px solid var(--sel);
+  outline-offset: -2px;
+  position: relative;
+  z-index: 1;
+}
+.tbl-col-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  cursor: col-resize;
+  z-index: 2;
+}
+.tbl-col-handle:hover {
+  background: color-mix(in srgb, var(--sel) 35%, transparent);
+}
+.tbl-picker {
+  padding: 6px 8px 8px;
+}
+.tbl-picker-label {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.tbl-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 18px);
+  gap: 3px;
+}
+.tbl-picker-cell {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid #c4c4c4;
+  background: #fff;
+  cursor: pointer;
+}
+.tbl-picker-cell.is-on {
+  border-color: var(--sel);
+  background: color-mix(in srgb, var(--sel) 22%, #fff);
+}

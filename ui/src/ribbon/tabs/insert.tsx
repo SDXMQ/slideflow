@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
+import { TablePicker } from "../insert/TablePicker.tsx";
+import { insertTable } from "../../editor/objects.ts";
 import { LAYOUTS, buildLayout } from "../../editor/layouts.ts";
 import { addSlide } from "../../editor/actions.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
@@ -166,7 +168,16 @@ function InsertTab() {
       </RibbonGroup>
 
       <RibbonGroup label="표">
-        <RibbonButton size="large" icon={Table} label="표" disabled title={SOON} />
+        <RibbonDropdown size="large" icon={Table} label="표" disabled={!hasDoc}>
+          {(close) => (
+            <TablePicker
+              onPick={(r, c) => {
+                close();
+                void insertTable(r, c);
+              }}
+            />
+          )}
+        </RibbonDropdown>
       </RibbonGroup>
 
       <RibbonGroup label="이미지">

@@ -272,7 +272,37 @@ export type Content =
   /** 선 아이콘 (24x24 viewBox, 허용된 SVG 도형만) */
   | { type: "icon"; name: string; nodes: SvgNode[]; color: Color; strokeWidth: number }
   | { type: "video"; assetId: Id; media: MediaOptions }
-  | { type: "audio"; assetId: Id; media: MediaOptions };
+  | { type: "audio"; assetId: Id; media: MediaOptions }
+  | ({ type: "table" } & TableContent);
+
+export interface TableCell {
+  /** 일반 텍스트 (\n 줄바꿈) */
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  align: TextAlign;
+  fill?: Color | null;
+  color?: Color | null;
+}
+
+export interface TableRow {
+  /** 행 높이 비율 */
+  height: number;
+  cells: TableCell[];
+}
+
+/** 표. 열 너비·행 높이는 비율 */
+export interface TableContent {
+  columns: number[];
+  rows: TableRow[];
+  headerRow: boolean;
+  bandedRows: boolean;
+  firstColumn: boolean;
+  accent?: Color | null;
+  fontSize: number;
+  textColor?: Color | null;
+  borderColor?: Color | null;
+}
 
 export interface SvgNode {
   tag: string;
@@ -360,6 +390,7 @@ export type Command =
   | { type: "setShowSettings"; show: ShowSettings }
   | { type: "setSlideGroups"; slideId: Id; groups: Id[][] }
   | { type: "setSlideAmbient"; slideId: Id; ambient?: AmbientEffect | null }
+  | { type: "setContent"; elementId: Id; content: Content }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

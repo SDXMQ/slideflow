@@ -214,3 +214,14 @@
   color: #e5e7eb;
   font-size: 24px;
 }
+/* 표 (Content::Table) */
+.sf-table-grid td,
+.sf-table-grid th {
+  border: 1px solid var(--sf-table-border, rgba(0, 0, 0, 0.16));
+  padding: 0.3em 0.55em;
+  vertical-align: middle;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  line-height: 1.3;
+}

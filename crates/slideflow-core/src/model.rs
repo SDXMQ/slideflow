@@ -6,6 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::objects::*;
+
 /// 현재 문서 스키마 버전. 바뀌면 `migrate` 에 변환 단계를 추가한다.
 pub const SCHEMA_VERSION: u32 = 1;
 
@@ -679,6 +681,7 @@ pub enum Content {
         #[serde(default)]
         media: MediaOptions,
     },
+    Table(TableContent),
 }
 
 fn default_icon_stroke() -> f32 {

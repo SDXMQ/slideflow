@@ -7,6 +7,7 @@ pub mod export;
 pub mod format;
 pub mod import;
 pub mod model;
+pub mod objects;
 pub mod sample;
 
 pub use assets::{AssetStore, MemoryAssets};
