@@ -14,7 +14,8 @@ use crate::{Error, Result};
 
 /// HTML 에서 소스 JSON 문자열만 추출.
 pub fn extract_source(html: &str) -> Option<&str> {
-    let marker = format!("id=\"{SOURCE_SCRIPT_ID}\"");
+    // `<script` 까지 맞춘다: 노트·메모 본문에 `id="slideflow-source"` 글자가 있어도 오인하지 않도록.
+    let marker = format!("<script id=\"{SOURCE_SCRIPT_ID}\"");
     let at = html.find(&marker)?;
     let start = at + html[at..].find('>')? + 1;
     let end = start + html[start..].find("</script>")?;

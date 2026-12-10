@@ -144,6 +144,22 @@ pub struct Slide {
     pub notes: String,
     #[serde(default)]
     pub elements: Vec<Element>,
+    /// 슬라이드 메모. 화면에 그리지 않고 내보낸 HTML 소스에 주석으로만 남긴다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub memos: Vec<Memo>,
+}
+
+/// 슬라이드 메모 (검토용 코멘트).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Memo {
+    pub id: Id,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// ISO 8601 문자열 (프런트가 채움).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -554,6 +570,7 @@ impl Slide {
             transition: Transition::default(),
             notes: String::new(),
             elements: vec![],
+            memos: vec![],
         }
     }
 }

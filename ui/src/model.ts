@@ -48,6 +48,16 @@ export interface Slide {
   transition: Transition;
   notes: string;
   elements: Element[];
+  /** 슬라이드 메모 (내보낸 HTML 소스에 주석으로만 남는다). 비어 있으면 생략됨 */
+  memos?: Memo[];
+}
+
+export interface Memo {
+  id: Id;
+  text: string;
+  author?: string;
+  /** ISO 8601 */
+  createdAt?: string;
 }
 
 export interface GradientStop {
@@ -199,6 +209,9 @@ export type Command =
   | { type: "setAnimations"; elementId: Id; animations: Animation[] }
   | { type: "setTextContent"; elementId: Id; content: TextContent }
   | { type: "batch"; commands: Command[] }
+  | { type: "addMemo"; slideId: Id; index?: number | null; memo: Memo }
+  | { type: "updateMemo"; slideId: Id; memo: Memo }
+  | { type: "deleteMemo"; slideId: Id; memoId: Id }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

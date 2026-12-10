@@ -49,6 +49,9 @@ pub struct ExportOptions {
     pub embed_source: bool,
     /// 런타임 JS 포함 여부 (false 면 정적 첫 화면만).
     pub include_runtime: bool,
+    /// 슬라이드 메모를 HTML 주석으로 남길지 (기본 true). false 면 주석도,
+    /// 내장 소스 JSON 의 메모도 모두 뺀다.
+    pub include_memos: bool,
 }
 
 impl Default for ExportOptions {
@@ -56,12 +59,20 @@ impl Default for ExportOptions {
         Self {
             embed_source: true,
             include_runtime: true,
+            include_memos: true,
         }
     }
 }
 
 /// 완전한 단일 HTML 문서를 생성한다.
 pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &ExportOptions) -> String {
+    let stripped;
+    let doc = if opts.include_memos {
+        doc
+    } else {
+        stripped = without_memos(doc);
+        &stripped
+    };
     let mut out = String::with_capacity(16 * 1024);
     let Size { width, height } = doc.meta.size;
     out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
@@ -131,6 +142,7 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
         esc_attr(&background_css(bg))
     );
     out.push('\n');
+    render_memos(out, &slide.memos);
     if let Background::Image { asset_id } = bg
         && let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u)))
     {
@@ -476,6 +488,49 @@ fn align_css(a: TextAlign) -> &'static str {
         TextAlign::Right => "right",
         TextAlign::Justify => "justify",
     }
+}
+
+// ---------- 메모 ----------
+
+fn without_memos(doc: &Presentation) -> Presentation {
+    let mut d = doc.clone();
+    d.slides.iter_mut().for_each(|s| s.memos.clear());
+    d
+}
+
+/// 메모를 `<section>` 맨 앞에 HTML 주석으로. 화면에는 그려지지 않고 소스에서만 보인다.
+fn render_memos(out: &mut String, memos: &[Memo]) {
+    for m in memos {
+        let mut head = format!("sf-memo {}", m.id);
+        if let Some(a) = m.author.as_deref().filter(|a| !a.is_empty()) {
+            let _ = write!(head, " | {a}");
+        }
+        if let Some(t) = m.created_at.as_deref().filter(|t| !t.is_empty()) {
+            let _ = write!(head, " | {t}");
+        }
+        let _ = writeln!(out, "<!-- {}\n{} -->", comment_safe(&head), comment_safe(&m.text));
+    }
+}
+
+/// HTML 주석 안에 넣어도 주석이 일찍 끝나지 않게 한다.
+/// - `--` 는 `- -` 로 벌린다 (`-->`, `--!>`, `<!--` 모두 `--` 를 포함).
+/// - `<` 는 `&lt;` 로 (주석 안의 `<script` 등이 소스 추출·파서를 혼동시키지 않도록).
+/// - 끝이 `-` 이면 공백을 붙인다 (뒤의 ` -->` 와 합쳐지지 않게).
+pub fn comment_safe(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut prev_dash = false;
+    for c in s.chars() {
+        match c {
+            '-' if prev_dash => o.push_str(" -"),
+            '<' => o.push_str("&lt;"),
+            _ => o.push(c),
+        }
+        prev_dash = c == '-';
+    }
+    if o.ends_with('-') {
+        o.push(' ');
+    }
+    o
 }
 
 // ---------- 잉크 ----------
