@@ -164,13 +164,14 @@ SlideFlow 가 쓰는 3D(떠다니는 다면체, 입자 필드, 입체 회전 텍
 
 | | 바이트 |
 |---|---|
-| 본 런타임 JS+CSS (항상) | 32.7 KB / – |
-| fx-base | 8.6 KB / 3.4 KB |
+| 본 런타임 JS+CSS (항상) | 42.9 KB / – |
+| fx-base | 9.1 KB / 3.6 KB |
 | ambient | 12.4 KB / 4.0 KB |
 | scene3d | 5.5 KB / 2.2 KB |
 | motion | 8.1 KB / 2.8 KB |
 | text | 8.0 KB / 3.0 KB |
 | transitions3d | 5.8 KB / 2.2 KB |
-| 효과 모듈 전부 | 48.4 KB / 14.0 KB |
+| 효과 모듈 전부 | 49.0 KB / 14.2 KB |
 
-샘플: `samples/effects-demo.json` (5장, 효과 전부) → 내보낸 HTML 96 KB (소스 JSON 포함). three.js 를 넣었다면 +약 700 KB.
+샘플: `samples/effects-demo.json` (5장, 효과 전부) → 소스 JSON 없이 101 KB, 같은 문서에서 효과만 뺀 것 49 KB.
+three.js 를 넣었다면 +약 700 KB.
