@@ -104,6 +104,11 @@ pub enum Command {
     SetDeckFooter {
         footer: Option<Footer>,
     },
+    /// 슬라이드 상시(앰비언트) 배경 효과 설정 (None 이면 제거).
+    SetSlideAmbient {
+        slide_id: Id,
+        ambient: Option<crate::model::AmbientEffect>,
+    },
 }
 
 impl Command {
@@ -300,6 +305,11 @@ impl Command {
             SetDeckFooter { footer } => {
                 let old = std::mem::replace(&mut doc.footer, footer);
                 SetDeckFooter { footer: old }
+            }
+            SetSlideAmbient { slide_id, ambient } => {
+                let s = slide_mut(doc, &slide_id)?;
+                let old = std::mem::replace(&mut s.ambient, ambient);
+                SetSlideAmbient { slide_id, ambient: old }
             }
         })
     }

@@ -206,6 +206,8 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
                 classes.push("sf-fx-text-shadow");
                 let _ = write!(css, "text-shadow:{}px {}px {}px {};", num(*x), num(*y), num(*blur), color(c));
             }
+            // JS 효과 (runtime/effects): export/effects.rs
+            _ => {}
         }
     }
     let _ = write!(
@@ -744,6 +746,10 @@ fn transition_name(k: TransitionKind) -> &'static str {
         TransitionKind::Fade => "fade",
         TransitionKind::Slide => "slide",
         TransitionKind::Zoom => "zoom",
+        TransitionKind::Morph => "morph",
+        TransitionKind::Cube => "cube",
+        TransitionKind::Flip => "flip",
+        TransitionKind::Tilt => "tilt",
     }
 }
 

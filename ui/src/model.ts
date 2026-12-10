@@ -54,6 +54,8 @@ export interface Slide {
   footer?: Footer;
   /** 슬라이드 메모 (내보낸 HTML 소스에 주석으로만 남는다). 비어 있으면 생략됨 */
   memos?: Memo[];
+  /** 상시(앰비언트) 배경 효과. 없으면 생략됨 */
+  ambient?: AmbientEffect;
 }
 
 export interface Memo {
@@ -74,7 +76,7 @@ export type Background =
   | { type: "linearGradient"; angle: number; stops: GradientStop[] }
   | { type: "image"; assetId: Id };
 
-export type TransitionKind = "none" | "fade" | "slide" | "zoom";
+export type TransitionKind = "none" | "fade" | "slide" | "zoom" | "morph" | "cube" | "flip" | "tilt";
 export type Easing = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
 
 export interface Transition {
@@ -135,7 +137,54 @@ export type Effect =
   | { type: "neon"; color: Color; size: number }
   | { type: "gradientText"; angle: number; stops: GradientStop[] }
   | { type: "textOutline"; color: Color; width: number }
-  | { type: "textShadow"; x: number; y: number; blur: number; color: Color };
+  | { type: "textShadow"; x: number; y: number; blur: number; color: Color }
+  // ---- JS 효과 (runtime/effects) ----
+  | { type: "motion"; kind: MotionKind; speed: number; amount: number; color?: Color }
+  | { type: "textEffect"; kind: TextEffectKind; staggerMs: number; durationMs: number }
+  | { type: "drawOn"; durationMs: number }
+  | { type: "keyframes"; durationMs: number; repeat: boolean; easing: Easing; frames: MotionKeyframe[] }
+  | { type: "motionPath"; points: [number, number][]; durationMs: number; repeat: boolean; autoRotate: boolean; easing: Easing }
+  | { type: "morphKey"; key: string }
+  | { type: "tilt"; maxDeg: number }
+  | { type: "extrude"; depth: number; color: Color; spin: boolean };
+
+export type MotionKind = "float" | "pulse" | "glow" | "spin" | "sway";
+export type TextEffectKind = "split-letters" | "split-words" | "typewriter" | "scramble" | "count-up";
+
+/** 키프레임 하나. offset 0..1, x/y 는 원래 위치 기준 이동량(px), rotate 는 도 */
+export interface MotionKeyframe {
+  offset: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotate: number;
+  opacity: number;
+}
+
+export type AmbientKind =
+  | "gradient"
+  | "aurora"
+  | "mesh"
+  | "dots"
+  | "snow"
+  | "bokeh"
+  | "stars"
+  | "confetti"
+  | "grain"
+  | "shapes3d"
+  | "particles3d";
+
+export interface AmbientEffect {
+  kind: AmbientKind;
+  /** 비어 있으면 종류별 기본 색 */
+  colors: Color[];
+  /** 배속 (1 = 기본) */
+  speed: number;
+  /** 0..1 */
+  density: number;
+  grain?: boolean;
+  parallax?: boolean;
+}
 
 export type AnimPreset =
   | "fade-in"
@@ -268,6 +317,7 @@ export type Command =
   | { type: "deleteMemo"; slideId: Id; memoId: Id }
   | { type: "setSlideFooter"; slideId: Id; footer?: Footer | null }
   | { type: "setDeckFooter"; footer?: Footer | null }
+  | { type: "setSlideAmbient"; slideId: Id; ambient?: AmbientEffect | null }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 
