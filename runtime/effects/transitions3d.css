@@ -1,0 +1,13 @@
+/*!
+ * SlideFlow effects — transitions3d
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ */
+.sf-slide.sf-fx-leaving {
+  visibility: visible;
+  pointer-events: none;
+}
+.sf-slide.sf-fx-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
