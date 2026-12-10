@@ -1,0 +1,15 @@
+# Rust
+/target/
+**/target/
+# Node
+node_modules/
+dist/
+# Tauri
+src-tauri/gen/
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# 내보내기 산출물
+/out/
