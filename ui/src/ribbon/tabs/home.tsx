@@ -86,6 +86,8 @@ export const FONTS = [
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
 const DEFAULT_SIZE = 32;
 const DEFAULT_COLOR = "#111827";
+/** 선택자에서 매번 새 배열을 돌려주면 zustand 가 무한 렌더링하므로 상수 사용 */
+const NO_COLORS: string[] = [];
 
 function textElements(els: Element[]) {
   return els.filter((e) => e.content.type === "text");
@@ -200,7 +202,7 @@ const QUICK_STYLES: { name: string; style: Partial<Style>; color: string }[] = [
 function HomeTab() {
   const sel = useSelectedElements();
   const clipboard = useEditor((s) => s.clipboard);
-  const theme = useEditor((s) => s.doc?.theme.colors ?? []);
+  const theme = useEditor((s) => s.doc?.theme.colors ?? NO_COLORS);
   const has = sel.length > 0;
   const texts = textElements(sel);
   const hasText = texts.length > 0;
