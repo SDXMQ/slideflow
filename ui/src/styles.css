@@ -2105,60 +2105,6 @@ body.format-painter .canvas-viewport {
   align-self: flex-end;
 }
 
-/* 미리 보기 창 */
-.fx-preview-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(0 0 0 / 0.55);
-}
-.fx-preview {
-  display: flex;
-  flex-direction: column;
-  width: min(1100px, 92vw);
-  background: var(--popover-bg);
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.4);
-}
-.fx-preview-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px 6px 12px;
-  font-size: 13px;
-  border-bottom: 1px solid var(--border);
-}
-.fx-preview-hint {
-  flex: 1;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-.fx-preview-body {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  background: #000;
-}
-.fx-preview-body iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-.fx-preview-msg {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ddd;
-  font-size: 13px;
-}
-
 /* 키프레임 창 */
 .fx-pane-empty,
 .fx-pane-note {

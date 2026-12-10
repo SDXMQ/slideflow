@@ -55,7 +55,6 @@ pub fn run() {
             file_commands::export_html,
             commands::add_asset,
             commands::render_show_deck,
-            commands::render_preview,
         ])
         .run(tauri::generate_context!())
         .expect("SlideFlow 실행 중 오류");

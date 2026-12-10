@@ -107,6 +107,8 @@ HTML/JS 라서 가능한 효과. 본 런타임과 같은 MIT. core 내보내기(
 모듈은 본 런타임을 고치지 않고 붙는다: `SlideFlowFx`(fx-base.js) 가 슬라이드·요소 클래스
 (`sf-current` / `sf-leaving` / `sf-pending` / `sf-gone`) 변화를 `MutationObserver` 로 보고 효과를 켜고 끄며,
 전환은 `sf:slidechange` 이벤트를 듣는다.
+에디터(CSP 로 인라인 스크립트 금지)는 같은 파일을 `ui/src/effects/runtime.ts` 로 번들해 싣고, 새로 생긴 `.sf-deck`
+(슬라이드 쇼·캔버스 위 미리 보기)에 `SlideFlowFx.attach(deck)` 를, 덱이 사라지면 `detach(deck)` 를 자동으로 부른다.
 
 | 모듈 | 포함 조건 | 내용 |
 |---|---|---|

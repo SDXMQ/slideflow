@@ -16,6 +16,9 @@
  *                                         opts.afterEntrance: 등장 애니메이션이 끝난 뒤 시작
  *   SlideFlowFx.change(fn)                fn(detail, deckEl, ctx) — 슬라이드가 바뀔 때 (전환 모듈)
  * ctx: { reduced, deck, scale(), pointer }  pointer: 덱 위 마우스 위치 -1..1 ({x, y})
+ *
+ * 내보낸 HTML 은 로드 때 있는 .sf-deck 에 자동으로 붙는다. 나중에 만든 덱(에디터 미리보기)은
+ * SlideFlowFx.attach(deck) / SlideFlowFx.detach(deck) 로 붙이고 뗀다.
  */
 (function (global) {
   'use strict';
@@ -115,15 +118,31 @@
 
     var mo = new MutationObserver(queue);
     mo.observe(deck, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    deck.addEventListener('sf:slidechange', function (e) {
+    function onChange(e) {
       changeMods.forEach(function (fn) {
         try { fn(e.detail, deck, ctx); } catch (err) { warn(err); }
       });
       queue();
-    });
-    deck.__sfFx = { sync: sync, ctx: ctx };
+    }
+    deck.addEventListener('sf:slidechange', onChange);
+    deck.__sfFx = {
+      sync: sync,
+      ctx: ctx,
+      // 덱을 DOM 에서 뗄 때 (에디터 미리보기·슬라이드 쇼 종료) 모든 효과를 멈춘다
+      destroy: function () {
+        mo.disconnect();
+        deck.removeEventListener('sf:slidechange', onChange);
+        while (running.length) stopAt(running.length - 1);
+        decks.splice(decks.indexOf(deck), 1);
+        delete deck.__sfFx;
+      }
+    };
     decks.push(deck);
     sync();
+  }
+
+  function detach(deck) {
+    if (deck && deck.__sfFx) deck.__sfFx.destroy();
   }
 
   function warn(e) {
@@ -232,6 +251,7 @@
     toArray(global.document.querySelectorAll('.sf-deck')).forEach(attach);
   }
   api.attach = attach;
+  api.detach = detach;
   if (global.document) {
     if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', boot);
     else boot();
