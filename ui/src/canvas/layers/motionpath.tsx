@@ -3,6 +3,9 @@ import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
 import { findFx, setSelectionFx } from "../../effects/actions.ts";
 import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
 
+/** 문서가 없을 때 쓰는 고정 크기 (셀렉터가 매번 새 객체를 돌려주지 않게) */
+const DEFAULT_SIZE = { width: 1920, height: 1080 };
+
 /**
  * 이동 경로 레이어.
  * - tool === "motion-path": 선택 요소 중심에서 시작하는 꺾은선을 클릭으로 그린다.
@@ -12,7 +15,7 @@ import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
  */
 function MotionPathLayer({ scale, toStage }: CanvasLayerProps) {
   const tool = useEditor((s) => s.tool);
-  const size = useEditor((s) => s.doc?.meta.size ?? { width: 1920, height: 1080 });
+  const size = useEditor((s) => s.doc?.meta.size ?? DEFAULT_SIZE);
   const sel = useSelectedElements();
   const el = sel.length === 1 ? sel[0] : undefined;
   const [pts, setPts] = useState<[number, number][]>([]);
