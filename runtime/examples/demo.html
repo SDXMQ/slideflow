@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- SlideFlow 런타임 데모. DESIGN.md §2.2 계약대로 core가 내보낼 마크업을 손으로 쓴 것. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlideFlow 런타임 데모</title>
+<link rel="stylesheet" href="../slideflow-runtime.css">
+<style>
+  body { margin: 0; font-family: "Pretendard", "Segoe UI", "Malgun Gothic", sans-serif; }
+  .bg-mesh {
+    background:
+      radial-gradient(40% 50% at 20% 30%, #ff6ec7 0%, transparent 70%),
+      radial-gradient(45% 55% at 80% 25%, #4f8bff 0%, transparent 70%),
+      radial-gradient(50% 60% at 55% 85%, #29e3b5 0%, transparent 70%),
+      #120c2a;
+  }
+  .sf-text { color: #fff; }
+  .title { font-size: 96px; font-weight: 800; letter-spacing: -0.02em; }
+  .body { font-size: 36px; line-height: 1.5; padding: 48px; }
+</style>
+</head>
+<body>
+<div class="sf-deck" data-width="1920" data-height="1080" data-debug>
+  <section class="sf-slide bg-mesh" data-slide-id="s1" data-transition="none">
+    <div class="sf-el sf-text title sf-fx-gradient-text" style="left:160px;top:380px;width:1600px;height:140px;--sf-gradient:linear-gradient(90deg,#fff,#c9b6ff)"
+         data-anim="blur-in" data-anim-trigger="after-previous" data-anim-duration="900">SlideFlow 런타임 데모</div>
+    <div class="sf-el sf-text body" style="left:160px;top:540px;width:1600px;height:140px;padding:0"
+         data-anim="fade-in" data-anim-trigger="after-previous" data-anim-delay="100">→ / Space: 다음 · ← : 이전 · F: 전체 화면</div>
+    <aside class="sf-notes" hidden>첫 슬라이드: 자동 재생 단계(after-previous)만 있음</aside>
+  </section>
+
+  <section class="sf-slide bg-mesh" data-slide-id="s2" data-transition="fade" data-transition-duration="600">
+    <div class="sf-el sf-text title" style="left:160px;top:120px;width:1600px;height:130px">클릭 단계와 트리거</div>
+    <div class="sf-el sf-fx-glass sf-text body" style="left:160px;top:320px;width:500px;height:560px"
+         data-anim="slide-in-up">① on-click<br>슬라이드 인</div>
+    <div class="sf-el sf-fx-glass sf-text body" style="left:710px;top:320px;width:500px;height:560px"
+         data-anim="zoom-in" data-anim-trigger="with-previous" data-anim-delay="150">② with-previous<br>줌 인</div>
+    <div class="sf-el sf-fx-glass sf-text body" style="left:1260px;top:320px;width:500px;height:560px;--sf-glass-blur:40px"
+         data-anim="blur-in" data-anim-trigger="after-previous">③ after-previous<br>블러 인</div>
+  </section>
+
+  <section class="sf-slide bg-mesh" data-slide-id="s3" data-transition="slide" data-transition-duration="700">
+    <div class="sf-el sf-text title sf-fx-neon" style="left:160px;top:200px;width:1600px;height:140px;--sf-neon-color:#ff3fd5"
+         data-anim="typewriter">타이핑 효과와 네온</div>
+    <div class="sf-el sf-fx-glass" style="left:760px;top:520px;width:400px;height:300px" data-anim="pulse"></div>
+    <div class="sf-el sf-fx-glass" style="left:160px;top:520px;width:400px;height:300px" data-anim="fade-out" data-anim-trigger="on-click"></div>
+  </section>
+
+  <section class="sf-slide bg-mesh" data-slide-id="s4" data-transition="zoom">
+    <div class="sf-el sf-text title" style="left:160px;top:470px;width:1600px;height:140px;text-align:center">끝</div>
+  </section>
+</div>
+<script src="../slideflow-runtime.js"></script>
+</body>
+</html>

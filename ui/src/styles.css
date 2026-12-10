@@ -1,0 +1,81 @@
+:root {
+  color-scheme: light dark;
+  font-family:
+    "Pretendard", "Segoe UI", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --workspace-bg: #e7e8ec;
+  --stage-shadow: 0 2px 12px rgb(0 0 0 / 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --workspace-bg: #26272b;
+    --stage-shadow: 0 2px 16px rgb(0 0 0 / 0.5);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  background: var(--workspace-bg);
+}
+
+.stage-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  background: #fff;
+  box-shadow: var(--stage-shadow);
+  overflow: hidden;
+}
+
+.stage-info {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 12px;
+  opacity: 0.6;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* 에디터 캔버스에서는 발표 상태와 무관하게 슬라이드와 모든 요소를 보인다 */
+.stage .sf-slide {
+  visibility: visible;
+}
+.stage .sf-el.sf-pending,
+.stage .sf-el.sf-gone {
+  visibility: visible;
+}
+
+.error-bar {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #fff;
+  background: #b42318;
+}

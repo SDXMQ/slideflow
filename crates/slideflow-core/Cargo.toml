@@ -1,0 +1,18 @@
+[package]
+name = "slideflow-core"
+description = "SlideFlow 문서 모델, 커맨드/Undo, .sflow 저장·로드, HTML 내보내기"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+base64 = "0.22"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+pretty_assertions = "1"

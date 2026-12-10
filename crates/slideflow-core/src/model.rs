@@ -1,0 +1,544 @@
+//! SlideFlow 문서 모델 (`document.json`).
+//!
+//! - 좌표는 스테이지 픽셀(기본 1920x1080) 기준 절대좌표.
+//! - 직렬화: JSON, 필드는 camelCase, 열거형은 `"type"` 태그.
+//! - z-order = `Slide::elements` 배열 순서 (뒤쪽이 위).
+
+use serde::{Deserialize, Serialize};
+
+/// 현재 문서 스키마 버전. 바뀌면 `migrate` 에 변환 단계를 추가한다.
+pub const SCHEMA_VERSION: u32 = 1;
+
+pub type Id = String;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Presentation {
+    pub meta: Meta,
+    #[serde(default)]
+    pub theme: Theme,
+    #[serde(default)]
+    pub assets: Vec<Asset>,
+    pub slides: Vec<Slide>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Meta {
+    pub title: String,
+    pub schema_version: u32,
+    pub size: Size,
+    /// 내부 id 생성용 카운터. `Presentation::next_id` 로만 증가시킨다.
+    #[serde(default)]
+    pub id_counter: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Default for Size {
+    fn default() -> Self {
+        Self { width: 1920, height: 1080 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Theme {
+    pub colors: Vec<Color>,
+    pub fonts: ThemeFonts,
+    pub background: Background,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            colors: vec!["#111827".into(), "#2563eb".into(), "#f59e0b".into(), "#ffffff".into()],
+            fonts: ThemeFonts::default(),
+            background: Background::Solid { color: "#ffffff".into() },
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeFonts {
+    pub heading: FontRef,
+    pub body: FontRef,
+}
+
+impl Default for ThemeFonts {
+    fn default() -> Self {
+        Self {
+            heading: FontRef::pretendard(),
+            body: FontRef::pretendard(),
+        }
+    }
+}
+
+/// 폰트 참조. MVP 정책: CDN 링크 + 시스템 폴백 (DESIGN §6).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FontRef {
+    pub family: String,
+    /// 웹폰트 CSS URL (없으면 시스템 폰트로 간주).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub css_url: Option<String>,
+    /// 폴백 체인, 예: `["Malgun Gothic", "sans-serif"]`.
+    #[serde(default)]
+    pub fallback: Vec<String>,
+}
+
+impl FontRef {
+    pub fn pretendard() -> Self {
+        Self {
+            family: "Pretendard".into(),
+            css_url: Some(
+                "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+                    .into(),
+            ),
+            fallback: vec!["Malgun Gothic".into(), "Apple SD Gothic Neo".into(), "sans-serif".into()],
+        }
+    }
+}
+
+/// CSS 색 문자열 (`#rrggbb`, `#rrggbbaa`, `rgb(...)` 등). 내보낼 때 검증·이스케이프한다.
+pub type Color = String;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Asset {
+    pub id: Id,
+    pub kind: AssetKind,
+    /// `.sflow` ZIP 내부 경로 (예: `assets/img-1.png`).
+    pub path: String,
+    pub mime: String,
+    #[serde(default)]
+    pub hash: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AssetKind {
+    Image,
+    Font,
+    Video,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Slide {
+    pub id: Id,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<Background>,
+    #[serde(default)]
+    pub transition: Transition,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub elements: Vec<Element>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Background {
+    Solid { color: Color },
+    LinearGradient { angle: f32, stops: Vec<GradientStop> },
+    Image { asset_id: Id },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradientStop {
+    pub color: Color,
+    /// 0.0 ~ 1.0
+    pub offset: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Transition {
+    pub kind: TransitionKind,
+    pub duration_ms: u32,
+    #[serde(default)]
+    pub easing: Easing,
+}
+
+impl Default for Transition {
+    fn default() -> Self {
+        Self {
+            kind: TransitionKind::None,
+            duration_ms: 500,
+            easing: Easing::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TransitionKind {
+    None,
+    Fade,
+    Slide,
+    Zoom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Easing {
+    Linear,
+    Ease,
+    EaseIn,
+    #[default]
+    EaseOut,
+    EaseInOut,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Element {
+    pub id: Id,
+    pub frame: Frame,
+    #[serde(default)]
+    pub style: Style,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub animations: Vec<Animation>,
+    pub content: Content,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Frame {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    /// 도(degree), 시계 방향.
+    #[serde(default)]
+    pub rotation: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Style {
+    #[serde(default)]
+    pub fill: Fill,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border: Option<Border>,
+    #[serde(default)]
+    pub radius: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<Shadow>,
+    pub opacity: f32,
+    #[serde(default)]
+    pub blur: f32,
+    #[serde(default)]
+    pub backdrop_blur: f32,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            fill: Fill::None,
+            border: None,
+            radius: 0.0,
+            shadow: None,
+            opacity: 1.0,
+            blur: 0.0,
+            backdrop_blur: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Fill {
+    #[default]
+    None,
+    Solid {
+        color: Color,
+    },
+    LinearGradient {
+        angle: f32,
+        stops: Vec<GradientStop>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Border {
+    pub width: f32,
+    pub color: Color,
+    #[serde(default)]
+    pub style: BorderStyle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BorderStyle {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shadow {
+    pub x: f32,
+    pub y: f32,
+    pub blur: f32,
+    #[serde(default)]
+    pub spread: f32,
+    pub color: Color,
+}
+
+/// HTML 전용 효과 프리셋. 런타임 CSS의 `sf-fx-*` 클래스와 `--sf-*` 변수로 내보낸다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Effect {
+    Glass {
+        tint: Color,
+        blur: f32,
+    },
+    /// `size`: 글로우 반경(px).
+    Neon {
+        color: Color,
+        size: f32,
+    },
+    GradientText {
+        angle: f32,
+        stops: Vec<GradientStop>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Animation {
+    pub preset: AnimPreset,
+    pub trigger: AnimTrigger,
+    #[serde(default)]
+    pub delay_ms: u32,
+    pub duration_ms: u32,
+    #[serde(default)]
+    pub easing: Easing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnimPreset {
+    FadeIn,
+    SlideInLeft,
+    SlideInRight,
+    SlideInUp,
+    SlideInDown,
+    ZoomIn,
+    BlurIn,
+    Typewriter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnimTrigger {
+    OnClick,
+    WithPrevious,
+    AfterPrevious,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Content {
+    Text(TextContent),
+    Shape {
+        shape: ShapeKind,
+    },
+    Image {
+        asset_id: Id,
+        #[serde(default)]
+        alt: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShapeKind {
+    Rect,
+    Ellipse,
+}
+
+/// 스키마화된 리치텍스트 (Tiptap JSON 의 허용 하위집합에서 변환).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextContent {
+    pub paragraphs: Vec<Paragraph>,
+    #[serde(default)]
+    pub vertical_align: VerticalAlign,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VerticalAlign {
+    #[default]
+    Top,
+    Middle,
+    Bottom,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Paragraph {
+    pub runs: Vec<Run>,
+    #[serde(default)]
+    pub align: TextAlign,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<ListKind>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ListKind {
+    Bullet,
+    Ordered,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Run {
+    pub text: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bold: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub italic: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub underline: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// px
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+}
+
+impl Run {
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            ..Default::default()
+        }
+    }
+}
+
+impl Presentation {
+    /// 빈 슬라이드 1장짜리 새 문서.
+    pub fn new(title: impl Into<String>) -> Self {
+        let mut p = Self {
+            meta: Meta {
+                title: title.into(),
+                schema_version: SCHEMA_VERSION,
+                size: Size::default(),
+                id_counter: 0,
+            },
+            theme: Theme::default(),
+            assets: vec![],
+            slides: vec![],
+        };
+        let id = p.next_id("s");
+        p.slides.push(Slide::new(id));
+        p
+    }
+
+    /// 문서 안에서 유일한 id 생성 (`s1`, `e2` ...).
+    pub fn next_id(&mut self, prefix: &str) -> Id {
+        self.meta.id_counter += 1;
+        format!("{prefix}{}", self.meta.id_counter)
+    }
+
+    pub fn slide(&self, id: &str) -> Option<&Slide> {
+        self.slides.iter().find(|s| s.id == id)
+    }
+
+    pub fn slide_mut(&mut self, id: &str) -> Option<&mut Slide> {
+        self.slides.iter_mut().find(|s| s.id == id)
+    }
+
+    pub fn slide_index(&self, id: &str) -> Option<usize> {
+        self.slides.iter().position(|s| s.id == id)
+    }
+
+    /// 요소가 속한 (슬라이드 인덱스, 요소 인덱스).
+    pub fn locate_element(&self, el_id: &str) -> Option<(usize, usize)> {
+        self.slides
+            .iter()
+            .enumerate()
+            .find_map(|(si, s)| s.elements.iter().position(|e| e.id == el_id).map(|ei| (si, ei)))
+    }
+
+    pub fn element(&self, el_id: &str) -> Option<&Element> {
+        self.locate_element(el_id).map(|(s, e)| &self.slides[s].elements[e])
+    }
+
+    pub fn element_mut(&mut self, el_id: &str) -> Option<&mut Element> {
+        self.locate_element(el_id).map(move |(s, e)| &mut self.slides[s].elements[e])
+    }
+
+    pub fn asset(&self, id: &str) -> Option<&Asset> {
+        self.assets.iter().find(|a| a.id == id)
+    }
+
+    pub fn to_json(&self) -> serde_json::Result<String> {
+        serde_json::to_string_pretty(self)
+    }
+
+    /// JSON 을 읽고 필요하면 스키마 마이그레이션.
+    pub fn from_json(json: &str) -> crate::Result<Self> {
+        let value: serde_json::Value = serde_json::from_str(json)?;
+        let value = migrate(value)?;
+        Ok(serde_json::from_value(value)?)
+    }
+}
+
+impl Slide {
+    pub fn new(id: Id) -> Self {
+        Self {
+            id,
+            background: None,
+            transition: Transition::default(),
+            notes: String::new(),
+            elements: vec![],
+        }
+    }
+}
+
+/// 스키마 마이그레이션. 현재는 v1 만 존재하므로 버전 검사만 한다.
+fn migrate(value: serde_json::Value) -> crate::Result<serde_json::Value> {
+    let version = value
+        .pointer("/meta/schemaVersion")
+        .and_then(|v| v.as_u64())
+        .ok_or(crate::Error::Invalid("meta.schemaVersion 없음".into()))?;
+    match version {
+        v if v == SCHEMA_VERSION as u64 => Ok(value),
+        v if v > SCHEMA_VERSION as u64 => Err(crate::Error::UnsupportedVersion(v as u32)),
+        v => Err(crate::Error::Invalid(format!("알 수 없는 스키마 버전 {v}"))),
+    }
+}

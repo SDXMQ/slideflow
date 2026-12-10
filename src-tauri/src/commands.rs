@@ -1,0 +1,90 @@
+//! 프런트엔드에서 호출하는 IPC 명령. 에러는 코어의 한국어 메시지를 문자열로 넘긴다.
+
+use serde::Serialize;
+use slideflow_core::export::html::{DataUriResolver, RUNTIME_CSS, render_slide_fragment};
+use slideflow_core::{Command, Editor, Presentation};
+use tauri::State;
+
+use crate::AppState;
+
+type IpcResult<T> = Result<T, String>;
+
+#[derive(Serialize)]
+pub struct AppInfo {
+    name: &'static str,
+    version: &'static str,
+}
+
+/// Undo/Redo 버튼과 저장 표시에 쓰는 편집기 상태.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorStatus {
+    can_undo: bool,
+    can_redo: bool,
+    dirty: bool,
+}
+
+impl EditorStatus {
+    fn of(editor: &Editor) -> Self {
+        Self {
+            can_undo: editor.can_undo(),
+            can_redo: editor.can_redo(),
+            dirty: editor.is_dirty(),
+        }
+    }
+}
+
+fn editor<'a>(state: &'a State<'_, AppState>) -> IpcResult<std::sync::MutexGuard<'a, Editor>> {
+    state.editor.lock().map_err(|_| "편집기 상태 잠금 실패".to_string())
+}
+
+#[tauri::command]
+pub fn app_info() -> AppInfo {
+    AppInfo {
+        name: "SlideFlow",
+        version: env!("CARGO_PKG_VERSION"),
+    }
+}
+
+/// 현재 문서 전체 (JSON).
+#[tauri::command]
+pub fn get_document(state: State<'_, AppState>) -> IpcResult<Presentation> {
+    Ok(editor(&state)?.doc().clone())
+}
+
+/// 커맨드 1회 커밋 → Undo 1단계 (DESIGN.md §3 pointerup 커밋).
+#[tauri::command]
+pub fn apply_command(state: State<'_, AppState>, command: Command) -> IpcResult<EditorStatus> {
+    let mut ed = editor(&state)?;
+    ed.apply(command).map_err(|e| e.to_string())?;
+    Ok(EditorStatus::of(&ed))
+}
+
+#[tauri::command]
+pub fn undo(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
+    let mut ed = editor(&state)?;
+    ed.undo();
+    Ok(EditorStatus::of(&ed))
+}
+
+#[tauri::command]
+pub fn redo(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
+    let mut ed = editor(&state)?;
+    ed.redo();
+    Ok(EditorStatus::of(&ed))
+}
+
+/// 내보내기와 같은 마크업의 슬라이드 조각. 캔버스가 innerHTML로 그린다.
+#[tauri::command]
+pub fn render_slide(state: State<'_, AppState>, slide_id: String) -> IpcResult<String> {
+    let ed = editor(&state)?;
+    let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
+    render_slide_fragment(ed.doc(), &slide_id, &DataUriResolver(&*assets))
+        .ok_or_else(|| format!("슬라이드를 찾을 수 없음: {slide_id}"))
+}
+
+/// 캔버스에 주입할 런타임 CSS (내보낸 HTML과 동일 렌더링).
+#[tauri::command]
+pub fn runtime_css() -> &'static str {
+    RUNTIME_CSS
+}

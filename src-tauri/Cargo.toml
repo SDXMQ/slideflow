@@ -1,0 +1,22 @@
+[package]
+name = "slideflow-app"
+description = "SlideFlow 데스크톱 셸 (Tauri 2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+# 바이너리와 이름이 겹치지 않도록 _lib 접미사 (Windows에서 cargo 버그 회피)
+name = "slideflow_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+slideflow-core = { workspace = true }

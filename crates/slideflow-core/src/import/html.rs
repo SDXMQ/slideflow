@@ -1,0 +1,57 @@
+//! 내보낸 단일 HTML 에서 문서 복원 (왕복 편집).
+//!
+//! 내장된 `<script id="slideflow-source">` 의 JSON 으로 문서를 복원하고,
+//! `data-asset-id` 가 붙은 `<img src="data:...">` 에서 에셋 바이트를 되찾는다.
+//! 주의: 내보낼 때 최적화(리사이즈/WebP)된 이미지는 원본 해상도로 복구되지 않는다
+//! (무손실 원본은 `.sflow`, DESIGN §5).
+
+use base64::Engine as _;
+
+use crate::assets::MemoryAssets;
+use crate::export::html::SOURCE_SCRIPT_ID;
+use crate::model::Presentation;
+use crate::{Error, Result};
+
+/// HTML 에서 소스 JSON 문자열만 추출.
+pub fn extract_source(html: &str) -> Option<&str> {
+    let marker = format!("id=\"{SOURCE_SCRIPT_ID}\"");
+    let at = html.find(&marker)?;
+    let start = at + html[at..].find('>')? + 1;
+    let end = start + html[start..].find("</script>")?;
+    Some(html[start..end].trim())
+}
+
+/// HTML 에서 문서와 에셋 복원.
+pub fn import(html: &str) -> Result<(Presentation, MemoryAssets)> {
+    let json = extract_source(html).ok_or_else(|| Error::Invalid("SlideFlow 소스가 내장된 HTML 이 아님".into()))?;
+    let doc = Presentation::from_json(json)?;
+    let mut assets = MemoryAssets::default();
+    for asset in &doc.assets {
+        if let Some(bytes) = find_asset_data(html, &asset.id) {
+            assets.insert(asset.path.clone(), bytes);
+        }
+    }
+    Ok((doc, assets))
+}
+
+/// `data-asset-id="<id>"` 가 있는 태그의 `src="data:...;base64,..."` 디코드.
+fn find_asset_data(html: &str, asset_id: &str) -> Option<Vec<u8>> {
+    let needle = format!("data-asset-id=\"{}\"", crate::export::html::esc_attr(asset_id));
+    let mut from = 0;
+    while let Some(rel) = html[from..].find(&needle) {
+        let at = from + rel;
+        let tag_start = html[..at].rfind('<')?;
+        let tag_end = at + html[at..].find('>')?;
+        let tag = &html[tag_start..tag_end];
+        if let Some(s) = tag.find("src=\"data:") {
+            let v = &tag[s + 5..];
+            let v = &v[..v.find('"')?];
+            let b64 = &v[v.find(";base64,")? + 8..];
+            if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64) {
+                return Some(bytes);
+            }
+        }
+        from = tag_end;
+    }
+    None
+}

@@ -1,0 +1,392 @@
+{
+  "meta": {
+    "title": "SlideFlow 데모",
+    "schemaVersion": 1,
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "idCounter": 8
+  },
+  "theme": {
+    "colors": [
+      "#111827",
+      "#2563eb",
+      "#f59e0b",
+      "#ffffff"
+    ],
+    "fonts": {
+      "heading": {
+        "family": "Pretendard",
+        "cssUrl": "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+        "fallback": [
+          "Malgun Gothic",
+          "Apple SD Gothic Neo",
+          "sans-serif"
+        ]
+      },
+      "body": {
+        "family": "Pretendard",
+        "cssUrl": "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+        "fallback": [
+          "Malgun Gothic",
+          "Apple SD Gothic Neo",
+          "sans-serif"
+        ]
+      }
+    },
+    "background": {
+      "type": "solid",
+      "color": "#ffffff"
+    }
+  },
+  "assets": [],
+  "slides": [
+    {
+      "id": "s1",
+      "background": {
+        "type": "linearGradient",
+        "angle": 135.0,
+        "stops": [
+          {
+            "color": "#0f172a",
+            "offset": 0.0
+          },
+          {
+            "color": "#4338ca",
+            "offset": 1.0
+          }
+        ]
+      },
+      "transition": {
+        "kind": "none",
+        "durationMs": 500,
+        "easing": "ease-out"
+      },
+      "notes": "첫 슬라이드: SlideFlow 소개",
+      "elements": [
+        {
+          "id": "e3",
+          "frame": {
+            "x": 1240.0,
+            "y": 120.0,
+            "w": 520.0,
+            "h": 520.0,
+            "rotation": 0.0
+          },
+          "style": {
+            "fill": {
+              "type": "linearGradient",
+              "angle": 45.0,
+              "stops": [
+                {
+                  "color": "#f472b6",
+                  "offset": 0.0
+                },
+                {
+                  "color": "#f59e0b",
+                  "offset": 1.0
+                }
+              ]
+            },
+            "radius": 0.0,
+            "opacity": 0.8,
+            "blur": 60.0,
+            "backdropBlur": 0.0
+          },
+          "effects": [],
+          "animations": [],
+          "content": {
+            "type": "shape",
+            "shape": "ellipse"
+          }
+        },
+        {
+          "id": "e4",
+          "frame": {
+            "x": 160.0,
+            "y": 300.0,
+            "w": 1100.0,
+            "h": 480.0,
+            "rotation": 0.0
+          },
+          "style": {
+            "fill": {
+              "type": "none"
+            },
+            "border": {
+              "width": 1.0,
+              "color": "rgba(255,255,255,0.35)",
+              "style": "solid"
+            },
+            "radius": 32.0,
+            "opacity": 1.0,
+            "blur": 0.0,
+            "backdropBlur": 0.0
+          },
+          "effects": [
+            {
+              "type": "glass",
+              "tint": "rgba(255,255,255,0.12)",
+              "blur": 24.0
+            }
+          ],
+          "animations": [
+            {
+              "preset": "zoom-in",
+              "trigger": "after-previous",
+              "delayMs": 0,
+              "durationMs": 700,
+              "easing": "ease-out"
+            }
+          ],
+          "content": {
+            "type": "shape",
+            "shape": "rect"
+          }
+        },
+        {
+          "id": "e5",
+          "frame": {
+            "x": 220.0,
+            "y": 360.0,
+            "w": 980.0,
+            "h": 200.0,
+            "rotation": 0.0
+          },
+          "style": {
+            "fill": {
+              "type": "none"
+            },
+            "radius": 0.0,
+            "opacity": 1.0,
+            "blur": 0.0,
+            "backdropBlur": 0.0
+          },
+          "effects": [
+            {
+              "type": "gradientText",
+              "angle": 90.0,
+              "stops": [
+                {
+                  "color": "#ffffff",
+                  "offset": 0.0
+                },
+                {
+                  "color": "#a5b4fc",
+                  "offset": 1.0
+                }
+              ]
+            }
+          ],
+          "animations": [
+            {
+              "preset": "slide-in-up",
+              "trigger": "after-previous",
+              "delayMs": 100,
+              "durationMs": 700,
+              "easing": "ease-out"
+            }
+          ],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "SlideFlow",
+                    "bold": true,
+                    "color": "#ffffff",
+                    "size": 140.0
+                  }
+                ],
+                "align": "left"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "id": "e6",
+          "frame": {
+            "x": 220.0,
+            "y": 580.0,
+            "w": 980.0,
+            "h": 140.0,
+            "rotation": 0.0
+          },
+          "style": {
+            "fill": {
+              "type": "none"
+            },
+            "radius": 0.0,
+            "opacity": 1.0,
+            "blur": 0.0,
+            "backdropBlur": 0.0
+          },
+          "effects": [],
+          "animations": [
+            {
+              "preset": "fade-in",
+              "trigger": "on-click",
+              "delayMs": 0,
+              "durationMs": 700,
+              "easing": "ease-out"
+            }
+          ],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "드래그 앤 드롭으로 만들고, ",
+                    "color": "#e0e7ff",
+                    "size": 44.0
+                  },
+                  {
+                    "text": "HTML로 내보내기",
+                    "bold": true,
+                    "color": "#fde68a",
+                    "size": 44.0
+                  }
+                ],
+                "align": "left"
+              }
+            ],
+            "verticalAlign": "top"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "background": {
+        "type": "solid",
+        "color": "#f8fafc"
+      },
+      "transition": {
+        "kind": "slide",
+        "durationMs": 600,
+        "easing": "ease-in-out"
+      },
+      "notes": "",
+      "elements": [
+        {
+          "id": "e7",
+          "frame": {
+            "x": 160.0,
+            "y": 120.0,
+            "w": 1600.0,
+            "h": 160.0,
+            "rotation": 0.0
+          },
+          "style": {
+            "fill": {
+              "type": "none"
+            },
+            "radius": 0.0,
+            "opacity": 1.0,
+            "blur": 0.0,
+            "backdropBlur": 0.0
+          },
+          "effects": [],
+          "animations": [],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "쉬운 애니메이션",
+                    "bold": true,
+                    "color": "#0f172a",
+                    "size": 88.0
+                  }
+                ],
+                "align": "left"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "id": "e8",
+          "frame": {
+            "x": 160.0,
+            "y": 320.0,
+            "w": 1600.0,
+            "h": 600.0,
+            "rotation": 0.0
+          },
+          "style": {
+            "fill": {
+              "type": "solid",
+              "color": "#ffffff"
+            },
+            "radius": 24.0,
+            "shadow": {
+              "x": 0.0,
+              "y": 20.0,
+              "blur": 60.0,
+              "spread": 0.0,
+              "color": "rgba(15,23,42,0.15)"
+            },
+            "opacity": 1.0,
+            "blur": 0.0,
+            "backdropBlur": 0.0
+          },
+          "effects": [],
+          "animations": [
+            {
+              "preset": "blur-in",
+              "trigger": "on-click",
+              "delayMs": 0,
+              "durationMs": 700,
+              "easing": "ease-out"
+            }
+          ],
+          "content": {
+            "type": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "클릭 시 / 이전과 함께 / 이전 후 트리거",
+                    "color": "#334155",
+                    "size": 48.0
+                  }
+                ],
+                "align": "left",
+                "list": "bullet"
+              },
+              {
+                "runs": [
+                  {
+                    "text": "프리셋: 페이드, 슬라이드 인, 줌, 블러 인, 타이핑",
+                    "color": "#334155",
+                    "size": 48.0
+                  }
+                ],
+                "align": "left",
+                "list": "bullet"
+              },
+              {
+                "runs": [
+                  {
+                    "text": "글래스·네온·그라디언트 텍스트 효과",
+                    "color": "#334155",
+                    "size": 48.0
+                  }
+                ],
+                "align": "left",
+                "list": "bullet"
+              }
+            ],
+            "verticalAlign": "middle"
+          }
+        }
+      ]
+    }
+  ]
+}
