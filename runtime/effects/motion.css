@@ -1,0 +1,65 @@
+/*!
+ * SlideFlow effects — motion
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 SlideFlow contributors. See runtime/LICENSE.
+ *
+ * 개별 변환 속성(translate/scale/rotate)만 써서 요소의 transform(회전·등장 애니메이션)과 겹치지 않는다.
+ */
+.sf-slide.sf-fx-3d {
+  perspective: 1800px;
+}
+.sf-fx-m-float {
+  animation: sf-fx-float calc(4s / var(--sf-fx-speed, 1)) ease-in-out infinite alternate;
+}
+@keyframes sf-fx-float {
+  from { translate: 0 calc(var(--sf-fx-amount, 0.5) * -24px); }
+  to { translate: 0 calc(var(--sf-fx-amount, 0.5) * 24px); }
+}
+.sf-fx-m-pulse {
+  animation: sf-fx-pulse calc(1.8s / var(--sf-fx-speed, 1)) ease-in-out infinite;
+}
+@keyframes sf-fx-pulse {
+  0%, 100% { scale: 1; }
+  50% { scale: calc(1 + var(--sf-fx-amount, 0.5) * 0.12); }
+}
+.sf-fx-m-glow {
+  animation: sf-fx-glow calc(2.4s / var(--sf-fx-speed, 1)) ease-in-out infinite;
+}
+@keyframes sf-fx-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 calc(var(--sf-fx-amount, 0.5) * 40px) var(--sf-fx-color, rgba(120, 200, 255, 0.9))); }
+}
+.sf-fx-m-spin {
+  animation: sf-fx-spin calc(12s / var(--sf-fx-speed, 1)) linear infinite;
+}
+@keyframes sf-fx-spin {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+.sf-fx-m-sway {
+  animation: sf-fx-sway calc(3s / var(--sf-fx-speed, 1)) ease-in-out infinite alternate;
+}
+@keyframes sf-fx-sway {
+  from { rotate: calc(var(--sf-fx-amount, 0.5) * -10deg); }
+  to { rotate: calc(var(--sf-fx-amount, 0.5) * 10deg); }
+}
+.sf-fx-extrude-spin {
+  animation: sf-fx-extrude-spin 6s ease-in-out infinite alternate;
+}
+@keyframes sf-fx-extrude-spin {
+  from { rotate: y -28deg; }
+  to { rotate: y 28deg; }
+}
+[data-fx-tilt] {
+  transform-style: preserve-3d;
+}
+.sf-slide:not(.sf-current):not(.sf-leaving) [class*="sf-fx-m-"],
+.sf-slide:not(.sf-current):not(.sf-leaving) .sf-fx-extrude-spin {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="sf-fx-m-"],
+  .sf-fx-extrude-spin {
+    animation: none !important;
+  }
+}
