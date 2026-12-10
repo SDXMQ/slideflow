@@ -47,6 +47,9 @@ export interface EditorState {
 
   /** 내부 클립보드 (요소 복사/붙여넣기) */
   clipboard: Element[];
+
+  /** 현재 문서 파일 정보 (editor/file.ts) */
+  fileInfo: { path: string | null; fromHtml: boolean };
 }
 
 export interface EditorActions {
@@ -97,6 +100,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   showGuides: true,
   show: null,
   clipboard: [],
+  fileInfo: { path: null, fromHtml: false },
 
   refresh: async () => {
     if (!hasBackend) return;

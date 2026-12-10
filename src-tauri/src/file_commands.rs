@@ -1,0 +1,124 @@
+//! 파일 IPC: 새로 만들기 / 열기(.sflow, 내보낸 .html) / 저장(.sflow) / HTML 내보내기.
+//! 경로는 프런트가 파일 대화상자(tauri-plugin-dialog)로 고른 것을 받는다.
+
+use std::fs::File;
+use std::io::BufWriter;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use slideflow_core::export::html::{DataUriResolver, ExportOptions, render_deck};
+use slideflow_core::format::sflow;
+use slideflow_core::import::html as html_import;
+use slideflow_core::{MemoryAssets, Presentation};
+use tauri::State;
+
+use crate::AppState;
+
+type IpcResult<T> = Result<T, String>;
+
+/// 현재 문서의 파일 정보.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileInfo {
+    /// 저장된 .sflow 경로 (없으면 아직 저장 안 함)
+    path: Option<String>,
+    /// HTML 에서 연 문서면 true (이미지가 압축본일 수 있음, DESIGN §5)
+    from_html: bool,
+}
+
+fn lock<T>(m: &std::sync::Mutex<T>) -> IpcResult<std::sync::MutexGuard<'_, T>> {
+    m.lock().map_err(|_| "상태 잠금 실패".to_string())
+}
+
+fn info(state: &AppState) -> IpcResult<FileInfo> {
+    let file = lock(&state.file)?;
+    Ok(FileInfo {
+        path: file.path.as_ref().map(|p| p.display().to_string()),
+        from_html: file.from_html,
+    })
+}
+
+fn replace(state: &AppState, doc: Presentation, assets: MemoryAssets, path: Option<PathBuf>, from_html: bool) -> IpcResult<()> {
+    lock(&state.editor)?.replace_doc(doc);
+    *lock(&state.assets)? = assets;
+    let mut file = lock(&state.file)?;
+    file.path = path;
+    file.from_html = from_html;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn file_info(state: State<'_, AppState>) -> IpcResult<FileInfo> {
+    info(&state)
+}
+
+#[tauri::command]
+pub fn new_document(state: State<'_, AppState>) -> IpcResult<FileInfo> {
+    replace(&state, Presentation::new("제목 없는 프레젠테이션"), MemoryAssets::default(), None, false)?;
+    info(&state)
+}
+
+/// `.sflow` 또는 SlideFlow 가 내보낸 `.html` 열기.
+#[tauri::command]
+pub fn open_document(state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
+    let p = PathBuf::from(&path);
+    let is_html = matches!(ext(&p).as_deref(), Some("html" | "htm"));
+    if is_html {
+        let text = std::fs::read_to_string(&p).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
+        let (doc, assets) = html_import::import(&text).map_err(|e| e.to_string())?;
+        // HTML 원본에 덮어쓰지 않도록 저장 경로는 비워 둔다 (다음 저장 때 .sflow 경로를 묻는다).
+        replace(&state, doc, assets, None, true)?;
+    } else {
+        let f = File::open(&p).map_err(|e| format!("파일을 열 수 없음: {e}"))?;
+        let (doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
+        replace(&state, doc, assets, Some(p), false)?;
+    }
+    info(&state)
+}
+
+/// `.sflow` 저장. path 가 없으면 마지막 경로에 저장, 그것도 없으면 "NO_PATH" 오류.
+#[tauri::command]
+pub fn save_document(state: State<'_, AppState>, path: Option<String>) -> IpcResult<FileInfo> {
+    let target = match path {
+        Some(p) => with_ext(PathBuf::from(p), sflow::EXTENSION),
+        None => lock(&state.file)?.path.clone().ok_or("NO_PATH")?,
+    };
+    {
+        let mut ed = lock(&state.editor)?;
+        let assets = lock(&state.assets)?;
+        // 임시 파일에 쓰고 바꿔치기: 저장 중 실패해도 기존 파일이 깨지지 않게.
+        let tmp = target.with_extension("sflow.tmp");
+        let f = File::create(&tmp).map_err(|e| format!("파일을 만들 수 없음: {e}"))?;
+        sflow::save(BufWriter::new(f), ed.doc(), &*assets).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            e.to_string()
+        })?;
+        std::fs::rename(&tmp, &target).map_err(|e| format!("저장 실패: {e}"))?;
+        ed.mark_saved();
+    }
+    {
+        let mut file = lock(&state.file)?;
+        file.path = Some(target);
+        file.from_html = false;
+    }
+    info(&state)
+}
+
+/// 단일 HTML 내보내기 (소스 JSON·런타임 포함).
+#[tauri::command]
+pub fn export_html(state: State<'_, AppState>, path: String) -> IpcResult<String> {
+    let target = with_ext(PathBuf::from(path), "html");
+    let ed = lock(&state.editor)?;
+    let assets = lock(&state.assets)?;
+    let html = render_deck(ed.doc(), &DataUriResolver(&*assets), &ExportOptions::default());
+    std::fs::write(&target, html).map_err(|e| format!("내보내기 실패: {e}"))?;
+    Ok(target.display().to_string())
+}
+
+fn ext(p: &Path) -> Option<String> {
+    p.extension().map(|e| e.to_string_lossy().to_lowercase())
+}
+
+fn with_ext(p: PathBuf, want: &str) -> PathBuf {
+    if ext(&p).as_deref() == Some(want) { p } else { p.with_extension(want) }
+}

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { toggleRunMark, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
-import { saveDocument } from "./file.ts";
+import { newDocument, openDocument, saveDocument } from "./file.ts";
 import { editor } from "./store.ts";
 
 /**
@@ -26,6 +26,16 @@ export function useGlobalShortcuts() {
       if (ctrl && key === "s") {
         e.preventDefault();
         saveDocument();
+        return;
+      }
+      if (ctrl && key === "o") {
+        e.preventDefault();
+        openDocument();
+        return;
+      }
+      if (ctrl && key === "n" && !e.shiftKey) {
+        e.preventDefault();
+        newDocument();
         return;
       }
       if (typing) return;

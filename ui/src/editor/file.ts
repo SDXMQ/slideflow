@@ -1,9 +1,93 @@
-import { editor } from "./store.ts";
+import { invoke } from "@tauri-apps/api/core";
+import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { hasBackend } from "../ipc.ts";
+import { editor, useEditor } from "./store.ts";
 
-/**
- * 파일 동작 (저장/열기/내보내기). 파일 탭 단계에서 코어 .sflow 저장과
- * 파일 대화상자로 연결한다. 지금은 안내만 표시한다.
- */
-export async function saveDocument() {
-  editor().setError("저장 기능은 곧 연결됩니다 (파일 탭).");
+/** 파일 동작 (저장/열기/내보내기). 경로는 파일 대화상자로 고르고, 읽기·쓰기는 코어가 한다. */
+
+export interface FileInfo {
+  path: string | null;
+  fromHtml: boolean;
+}
+
+const SFLOW = { name: "SlideFlow 프레젠테이션", extensions: ["sflow"] };
+const HTML = { name: "HTML 프레젠테이션", extensions: ["html", "htm"] };
+
+function setInfo(info: FileInfo) {
+  useEditor.setState({ fileInfo: info });
+}
+
+async function afterLoad(info: FileInfo) {
+  setInfo(info);
+  useEditor.setState({ currentSlideId: null, selection: [], editingTextId: null });
+  await editor().refresh();
+  if (info.fromHtml) editor().setError("HTML에서 연 문서입니다. 이미지가 원본 해상도가 아닐 수 있으니 프로젝트 파일(.sflow)로 저장하세요.");
+}
+
+/** 저장되지 않은 변경이 있으면 버릴지 묻는다. 계속해도 되면 true */
+async function confirmDiscard(): Promise<boolean> {
+  if (!editor().status.dirty) return true;
+  return ask("저장하지 않은 변경 사항이 있습니다. 버리고 계속할까요?", { title: "SlideFlow", kind: "warning", okLabel: "버리기", cancelLabel: "취소" });
+}
+
+export async function loadFileInfo() {
+  if (hasBackend) setInfo(await invoke<FileInfo>("file_info"));
+}
+
+export async function newDocument() {
+  if (!hasBackend || !(await confirmDiscard())) return;
+  await afterLoad(await invoke<FileInfo>("new_document"));
+}
+
+export async function openDocument() {
+  if (!hasBackend || !(await confirmDiscard())) return;
+  const path = await open({ multiple: false, directory: false, filters: [{ name: "SlideFlow 파일", extensions: ["sflow", "html", "htm"] }, SFLOW, HTML] });
+  if (typeof path !== "string") return;
+  try {
+    await afterLoad(await invoke<FileInfo>("open_document", { path }));
+  } catch (e) {
+    editor().setError(String(e));
+  }
+}
+
+/** 저장 (경로가 없으면 다른 이름으로 저장). 성공하면 true */
+export async function saveDocument(): Promise<boolean> {
+  if (!hasBackend) return false;
+  try {
+    setInfo(await invoke<FileInfo>("save_document", { path: null }));
+    await editor().refresh();
+    return true;
+  } catch (e) {
+    if (String(e).includes("NO_PATH")) return saveDocumentAs();
+    editor().setError(String(e));
+    return false;
+  }
+}
+
+export async function saveDocumentAs(): Promise<boolean> {
+  if (!hasBackend) return false;
+  const title = editor().doc?.meta.title ?? "프레젠테이션";
+  const path = await save({ defaultPath: `${title}.sflow`, filters: [SFLOW] });
+  if (!path) return false;
+  try {
+    setInfo(await invoke<FileInfo>("save_document", { path }));
+    await editor().refresh();
+    return true;
+  } catch (e) {
+    editor().setError(String(e));
+    return false;
+  }
+}
+
+export async function exportHtml(): Promise<string | null> {
+  if (!hasBackend) return null;
+  const title = editor().doc?.meta.title ?? "프레젠테이션";
+  const path = await save({ defaultPath: `${title}.html`, filters: [HTML] });
+  if (!path) return null;
+  try {
+    return await invoke<string>("export_html", { path });
+  } catch (e) {
+    editor().setError(String(e));
+    return null;
+  }
 }

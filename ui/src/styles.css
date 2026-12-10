@@ -1031,3 +1031,109 @@ body.format-painter .hitbox,
 body.format-painter .canvas-viewport {
   cursor: copy;
 }
+
+/* ---------- 파일 탭 (백스테이지) ---------- */
+.bs-nav {
+  width: 220px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px;
+  background: var(--accent);
+  color: #fff;
+}
+.bs-back {
+  align-self: flex-start;
+  margin: 0 0 12px 4px;
+  border: 0;
+  border-radius: 50%;
+  padding: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.bs-back:hover,
+.bs-item:hover {
+  background: rgb(255 255 255 / 0.15);
+}
+.bs-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+}
+.bs-item.is-active {
+  background: rgb(255 255 255 / 0.25);
+}
+.bs-sep {
+  height: 1px;
+  margin: 8px 4px;
+  background: rgb(255 255 255 / 0.3);
+}
+.bs-content {
+  flex: 1;
+  padding: 28px 40px;
+  overflow: auto;
+}
+.bs-content h1 {
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 600;
+}
+.bs-info {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 10px 16px;
+  margin: 0;
+}
+.bs-info dt {
+  color: var(--text-muted);
+}
+.bs-info dd {
+  margin: 0;
+  word-break: break-all;
+}
+.bs-card {
+  display: flex;
+  gap: 16px;
+  max-width: 640px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.bs-card h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.bs-card p {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.bs-primary {
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+.bs-primary:hover {
+  background: var(--accent-strong);
+}
+.bs-note {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
