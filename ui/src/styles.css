@@ -899,3 +899,250 @@ button {
 .error-bar .icon-btn:hover {
   background: rgb(255 255 255 / 0.2);
 }
+
+/* ---------- 삽입 탭 ---------- */
+.ins-layout-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 112px);
+  gap: 6px;
+  padding: 4px;
+}
+.ins-layout-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ins-layout-item:hover {
+  background: var(--hover);
+  border-color: var(--border);
+}
+.ins-layout-thumb {
+  position: relative;
+  width: 100px;
+  height: 56px;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+.ins-layout-box {
+  position: absolute;
+  border: 1px dashed #9ca3af;
+}
+.ins-layout-box.is-title {
+  background: #e5e7eb;
+}
+
+.ins-shape-menu {
+  width: 252px;
+  padding: 2px 4px 4px;
+}
+.ins-shape-grid,
+.ins-symbol-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 28px);
+  gap: 2px;
+}
+.ins-shape-cell,
+.ins-symbol-cell,
+.ins-icon-cell {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.ins-shape-cell:hover,
+.ins-symbol-cell:hover,
+.ins-icon-cell:hover,
+.ins-wordart-cell:hover {
+  background: var(--hover);
+  border-color: var(--border);
+}
+.ins-shape-preview path,
+.ins-shape-preview line {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.ins-symbol-cell {
+  font-size: 16px;
+}
+.ins-symbols {
+  padding: 2px 4px 4px;
+}
+
+.ins-icon-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 360px;
+  padding: 6px;
+}
+.ins-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 32px);
+  gap: 2px;
+  max-height: 300px;
+  overflow: auto;
+}
+.ins-icon-cell {
+  width: 32px;
+  height: 32px;
+}
+.ins-search,
+.ins-text {
+  padding: 4px 6px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.ins-search:focus,
+.ins-text:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+.ins-wide {
+  width: 100%;
+}
+.ins-hint,
+.ins-muted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ins-wordart-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 64px);
+  gap: 4px;
+  padding: 4px;
+}
+.ins-wordart-cell {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.ins-wordart-cell span {
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.ins-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 320px;
+  padding: 4px 6px 6px;
+}
+.ins-error {
+  color: #b42318;
+  font-size: 12px;
+}
+.ins-row {
+  display: flex;
+  gap: 6px;
+}
+.ins-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+.ins-btn:hover {
+  background: var(--hover);
+}
+.ins-btn.is-primary {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.ins-btn.is-primary:hover {
+  background: var(--accent-strong);
+}
+
+.ins-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.25);
+}
+.ins-modal {
+  width: 420px;
+  background: var(--popover-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.25);
+}
+.ins-modal-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.ins-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.ins-field-head {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.ins-check,
+.ins-radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ins-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 24px;
+}
+.ins-sub.is-disabled {
+  opacity: 0.5;
+}
+.ins-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ins-draw-layer {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+.ins-draw-rect {
+  position: absolute;
+  border: 1px dashed var(--sel);
+  background: rgb(79 70 229 / 0.06);
+}

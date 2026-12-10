@@ -1,12 +1,349 @@
-import { RibbonGroup } from "../components.tsx";
+import { useState } from "react";
+import {
+  Box,
+  Calendar,
+  ChartColumn,
+  Hash,
+  Image,
+  Link,
+  Music,
+  Network,
+  Omega,
+  PanelBottom,
+  Plus,
+  Repeat,
+  Shapes,
+  Sigma,
+  Smile,
+  Table,
+  Type,
+  Video,
+  WandSparkles,
+  Play,
+  Unlink,
+} from "lucide-react";
+import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
+import { LAYOUTS, buildLayout } from "../../editor/layouts.ts";
+import { addSlide } from "../../editor/actions.ts";
+import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
+import {
+  WORDART,
+  insertIcon,
+  insertMedia,
+  insertPicture,
+  insertShape,
+  insertSymbol,
+  insertTextBox,
+  insertWordArt,
+  normalizeLink,
+  setMediaOptions,
+  setSelectedLink,
+  stageSize,
+} from "../../editor/insert.ts";
+import { SHAPES, ShapePreview } from "../insert/shapes.tsx";
+import { IconPicker } from "../insert/IconPicker.tsx";
+import { FooterDialog } from "../insert/FooterDialog.tsx";
 
-/** 삽입 탭. 이 파일 하나만 고치면 된다 (docs/UI-API.md) */
-function InsertTab() {
+const SOON = "곧 지원 예정";
+
+const SYMBOLS: { label: string; chars: string }[] = [
+  { label: "수학", chars: "±×÷≠≈≤≥∞√∑∏∫∂∆∇∈∉∩∪⊂⊃∀∃∴∵°′″‰" },
+  { label: "그리스 문자", chars: "αβγδεζηθλμνξπρστφχψωΓΔΘΛΞΠΣΦΨΩ" },
+  { label: "화살표", chars: "←→↑↓↔↕⇐⇒⇑⇓⇔↗↘↙↖➜" },
+  { label: "통화·기타", chars: "₩$€£¥¢©®™§¶†‡•…·※★☆♠♣♥♦✓✔✗✘☐☑○●◎◇◆□■△▲▽▼" },
+  { label: "원 문자·괄호", chars: "①②③④⑤⑥⑦⑧⑨⑩「」『』【】〈〉《》" },
+];
+
+/** 레이아웃 미리보기 (홈 탭과 같은 LAYOUTS) */
+function LayoutThumb({ boxes }: { boxes: (typeof LAYOUTS)[number]["boxes"] }) {
   return (
-    <RibbonGroup label="삽입">
-      <span className="placeholder">준비 중</span>
-    </RibbonGroup>
+    <span className="ins-layout-thumb">
+      {boxes.map((b, i) => (
+        <span
+          key={i}
+          className={`ins-layout-box is-${b.kind}`}
+          style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function LinkForm({ initial, onDone }: { initial: string; onDone: () => void }) {
+  const [value, setValue] = useState(initial);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async () => {
+    const url = normalizeLink(value);
+    if (!url) return setErr("http(s):// 주소나 mailto: 주소만 쓸 수 있습니다");
+    await setSelectedLink(url);
+    onDone();
+  };
+  return (
+    <form
+      className="ins-link-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <MenuHeader>링크 주소</MenuHeader>
+      <input
+        className="ins-text ins-wide"
+        autoFocus
+        placeholder="https://example.com 또는 mailto:me@example.com"
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setErr(null);
+        }}
+      />
+      {err && <div className="ins-error">{err}</div>}
+      <div className="ins-row">
+        <button type="submit" className="ins-btn is-primary">
+          적용
+        </button>
+        {initial && (
+          <button
+            type="button"
+            className="ins-btn"
+            onClick={async () => {
+              await setSelectedLink(null);
+              onDone();
+            }}
+          >
+            <Unlink size={14} /> 링크 제거
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function InsertTab() {
+  const selected = useSelectedElements();
+  const hasDoc = useEditor((s) => s.doc !== null);
+  const tool = useEditor((s) => s.tool);
+  const [footer, setFooter] = useState<null | { focus?: "date" | "number" }>(null);
+
+  const texts = selected.filter((e) => e.content.type === "text");
+  const media = selected.filter((e) => e.content.type === "video" || e.content.type === "audio");
+  const mediaOpt = (key: "autoplay" | "loop") =>
+    media.length > 0 && media.every((e) => (e.content.type === "video" || e.content.type === "audio") && e.content.media[key]);
+  const currentLink =
+    texts.flatMap((e) => (e.content.type === "text" ? e.content.paragraphs.flatMap((p) => p.runs) : [])).find((r) => r.link)?.link ?? "";
+
+  return (
+    <>
+      <RibbonGroup label="슬라이드">
+        <RibbonDropdown
+          size="large"
+          icon={Plus}
+          label="새 슬라이드"
+          split
+          disabled={!hasDoc}
+          onClick={() => addSlide(buildLayout("title-content", stageSize()))}
+        >
+          {(close) => (
+            <div className="ins-layout-grid">
+              {LAYOUTS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  className="ins-layout-item"
+                  onClick={() => {
+                    close();
+                    void addSlide(buildLayout(l.id, stageSize()));
+                  }}
+                >
+                  <LayoutThumb boxes={l.boxes} />
+                  <span>{l.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </RibbonDropdown>
+      </RibbonGroup>
+
+      <RibbonGroup label="표">
+        <RibbonButton size="large" icon={Table} label="표" disabled title={SOON} />
+      </RibbonGroup>
+
+      <RibbonGroup label="이미지">
+        <RibbonButton size="large" icon={Image} label="그림" disabled={!hasDoc} title="이 PC의 그림 파일 삽입" onClick={insertPicture} />
+      </RibbonGroup>
+
+      <RibbonGroup label="일러스트레이션">
+        <RibbonDropdown size="large" icon={Shapes} label="도형" disabled={!hasDoc}>
+          {(close) => (
+            <div className="ins-shape-menu">
+              {(["기본 도형", "화살표", "설명선 및 기타"] as const).map((g) => (
+                <div key={g}>
+                  <MenuHeader>{g}</MenuHeader>
+                  <div className="ins-shape-grid">
+                    {SHAPES.filter((s) => s.group === g).map((s) => (
+                      <button
+                        key={s.kind}
+                        type="button"
+                        className="ins-shape-cell"
+                        title={s.name}
+                        onClick={() => {
+                          close();
+                          void insertShape(s.kind);
+                        }}
+                      >
+                        <ShapePreview shape={s} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </RibbonDropdown>
+        <RibbonDropdown size="large" icon={Smile} label="아이콘" disabled={!hasDoc}>
+          {(close) => (
+            <IconPicker
+              onPick={(name, nodes) => {
+                close();
+                void insertIcon(name, nodes);
+              }}
+            />
+          )}
+        </RibbonDropdown>
+        <RibbonStack>
+          <RibbonButton icon={Box} label="3D 모델" disabled title={SOON} />
+          <RibbonButton icon={Network} label="다이어그램" disabled title={SOON} />
+          <RibbonButton icon={ChartColumn} label="차트" disabled title={SOON} />
+        </RibbonStack>
+      </RibbonGroup>
+
+      <RibbonGroup label="링크">
+        <RibbonDropdown
+          size="large"
+          icon={Link}
+          label="링크"
+          disabled={texts.length === 0}
+          title={texts.length ? "선택한 텍스트 상자에 링크 설정" : "링크를 넣을 텍스트 상자를 먼저 선택하세요"}
+        >
+          {(close) => <LinkForm initial={currentLink} onDone={close} />}
+        </RibbonDropdown>
+      </RibbonGroup>
+
+      <RibbonGroup label="텍스트">
+        <RibbonDropdown
+          size="large"
+          icon={Type}
+          label="텍스트 상자"
+          split
+          active={tool === "textbox"}
+          disabled={!hasDoc}
+          title="텍스트 상자 그리기 (슬라이드를 클릭하거나 끌기, Esc 취소)"
+          onClick={() => editor().setTool(tool === "textbox" ? "select" : "textbox")}
+        >
+          {(close) => (
+            <>
+              <MenuItem
+                icon={Type}
+                label="텍스트 상자 그리기"
+                onClick={() => {
+                  close();
+                  editor().setTool("textbox");
+                }}
+              />
+              <MenuItem
+                icon={Plus}
+                label="슬라이드 가운데에 바로 삽입"
+                onClick={() => {
+                  close();
+                  void insertTextBox();
+                }}
+              />
+            </>
+          )}
+        </RibbonDropdown>
+        <RibbonButton size="large" icon={PanelBottom} label="머리글/바닥글" disabled={!hasDoc} onClick={() => setFooter({})} />
+        <RibbonDropdown size="large" icon={WandSparkles} label="텍스트 효과" disabled={!hasDoc} title="꾸민 텍스트 삽입">
+          {(close) => (
+            <div className="ins-wordart-grid">
+              {WORDART.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="ins-wordart-cell"
+                  title={p.name}
+                  onClick={() => {
+                    close();
+                    void insertWordArt(p);
+                  }}
+                >
+                  <span style={p.preview}>가A</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </RibbonDropdown>
+        <RibbonStack>
+          <RibbonButton icon={Calendar} label="날짜 및 시간" disabled={!hasDoc} onClick={() => setFooter({ focus: "date" })} />
+          <RibbonButton icon={Hash} label="슬라이드 번호" disabled={!hasDoc} onClick={() => setFooter({ focus: "number" })} />
+        </RibbonStack>
+      </RibbonGroup>
+
+      <RibbonGroup label="기호">
+        <RibbonButton size="large" icon={Sigma} label="수식" disabled title={SOON} />
+        <RibbonDropdown size="large" icon={Omega} label="기호" disabled={!hasDoc} title="선택한 텍스트 상자 끝(없으면 새 텍스트 상자)에 기호 삽입">
+          {(close) => (
+            <div className="ins-symbols">
+              {SYMBOLS.map((g, gi) => (
+                <div key={g.label}>
+                  {gi > 0 && <MenuSeparator />}
+                  <MenuHeader>{g.label}</MenuHeader>
+                  <div className="ins-symbol-grid">
+                    {Array.from(g.chars).map((ch) => (
+                      <button
+                        key={ch}
+                        type="button"
+                        className="ins-symbol-cell"
+                        onClick={() => {
+                          close();
+                          void insertSymbol(ch);
+                        }}
+                      >
+                        {ch}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </RibbonDropdown>
+      </RibbonGroup>
+
+      <RibbonGroup label="미디어">
+        <RibbonButton size="large" icon={Video} label="비디오" disabled={!hasDoc} title="이 PC의 비디오 파일 삽입" onClick={() => insertMedia("video")} />
+        <RibbonButton size="large" icon={Music} label="오디오" disabled={!hasDoc} title="이 PC의 오디오 파일 삽입" onClick={() => insertMedia("audio")} />
+        <RibbonStack>
+          <RibbonButton
+            icon={Play}
+            label="자동 재생"
+            title="슬라이드 쇼에서 슬라이드가 나타나면 자동 재생"
+            disabled={media.length === 0}
+            active={mediaOpt("autoplay")}
+            onClick={() => setMediaOptions({ autoplay: !mediaOpt("autoplay") })}
+          />
+          <RibbonButton
+            icon={Repeat}
+            label="반복 재생"
+            disabled={media.length === 0}
+            active={mediaOpt("loop")}
+            onClick={() => setMediaOptions({ loop: !mediaOpt("loop") })}
+          />
+        </RibbonStack>
+      </RibbonGroup>
+
+      {footer && <FooterDialog focus={footer.focus} onClose={() => setFooter(null)} />}
+    </>
   );
 }
 
