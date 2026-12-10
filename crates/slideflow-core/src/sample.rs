@@ -30,6 +30,7 @@ fn anim(preset: AnimPreset, trigger: AnimTrigger, delay_ms: u32) -> Animation {
         delay_ms,
         duration_ms: 700,
         easing: Easing::EaseOut,
+        order: 0,
     }
 }
 
@@ -159,6 +160,7 @@ pub fn demo() -> Presentation {
         kind: TransitionKind::Slide,
         duration_ms: 600,
         easing: Easing::EaseInOut,
+        ..Default::default()
     };
     slide2.elements = vec![
         Element {

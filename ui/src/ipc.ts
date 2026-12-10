@@ -20,4 +20,6 @@ export const api = {
   status: () => invoke<EditorStatus>("editor_status"),
   renderSlide: (slideId: string) => invoke<string>("render_slide", { slideId }),
   runtimeCss: () => invoke<string>("runtime_css"),
+  /** 슬라이드 쇼용 덱 마크업 (.sf-deck, 런타임 없음) */
+  renderShowDeck: () => invoke<string>("render_show_deck"),
 };

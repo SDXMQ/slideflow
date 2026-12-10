@@ -132,3 +132,12 @@ pub fn add_asset(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -
     let mut assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
     Ok(ed.mutate_untracked(|doc| register_asset(doc, &mut assets, kind, mime, bytes.clone(), size)))
 }
+
+/// 슬라이드 쇼용 덱 마크업 (`<div class="sf-deck">…</div>`, 런타임·소스 JSON 없음).
+/// UI 가 번들한 런타임으로 실행한다 (CSP: 인라인 스크립트 없이).
+#[tauri::command]
+pub fn render_show_deck(state: State<'_, AppState>) -> IpcResult<String> {
+    let ed = editor(&state)?;
+    let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
+    Ok(slideflow_core::export::html::render_deck_markup(ed.doc(), &DataUriResolver(&*assets)))
+}

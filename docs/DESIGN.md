@@ -75,6 +75,7 @@ core가 생성하고 runtime이 읽는 마크업. 양쪽은 이 계약만 지키
 - 스테이지 크기 = `data-width` × `data-height`. `.sf-el`은 `position:absolute` 기준.
 - 애니메이션 프리셋 이름: `fade-in`, `slide-in-left|right|up|down`, `zoom-in`, `blur-in`, `typewriter`. 전환: `none`, `fade`, `slide`, `zoom`.
 - 효과 프리셋은 클래스로 표시: `sf-fx-glass`, `sf-fx-neon`, `sf-fx-gradient-text` (CSS는 runtime이 제공, 파라미터는 CSS 변수 `--sf-*`).
+- 계약 확장(v0.0.2, 모두 선택): `.sf-deck[data-loop]`, `.sf-slide[data-hidden|data-transition-direction|data-transition-sound|data-advance-click|data-advance-after]`, `.sf-el[data-anims]`(요소당 여러 애니메이션 JSON 목록). 전환 추가: `wipe`, `cover`, `reveal`, `flip`, `blur`. 상세: runtime/README.md
 
 ## 3. 상태 경계: Rust 원본 vs 프런트 임시 상태
 
@@ -160,6 +161,7 @@ Presentation
 - **프리셋**: 등장(페이드, 슬라이드 인, 줌, 블러 인, 타이핑), 강조(펄스, 흔들림, 글로우), 퇴장. 프리셋 = keyframes + 기본 duration/easing.
 - **트리거**: 클릭 시 / 이전과 함께 / 이전 후.
 - **타임라인 패널**: 드래그로 순서 변경, 지연/길이 조절.
+- **애니메이션 순서 모델**: 요소마다 `animations[]`, 슬라이드 안 순서는 각 애니메이션의 `order` 키 (정렬: order → 요소 z 순서 → 요소 안 인덱스). 애니메이션 창에서 순서를 바꾸면 슬라이드 전체를 0..n 으로 다시 매겨 `SetAnimations` Batch 1회로 커밋 (ui/src/animation/sequence.ts, core `anim_sequence`).
 - **전환**: fade, slide, zoom (MVP) / Morph류(FLIP 보간)는 후순위.
 - CSS keyframes + Web Animations API, 외부 라이브러리 없음. `prefers-reduced-motion` 존중.
 

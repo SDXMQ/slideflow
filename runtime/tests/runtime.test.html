@@ -36,6 +36,17 @@
     </section>
   </div>
 </div>
+<div class="host">
+  <div id="deck2" class="sf-deck sf-embedded" data-width="1920" data-height="1080" data-manual data-hash="false" data-loop="true">
+    <section class="sf-slide" data-slide-id="t1">
+      <div class="sf-el" id="m1" data-anim="fade-in" data-anim-order="0"
+           data-anims='[{"preset":"fade-in","trigger":"on-click","delay":0,"duration":100,"easing":"ease-out","order":0},{"preset":"spin","trigger":"on-click","delay":0,"duration":100,"easing":"linear","order":2}]'></div>
+      <div class="sf-el" id="m2" data-anim="zoom-in" data-anim-trigger="with-previous" data-anim-duration="100" data-anim-order="1"></div>
+    </section>
+    <section class="sf-slide" data-slide-id="t2" data-hidden="true"></section>
+    <section class="sf-slide" data-slide-id="t3" data-transition="wipe" data-transition-direction="from-top" data-advance-click="false"></section>
+  </div>
+</div>
 <pre id="out"></pre>
 <script src="../slideflow-runtime.js"></script>
 <script>
@@ -144,6 +155,37 @@
       deck = d;
     });
     eq(root.style.getPropertyValue('--sf-u'), '0.5px', 'units: --sf-u 설정');
+
+    // ── v0.0.2: 여러 애니메이션, 숨긴 슬라이드, 반복, 새 전환·강조
+    eq(SlideFlow.resolvePreset('spin').kind, 'emphasis', 'spin → emphasis');
+    eq(SlideFlow.resolvePreset('grow').kind, 'emphasis', 'grow → emphasis');
+    var d2root = $('deck2');
+    var t1 = SlideFlow.buildSteps(d2root.querySelector('[data-slide-id="t1"]'));
+    eq(t1.length, 2, 'data-anims: 클릭 단계 2개');
+    eq(t1[0].items.map(function (i) { return i.el.id; }), ['m1', 'm2'], 'data-anims: 요소를 가로지른 순서 (m1 fade, m2 with)');
+    eq(t1[1].items.map(function (i) { return i.def.kind; }), ['emphasis'], 'data-anims: 두 번째 항목은 m1 spin');
+    var d2 = SlideFlow.init(d2root, { sound: false });
+    eq(d2.state().total, 2, '숨긴 슬라이드는 탐색에서 제외');
+    ok($('m1').classList.contains('sf-pending'), '첫 애니메이션이 등장이면 대기');
+    d2.next(); d2.next();                             // 단계 1 재생 + 건너뛰기
+    d2.next(); d2.next();                             // 단계 2 (spin)
+    d2.next();                                        // 다음 슬라이드 (숨긴 t2 건너뜀)
+    eq(d2.state().slideId, 't3', '숨긴 슬라이드 건너뛰고 t3');
+    d2.next();
+    eq(d2.state().index, 0, 'data-loop: 마지막 다음은 처음');
+    var ended = false;
+    d2root.removeAttribute('data-loop');
+    d2.destroy();
+    d2 = SlideFlow.init(d2root, { sound: false });
+    d2root.addEventListener('sf:end', function () { ended = true; });
+    d2.last(); d2.next();
+    ok(ended, '반복 없으면 마지막에서 sf:end');
+    var wk = SlideFlow.transitionKeyframes('wipe', 'from-top', false);
+    eq(wk.inKf[0].clipPath, 'inset(0 0 100% 0)', 'wipe from-top 시작 clip');
+    eq(SlideFlow.transitionKeyframes('slide', null, true).inKf[0].transform, 'translate(-100%,0%)', 'slide 뒤로 가기 방향 반전');
+    eq(SlideFlow.transitionKeyframes('reveal', 'from-left', false).fromOnTop, true, 'reveal: 이전 슬라이드가 위');
+    eq(SlideFlow.transitionKeyframes('cover', 'from-bottom', false).inKf[0].transform, 'translate(0%,100%)', 'cover from-bottom');
+    d2.destroy();
   } catch (e) {
     results.push('FAIL 예외: ' + e.message + '\n' + e.stack);
   }

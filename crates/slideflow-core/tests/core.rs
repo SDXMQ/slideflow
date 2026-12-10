@@ -1,6 +1,7 @@
 use std::io::Cursor;
 
 use pretty_assertions::assert_eq;
+use slideflow_core::command::ResizeMode;
 use slideflow_core::export::html::{self, DataUriResolver, ExportOptions, NoAssets};
 use slideflow_core::format::sflow;
 use slideflow_core::import;
@@ -454,4 +455,232 @@ fn footer_commands_undo_and_registered_assets_save() {
     let (back, back_assets) = sflow::load(buf).unwrap();
     assert_eq!(back.asset(&asset.id).map(|a| a.kind), Some(AssetKind::Audio));
     assert_eq!(back_assets, store);
+}
+
+// ---------- 디자인·전환·애니메이션·쇼 ----------
+
+fn anim_of(preset: AnimPreset, trigger: AnimTrigger, order: u32) -> Animation {
+    Animation {
+        preset,
+        trigger,
+        delay_ms: 0,
+        duration_ms: 500,
+        easing: Easing::EaseOut,
+        order,
+    }
+}
+
+#[test]
+fn new_fields_default_for_old_documents() {
+    let t: Transition = serde_json::from_str(r#"{"kind":"fade","durationMs":400}"#).unwrap();
+    assert_eq!(t.direction, TransitionDirection::FromRight);
+    assert_eq!(t.sound, TransitionSound::None);
+    assert!(t.advance_on_click);
+    assert_eq!(t.advance_after_ms, None);
+    let s: Slide = serde_json::from_str(r#"{"id":"s1"}"#).unwrap();
+    assert!(!s.hidden);
+    let a: Animation = serde_json::from_str(r#"{"preset":"fade-in","trigger":"on-click","durationMs":500}"#).unwrap();
+    assert_eq!(a.order, 0);
+    // 기존 문서 JSON (show·theme.name 없음) 도 열린다
+    let mut v: serde_json::Value = serde_json::from_str(&sample::demo().to_json().unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("show");
+    let doc = Presentation::from_json(&v.to_string()).unwrap();
+    assert!(!doc.show.loop_until_esc);
+    assert_eq!(doc.theme.name, "");
+}
+
+#[test]
+fn new_enum_values_serialize_kebab_case() {
+    let t = Transition {
+        kind: TransitionKind::Wipe,
+        direction: TransitionDirection::FromTop,
+        sound: TransitionSound::Chime,
+        advance_on_click: false,
+        advance_after_ms: Some(3000),
+        ..Default::default()
+    };
+    let json = serde_json::to_string(&t).unwrap();
+    assert!(json.contains(r#""kind":"wipe""#));
+    assert!(json.contains(r#""direction":"from-top""#));
+    assert!(json.contains(r#""sound":"chime""#));
+    assert!(json.contains(r#""advanceOnClick":false"#));
+    assert!(json.contains(r#""advanceAfterMs":3000"#));
+    let a = serde_json::to_string(&anim_of(AnimPreset::SlideOutLeft, AnimTrigger::OnClick, 2)).unwrap();
+    assert!(a.contains(r#""preset":"slide-out-left""#) && a.contains(r#""order":2"#));
+    assert!(AnimPreset::ZoomOut.is_exit() && AnimPreset::Spin.is_emphasis() && !AnimPreset::FadeIn.is_exit());
+    let cmd: Command = serde_json::from_str(r#"{"type":"setSlideSize","size":{"width":1440,"height":1080},"resize":"scale"}"#).unwrap();
+    assert!(matches!(cmd, Command::SetSlideSize { .. }));
+}
+
+#[test]
+fn new_commands_have_inverses() {
+    let base = sample::demo();
+    let s1 = base.slides[0].id.clone();
+    let mut theme = Theme::default();
+    theme.name = "새벽".into();
+    theme.colors = vec!["#000000".into()];
+    let cmds = vec![
+        Command::SetTheme { theme },
+        Command::SetSlideHidden {
+            slide_id: s1.clone(),
+            hidden: true,
+        },
+        Command::SetShowSettings {
+            show: ShowSettings { loop_until_esc: true },
+        },
+        Command::SetSlideSize {
+            size: Size { width: 1440, height: 1080 },
+            resize: ResizeMode::Scale,
+        },
+        Command::SetSlideSize {
+            size: Size { width: 1440, height: 1080 },
+            resize: ResizeMode::Clamp,
+        },
+        Command::SetSlideSize {
+            size: Size { width: 1440, height: 1080 },
+            resize: ResizeMode::Keep,
+        },
+    ];
+    for cmd in cmds {
+        let mut doc = base.clone();
+        let label = format!("{cmd:?}");
+        let inv = cmd.apply(&mut doc).unwrap_or_else(|e| panic!("{label}: {e}"));
+        assert_ne!(doc, base, "{label}: 변경 없음");
+        inv.apply(&mut doc).unwrap();
+        assert_eq!(doc, base, "{label}: 역 커맨드가 복원하지 못함");
+    }
+}
+
+#[test]
+fn slide_size_scale_and_clamp() {
+    let mut doc = Presentation::new("t");
+    let sid = doc.slides[0].id.clone();
+    let mut el = text_el("가");
+    el.frame = Frame {
+        x: 1720.0,
+        y: 0.0,
+        w: 200.0,
+        h: 100.0,
+        rotation: 0.0,
+    };
+    if let Content::Text(t) = &mut el.content {
+        t.paragraphs[0].runs[0].size = Some(40.0);
+    }
+    Command::InsertElement {
+        slide_id: sid,
+        index: None,
+        element: el,
+    }
+    .apply(&mut doc)
+    .unwrap();
+    let id = doc.slides[0].elements[0].id.clone();
+
+    // 맞춤 확인: 0.75 배 + 세로 가운데 (1080 - 810) / 2 = 135
+    let mut scaled = doc.clone();
+    let mut ed = Editor::new(scaled.clone());
+    ed.apply(Command::SetSlideSize {
+        size: Size { width: 1440, height: 1080 },
+        resize: ResizeMode::Scale,
+    })
+    .unwrap();
+    scaled = ed.doc().clone();
+    let f = scaled.element(&id).unwrap().frame;
+    assert_eq!((f.x, f.y, f.w, f.h), (1290.0, 135.0, 150.0, 75.0));
+    let Content::Text(t) = &scaled.element(&id).unwrap().content else {
+        panic!()
+    };
+    assert_eq!(t.paragraphs[0].runs[0].size, Some(30.0));
+    assert_eq!(scaled.meta.size, Size { width: 1440, height: 1080 });
+    // Undo/Redo
+    assert!(ed.undo());
+    assert_eq!(ed.doc(), &doc);
+    assert!(ed.redo());
+    assert_eq!(ed.doc(), &scaled);
+
+    // 최대화: 가로 가운데 이동(-240) 후 안쪽으로 당김 → x = 1440 - 200
+    let mut clamped = doc.clone();
+    Command::SetSlideSize {
+        size: Size { width: 1440, height: 1080 },
+        resize: ResizeMode::Clamp,
+    }
+    .apply(&mut clamped)
+    .unwrap();
+    let f = clamped.element(&id).unwrap().frame;
+    assert_eq!((f.x, f.y, f.w), (1240.0, 0.0, 200.0));
+
+    assert!(
+        Command::SetSlideSize {
+            size: Size { width: 0, height: 1080 },
+            resize: ResizeMode::Keep,
+        }
+        .apply(&mut doc)
+        .is_err()
+    );
+}
+
+#[test]
+fn anim_sequence_orders_across_elements() {
+    let mut slide = Slide::new("s".into());
+    let mut a = text_el("a");
+    a.animations = vec![
+        anim_of(AnimPreset::FadeIn, AnimTrigger::OnClick, 0),
+        anim_of(AnimPreset::Pulse, AnimTrigger::OnClick, 2),
+    ];
+    let mut b = text_el("b");
+    b.animations = vec![anim_of(AnimPreset::ZoomIn, AnimTrigger::WithPrevious, 1)];
+    let mut c = text_el("c");
+    c.animations = vec![anim_of(AnimPreset::FadeIn, AnimTrigger::OnClick, 0)];
+    slide.elements = vec![a, b, c];
+    // (order, 요소, 인덱스): a0(0) c0(0) b0(1) a1(2)
+    assert_eq!(html::anim_sequence(&slide), vec![vec![0, 3], vec![2], vec![1]]);
+}
+
+#[test]
+fn export_transition_hidden_multi_anim_and_theme() {
+    let mut doc = sample::demo();
+    doc.show.loop_until_esc = true;
+    doc.theme.colors = vec!["#123456".into()];
+    let s1 = &mut doc.slides[0];
+    s1.hidden = true;
+    s1.transition = Transition {
+        kind: TransitionKind::Cover,
+        duration_ms: 700,
+        direction: TransitionDirection::FromBottom,
+        sound: TransitionSound::Pop,
+        advance_on_click: false,
+        advance_after_ms: Some(2500),
+        ..Default::default()
+    };
+    // 요소 1(글래스 카드)에 두 번째 애니메이션: 강조 펄스를 맨 뒤에
+    s1.elements[1].animations.push(anim_of(AnimPreset::Pulse, AnimTrigger::OnClick, 9));
+    let out = html::render_deck(&doc, &NoAssets, &ExportOptions::default());
+    assert!(out.contains(r#"<div class="sf-deck" data-width="1920" data-height="1080" data-loop="true">"#));
+    assert!(out.contains(r#"data-transition="cover" data-transition-duration="700""#));
+    assert!(out.contains(
+        r#"data-transition-direction="from-bottom" data-transition-sound="pop" data-advance-click="false" data-advance-after="2500" data-hidden="true""#
+    ));
+    assert!(out.contains("color:#123456;"));
+    assert!(out.contains("--sf-font-body:"));
+    // 두 번째 슬라이드는 기본값이라 추가 속성 없음
+    // 런타임 주석에도 속성 이름이 있으므로 덱 마크업에서만 센다
+    assert_eq!(html::render_deck_markup(&doc, &NoAssets).matches("data-hidden=").count(), 1);
+    assert!(out.contains(r#"data-anim="zoom-in""#));
+    assert!(out.contains(
+        r#"data-anims="[{&quot;preset&quot;:&quot;zoom-in&quot;,&quot;trigger&quot;:&quot;after-previous&quot;,&quot;delay&quot;:0,&quot;duration&quot;:700,&quot;easing&quot;:&quot;ease-out&quot;,&quot;order&quot;:0},{&quot;preset&quot;:&quot;pulse&quot;"#
+    ));
+    // 펄스는 슬라이드의 마지막(3번째 애니메이션 다음) 순번
+    assert!(out.contains(r#"&quot;preset&quot;:&quot;pulse&quot;,&quot;trigger&quot;:&quot;on-click&quot;,&quot;delay&quot;:0,&quot;duration&quot;:500,&quot;easing&quot;:&quot;ease-out&quot;,&quot;order&quot;:3}]""#));
+    // 숨긴 슬라이드도 소스 JSON 에 남아 왕복된다
+    let back = import::html::import(&out).unwrap();
+    assert!(back.0.slides[0].hidden);
+}
+
+#[test]
+fn deck_markup_is_shared_with_export() {
+    let doc = sample::demo();
+    let deck = html::render_deck_markup(&doc, &NoAssets);
+    assert!(deck.starts_with(r#"<div class="sf-deck""#));
+    assert!(!deck.contains("<script"));
+    assert!(html::render_deck(&doc, &NoAssets, &ExportOptions::default()).contains(&deck));
+    assert_eq!(html::theme_font_urls(&doc).len(), 1);
 }

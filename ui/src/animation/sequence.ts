@@ -1,0 +1,234 @@
+import { LogIn, LogOut, Star, type LucideIcon } from "lucide-react";
+import { create } from "zustand";
+import { batch } from "../editor/actions.ts";
+import { currentSlide, editor, selectedElements } from "../editor/store.ts";
+import type { AnimPreset, AnimTrigger, Animation, Command, Element, Id, Slide } from "../model.ts";
+
+/**
+ * 슬라이드 애니메이션 순서 모델 (애니메이션 탭·애니메이션 창 공용).
+ *
+ * 요소마다 `animations[]` 를 갖고, 슬라이드 안 재생 순서는 각 애니메이션의 `order` 키로 정한다.
+ * 정렬 키 = (order, 요소 z 순서, 요소 안 인덱스) — 코어 export/html.rs `anim_sequence` 와 같다.
+ * 순서를 바꿀 때는 슬라이드의 모든 애니메이션 order 를 0..n 으로 다시 매기고,
+ * 바뀐 요소마다 setAnimations 를 Batch 1개(= Undo 1단계)로 커밋한다.
+ */
+
+export type AnimKind = "entrance" | "emphasis" | "exit";
+
+export interface PresetInfo {
+  preset: AnimPreset;
+  label: string;
+  kind: AnimKind;
+  /** slide-in/out 계열은 효과 옵션에서 방향을 고른다 */
+  family?: "slide-in" | "slide-out";
+}
+
+export const PRESETS: PresetInfo[] = [
+  { preset: "fade-in", label: "페이드", kind: "entrance" },
+  { preset: "slide-in-up", label: "날아오기", kind: "entrance", family: "slide-in" },
+  { preset: "slide-in-left", label: "왼쪽에서", kind: "entrance", family: "slide-in" },
+  { preset: "slide-in-right", label: "오른쪽에서", kind: "entrance", family: "slide-in" },
+  { preset: "slide-in-down", label: "위에서", kind: "entrance", family: "slide-in" },
+  { preset: "zoom-in", label: "확대", kind: "entrance" },
+  { preset: "blur-in", label: "흐림 해제", kind: "entrance" },
+  { preset: "typewriter", label: "타자기", kind: "entrance" },
+  { preset: "pulse", label: "펄스", kind: "emphasis" },
+  { preset: "shake", label: "흔들기", kind: "emphasis" },
+  { preset: "glow", label: "빛나기", kind: "emphasis" },
+  { preset: "spin", label: "회전", kind: "emphasis" },
+  { preset: "grow", label: "커지기", kind: "emphasis" },
+  { preset: "fade-out", label: "페이드", kind: "exit" },
+  { preset: "slide-out-down", label: "날아가기", kind: "exit", family: "slide-out" },
+  { preset: "slide-out-left", label: "왼쪽으로", kind: "exit", family: "slide-out" },
+  { preset: "slide-out-right", label: "오른쪽으로", kind: "exit", family: "slide-out" },
+  { preset: "slide-out-up", label: "아래로", kind: "exit", family: "slide-out" },
+  { preset: "zoom-out", label: "축소", kind: "exit" },
+  { preset: "blur-out", label: "흐리게", kind: "exit" },
+];
+
+export const KIND_LABEL: Record<AnimKind, string> = { entrance: "나타내기", emphasis: "강조", exit: "끝내기" };
+export const KIND_ICON: Record<AnimKind, LucideIcon> = { entrance: LogIn, emphasis: Star, exit: LogOut };
+
+export const TRIGGERS: { value: AnimTrigger; label: string }[] = [
+  { value: "on-click", label: "클릭할 때" },
+  { value: "with-previous", label: "이전 효과와 함께" },
+  { value: "after-previous", label: "이전 효과 다음에" },
+];
+
+export const presetInfo = (p: AnimPreset) => PRESETS.find((x) => x.preset === p) ?? PRESETS[0];
+
+const DEFAULT_MS: Record<AnimKind, number> = { entrance: 600, emphasis: 800, exit: 500 };
+
+export function newAnimation(preset: AnimPreset, order: number, trigger: AnimTrigger = "on-click"): Animation {
+  return { preset, trigger, delayMs: 0, durationMs: DEFAULT_MS[presetInfo(preset).kind], easing: "ease-out", order };
+}
+
+/** 애니메이션 하나를 가리키는 참조 (요소 id + 요소 안 인덱스) */
+export interface AnimRef {
+  elementId: Id;
+  index: number;
+}
+
+export interface SeqItem extends AnimRef {
+  anim: Animation;
+  element: Element;
+  /** 0부터: 클릭 단계 번호 (첫 on-click 전의 자동 재생은 0) */
+  step: number;
+}
+
+/** 슬라이드의 모든 애니메이션을 재생 순서대로 */
+export function slideSequence(slide: Slide | undefined): SeqItem[] {
+  if (!slide) return [];
+  const items = slide.elements.flatMap((element, ei) =>
+    element.animations.map((anim, index) => ({ elementId: element.id, index, anim, element, ei, step: 0 })),
+  );
+  items.sort((a, b) => a.anim.order - b.anim.order || a.ei - b.ei || a.index - b.index);
+  let step = 0;
+  items.forEach((it) => {
+    if (it.anim.trigger === "on-click") step += 1;
+    it.step = step;
+  });
+  return items.map(({ ei: _ei, ...rest }) => rest);
+}
+
+const sameRef = (a: AnimRef | null | undefined, b: AnimRef) => !!a && a.elementId === b.elementId && a.index === b.index;
+
+/**
+ * 순서 목록(새 순서)을 커밋. 각 항목의 order = 위치, 요소별 배열도 그 순서로 정렬한다.
+ * 반환: 이전 참조 → 새 참조 변환 함수 (선택 유지용)
+ */
+export async function commitSequence(slide: Slide, list: { elementId: Id; index: number; anim: Animation }[]) {
+  const perEl = new Map<Id, { from: number; anim: Animation }[]>();
+  list.forEach((it, pos) => {
+    const arr = perEl.get(it.elementId) ?? [];
+    arr.push({ from: it.index, anim: { ...it.anim, order: pos } });
+    perEl.set(it.elementId, arr);
+  });
+  const cmds: Command[] = [];
+  for (const el of slide.elements) {
+    const next = (perEl.get(el.id) ?? []).map((x) => x.anim);
+    if (JSON.stringify(next) !== JSON.stringify(el.animations)) cmds.push({ type: "setAnimations", elementId: el.id, animations: next });
+  }
+  const remap = (r: AnimRef): AnimRef | null => {
+    const arr = perEl.get(r.elementId);
+    const i = arr?.findIndex((x) => x.from === r.index) ?? -1;
+    return i >= 0 ? { elementId: r.elementId, index: i } : null;
+  };
+  if (cmds.length) await editor().apply(batch(cmds));
+  return remap;
+}
+
+/* ---------- 선택된 애니메이션 (애니메이션 창의 행) ---------- */
+
+interface AnimSelState {
+  sel: AnimRef | null;
+  setSel: (r: AnimRef | null) => void;
+}
+export const useAnimSel = create<AnimSelState>()((set) => ({ sel: null, setSel: (sel) => set({ sel }) }));
+
+/** 리본 컨트롤이 다룰 애니메이션: 창에서 고른 것(선택 요소의 것이면) → 선택 요소의 첫 애니메이션 */
+export function targetAnim(slide: Slide | undefined, selection: Id[], sel: AnimRef | null): SeqItem | null {
+  const seq = slideSequence(slide);
+  if (sel && (selection.length === 0 || selection.includes(sel.elementId))) {
+    const hit = seq.find((s) => sameRef(sel, s));
+    if (hit) return hit;
+  }
+  return seq.find((s) => selection.includes(s.elementId)) ?? null;
+}
+
+const curTarget = () => {
+  const s = editor();
+  return targetAnim(currentSlide(s), s.selection, useAnimSel.getState().sel);
+};
+
+const maxOrder = (slide: Slide) => Math.max(-1, ...slide.elements.flatMap((e) => e.animations.map((a) => a.order)));
+
+/* ---------- 동작 ---------- */
+
+/** 갤러리에서 고름: 선택 요소의 대상 애니메이션 효과를 바꾸고, 없으면 새로 추가 */
+export async function pickPreset(preset: AnimPreset | null) {
+  const slide = currentSlide();
+  const els = selectedElements();
+  if (!slide || !els.length) return;
+  if (preset === null) {
+    await editor().apply(batch(els.map((el) => ({ type: "setAnimations", elementId: el.id, animations: [] }))));
+    return;
+  }
+  const target = curTarget();
+  let next = maxOrder(slide) + 1;
+  const cmds: Command[] = els.map((el) => {
+    const anims = el.animations.map((a) => ({ ...a }));
+    if (target && target.elementId === el.id) {
+      anims[target.index].preset = preset;
+    } else if (anims.length) {
+      const first = anims.reduce((m, a, i) => (a.order < anims[m].order ? i : m), 0);
+      anims[first].preset = preset;
+    } else {
+      anims.push(newAnimation(preset, next++));
+    }
+    return { type: "setAnimations", elementId: el.id, animations: anims };
+  });
+  await editor().apply(batch(cmds));
+}
+
+/** 애니메이션 추가: 선택 요소마다 맨 뒤 순서로 하나 더 */
+export async function addAnimation(preset: AnimPreset) {
+  const slide = currentSlide();
+  const els = selectedElements();
+  if (!slide || !els.length) return;
+  let next = maxOrder(slide) + 1;
+  await editor().apply(
+    batch(els.map((el) => ({ type: "setAnimations", elementId: el.id, animations: [...el.animations, newAnimation(preset, next++)] }))),
+  );
+  const last = els[els.length - 1];
+  useAnimSel.getState().setSel({ elementId: last.id, index: last.animations.length });
+}
+
+/** 애니메이션 하나 수정 (ref 가 없으면 리본 대상) */
+export async function updateAnim(patch: Partial<Animation>, ref: AnimRef | null = curTarget()) {
+  const el = ref && currentSlide()?.elements.find((e) => e.id === ref.elementId);
+  if (!el || !ref || !el.animations[ref.index]) return;
+  const anims = el.animations.map((a, i) => (i === ref.index ? { ...a, ...patch } : a));
+  await editor().apply({ type: "setAnimations", elementId: el.id, animations: anims });
+}
+
+export async function deleteAnim(ref: AnimRef) {
+  const el = currentSlide()?.elements.find((e) => e.id === ref.elementId);
+  if (!el) return;
+  await editor().apply({ type: "setAnimations", elementId: el.id, animations: el.animations.filter((_, i) => i !== ref.index) });
+  useAnimSel.getState().setSel(null);
+}
+
+/** 재생 순서에서 from 위치 항목을 to 위치로 옮긴다 */
+export async function reorder(from: number, to: number) {
+  const slide = currentSlide();
+  const seq = slideSequence(slide);
+  if (!slide || from === to || from < 0 || from >= seq.length) return;
+  const list = seq.slice();
+  const [moved] = list.splice(from, 1);
+  list.splice(Math.max(0, Math.min(list.length, to)), 0, moved);
+  const remap = await commitSequence(slide, list);
+  useAnimSel.getState().setSel(remap(moved));
+}
+
+/** 순서 앞으로(-1) / 뒤로(+1) */
+export async function moveTarget(delta: -1 | 1) {
+  const t = curTarget();
+  if (!t) return;
+  const seq = slideSequence(currentSlide());
+  const pos = seq.findIndex((s) => sameRef(t, s));
+  if (pos < 0 || pos + delta < 0 || pos + delta >= seq.length) return;
+  await reorder(pos, pos + delta);
+}
+
+/** 애니메이션 창 행 이름: 텍스트 앞부분 또는 요소 종류 */
+export function elementLabel(el: Element): string {
+  const c = el.content;
+  if (c.type === "text") {
+    const s = c.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join(" ").trim();
+    return s ? (s.length > 18 ? `${s.slice(0, 18)}…` : s) : "텍스트";
+  }
+  if (c.type === "image") return c.alt || "그림";
+  if (c.type === "shape") return c.shape === "ellipse" ? "타원" : "사각형";
+  return (c as { type: string }).type;
+}
