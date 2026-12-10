@@ -1,12 +1,178 @@
-import { RibbonGroup } from "../components.tsx";
+import { useEffect, useState } from "react";
+import { Maximize2, Minimize2, PaintBucket, Palette, RectangleHorizontal, Type } from "lucide-react";
+import { batch } from "../../editor/actions.ts";
+import { editor, useEditor } from "../../editor/store.ts";
+import type { Command, Presentation, Theme } from "../../model.ts";
+import { backgroundCss, ensureFontLinks, FONT_PAIRS, fontStack, PALETTES, THEMES } from "../../design/themes.ts";
+import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
-/** 디자인 탭. 이 파일 하나만 고치면 된다 (docs/UI-API.md) */
-function DesignTab() {
+// 문서 테마 글꼴(CDN)을 항상 불러 둔다 — 캔버스·썸네일·쇼가 같은 글꼴로 보이도록.
+// 탭 모듈은 앱 시작 시 즉시 로드되므로(import.meta.glob eager) 여기서 구독한다.
+useEditor.subscribe((s) => {
+  const f = s.doc?.theme.fonts;
+  if (f) ensureFontLinks([f.heading, f.body]);
+});
+
+const SIZES = [
+  { label: "와이드스크린 (16:9)", width: 1920, height: 1080 },
+  { label: "표준 (4:3)", width: 1440, height: 1080 },
+];
+
+/** 테마 적용 = 테마 교체 + 슬라이드별 배경 지정 해제 (테마 배경이 보이게), Undo 1단계 */
+function applyTheme(doc: Presentation, theme: Theme) {
+  const cmds: Command[] = [{ type: "setTheme", theme: structuredClone(theme) }];
+  for (const s of doc.slides) if (s.background) cmds.push({ type: "setSlideBackground", slideId: s.id, background: null });
+  editor().apply(batch(cmds));
+}
+
+const setTheme = (theme: Theme) => editor().apply({ type: "setTheme", theme });
+
+function ThemeCell({ theme }: { theme: Theme }) {
   return (
-    <RibbonGroup label="디자인">
-      <span className="placeholder">준비 중</span>
-    </RibbonGroup>
+    <span className="theme-cell" style={{ background: backgroundCss(theme.background), color: theme.colors[0] }}>
+      <span className="theme-aa" style={{ fontFamily: fontStack(theme.fonts.heading) }}>
+        가Aa
+      </span>
+      <span className="theme-bars">
+        {theme.colors.slice(1, 5).map((c, i) => (
+          <i key={i} style={{ background: c }} />
+        ))}
+      </span>
+      <span className="theme-name">{theme.name}</span>
+    </span>
+  );
+}
+
+function DesignTab() {
+  const doc = useEditor((s) => s.doc);
+  const pane = useEditor((s) => s.rightPane);
+  const [pendingSize, setPendingSize] = useState<(typeof SIZES)[number] | null>(null);
+
+  // 갤러리 미리 보기용 글꼴
+  useEffect(() => ensureFontLinks(THEMES.flatMap((t) => [t.fonts.heading, t.fonts.body])), []);
+
+  const theme = doc?.theme;
+  const size = doc?.meta.size;
+
+  return (
+    <>
+      <RibbonGroup label="테마">
+        <RibbonGallery
+          items={THEMES}
+          itemWidth={92}
+          itemHeight={62}
+          label="테마 더 보기"
+          selected={(t) => !!theme?.name && t.name === theme.name}
+          onPick={(t) => doc && applyTheme(doc, t)}
+          render={(t) => <ThemeCell theme={t} />}
+        />
+      </RibbonGroup>
+      <RibbonGroup label="적용 범위">
+        <RibbonDropdown size="large" icon={Palette} label="색" disabled={!theme}>
+          {(close) => (
+            <>
+              <MenuHeader>강조색 세트</MenuHeader>
+              {PALETTES.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  className="menu-item palette-row"
+                  onClick={() => {
+                    if (theme) setTheme({ ...theme, colors: [theme.colors[0] ?? "#111827", ...p.accents] });
+                    close();
+                  }}
+                >
+                  <span className="palette-chips">
+                    {p.accents.map((c, i) => (
+                      <i key={i} style={{ background: c }} />
+                    ))}
+                  </span>
+                  <span className="menu-label">{p.name}</span>
+                </button>
+              ))}
+            </>
+          )}
+        </RibbonDropdown>
+        <RibbonDropdown size="large" icon={Type} label="글꼴" disabled={!theme}>
+          {(close) => (
+            <>
+              <MenuHeader>제목 / 본문 글꼴</MenuHeader>
+              {FONT_PAIRS.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  className={`menu-item font-pair${theme?.fonts.heading.family === p.heading.family && theme?.fonts.body.family === p.body.family ? " is-checked" : ""}`}
+                  onMouseEnter={() => ensureFontLinks([p.heading, p.body])}
+                  onClick={() => {
+                    if (theme) setTheme({ ...theme, fonts: { heading: p.heading, body: p.body } });
+                    close();
+                  }}
+                >
+                  <span className="menu-label">
+                    <b style={{ fontFamily: fontStack(p.heading) }}>{p.heading.family}</b>
+                    <small style={{ fontFamily: fontStack(p.body) }}>{p.body.family}</small>
+                  </span>
+                </button>
+              ))}
+            </>
+          )}
+        </RibbonDropdown>
+      </RibbonGroup>
+      <RibbonGroup label="사용자 지정">
+        <RibbonDropdown size="large" icon={RectangleHorizontal} label="슬라이드 크기" disabled={!doc}>
+          {(close) =>
+            pendingSize ? (
+              <>
+                <MenuHeader>{pendingSize.label} — 기존 내용 맞추기</MenuHeader>
+                <MenuItem
+                  icon={Maximize2}
+                  label="최대화 (크기 유지, 가운데 기준으로 옮김)"
+                  onClick={() => {
+                    editor().apply({ type: "setSlideSize", size: { width: pendingSize.width, height: pendingSize.height }, resize: "clamp" });
+                    setPendingSize(null);
+                    close();
+                  }}
+                />
+                <MenuItem
+                  icon={Minimize2}
+                  label="맞춤 확인 (비율대로 줄이거나 늘림)"
+                  onClick={() => {
+                    editor().apply({ type: "setSlideSize", size: { width: pendingSize.width, height: pendingSize.height }, resize: "scale" });
+                    setPendingSize(null);
+                    close();
+                  }}
+                />
+                <MenuSeparator />
+                <MenuItem label="취소" onClick={() => setPendingSize(null)} />
+              </>
+            ) : (
+              <>
+                {SIZES.map((sz) => (
+                  <MenuItem
+                    key={sz.label}
+                    label={`${sz.label} ${sz.width}×${sz.height}`}
+                    checked={size?.width === sz.width && size?.height === sz.height}
+                    onClick={() => {
+                      if (size?.width === sz.width && size?.height === sz.height) return close();
+                      setPendingSize(sz);
+                    }}
+                  />
+                ))}
+              </>
+            )
+          }
+        </RibbonDropdown>
+        <RibbonButton
+          size="large"
+          icon={PaintBucket}
+          label="배경 서식"
+          active={pane === "background"}
+          disabled={!doc}
+          onClick={() => editor().toggleRightPane("background")}
+        />
+      </RibbonGroup>
+    </>
   );
 }
 
