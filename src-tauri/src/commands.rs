@@ -132,3 +132,17 @@ pub fn add_asset(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -
     let mut assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
     Ok(ed.mutate_untracked(|doc| register_asset(doc, &mut assets, kind, mime, bytes.clone(), size)))
 }
+
+/// 효과 미리 보기용 완전한 HTML (런타임 + 문서가 쓰는 효과 모듈, 소스 JSON 없음).
+/// 에디터는 iframe srcdoc 으로 띄운다 (ui/src/effects/Preview.tsx).
+#[tauri::command]
+pub fn render_preview(state: State<'_, AppState>) -> IpcResult<String> {
+    use slideflow_core::export::html::{ExportOptions, render_deck};
+    let ed = editor(&state)?;
+    let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
+    let opts = ExportOptions {
+        embed_source: false,
+        ..Default::default()
+    };
+    Ok(render_deck(ed.doc(), &DataUriResolver(&*assets), &opts))
+}
