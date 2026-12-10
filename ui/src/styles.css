@@ -899,3 +899,140 @@ button {
 .error-bar .icon-btn:hover {
   background: rgb(255 255 255 / 0.2);
 }
+
+/* ---------- 디자인·전환·애니메이션·쇼 ---------- */
+
+/* 슬라이드 쇼 (런타임 재생) */
+.slideshow.ss-runtime {
+  display: block;
+}
+.ss-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+.ss-deck-host {
+  position: absolute;
+  inset: 0;
+}
+.ss-end {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #d1d5db;
+  font-size: 18px;
+  cursor: default;
+}
+
+/* 발표자 보기 */
+.slideshow.is-presenter {
+  cursor: default;
+  background: #111318;
+  color: #e5e7eb;
+}
+.ss-presenter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 16px;
+  padding: 16px;
+}
+.ss-pv-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ss-pv-main > .ss-stage {
+  position: relative;
+  inset: auto;
+  flex: 1;
+}
+.ss-pv-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.ss-pv-label {
+  font-size: 12px;
+  color: #9ca3af;
+  margin-bottom: 4px;
+}
+.ss-pv-next .thumb-frame {
+  box-shadow: 0 0 0 1px #374151;
+}
+.ss-pv-none {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  border: 1px dashed #374151;
+  color: #9ca3af;
+}
+.ss-pv-notes {
+  flex: 1;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background: #1b1e25;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.ss-pv-muted {
+  color: #6b7280;
+}
+.ss-pv-timer,
+.ss-pv-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ss-pv-clock {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}
+.ss-pv-nav span {
+  flex: 1;
+  text-align: center;
+}
+.ss-pv-timer button,
+.ss-pv-nav button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #374151;
+  border-radius: 6px;
+  background: #1f232b;
+  color: inherit;
+  cursor: pointer;
+}
+.ss-pv-timer button:hover,
+.ss-pv-nav button:hover {
+  background: #2b313b;
+}
+
+/* 캔버스 위 전환·애니메이션 미리 보기 */
+.ss-preview {
+  position: fixed;
+  z-index: 1200;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+}
+
+/* 숨긴 슬라이드 썸네일 (SlidePanel 의 thumb-row 에 sf-thumb-hidden 클래스를 붙이면 흐리게) */
+.thumb-row.sf-thumb-hidden .thumb {
+  opacity: 0.45;
+}
+.thumb-row.sf-thumb-hidden .thumb-num {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
