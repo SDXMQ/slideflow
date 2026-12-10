@@ -23,6 +23,7 @@ import type { Transition, TransitionDirection, TransitionKind, TransitionSound }
 import { previewTransition } from "../../slideshow/preview.ts";
 import { SlideFlow } from "../../slideshow/runtime.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonRow, RibbonSelect, RibbonStack } from "../components.tsx";
+import { MorphTransitionGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { RibbonCheck } from "../sfxControls.tsx";
 
@@ -159,6 +160,7 @@ function TransitionsTab() {
           </RibbonRow>
         </RibbonStack>
       </RibbonGroup>
+      <MorphTransitionGroup />
     </>
   );
 }

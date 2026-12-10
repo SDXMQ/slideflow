@@ -9,8 +9,6 @@ import {
   Link2,
   Move3d,
   PenLine,
-  Play,
-  Presentation,
   Rotate3d,
   Route,
   SprayCan,
@@ -32,7 +30,6 @@ import {
   TRANSITION3D_PRESETS,
   type AmbientPreset,
 } from "./presets.ts";
-import { previewTransition } from "../slideshow/preview.ts";
 import "./runtime.ts";
 
 /**
@@ -312,15 +309,5 @@ function MorphKeyForm({ initial, close }: { initial: string; close: () => void }
         확인
       </button>
     </div>
-  );
-}
-
-/** 미리 보기 (번들된 런타임 + 효과 모듈로 실제 재생) */
-export function EffectPreviewGroup() {
-  return (
-    <RibbonGroup label="미리 보기">
-      <RibbonButton size="large" icon={Play} label="미리 보기" title="이전 슬라이드에서 전환해 들어오며 현재 슬라이드의 효과를 재생" onClick={previewTransition} />
-      <RibbonButton size="large" icon={Presentation} label="여기부터 쇼" onClick={() => editor().startShow("current")} />
-    </RibbonGroup>
   );
 }

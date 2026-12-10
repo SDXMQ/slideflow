@@ -5,6 +5,7 @@ import { editor, useEditor } from "../../editor/store.ts";
 import type { Command, Presentation, Theme } from "../../model.ts";
 import { backgroundCss, ensureFontLinks, FONT_PAIRS, fontStack, PALETTES, THEMES } from "../../design/themes.ts";
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup } from "../components.tsx";
+import { AmbientBackgroundGroup, ThreeDGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
 // 문서 테마 글꼴(CDN)을 항상 불러 둔다 — 캔버스·썸네일·쇼가 같은 글꼴로 보이도록.
@@ -172,6 +173,8 @@ function DesignTab() {
           onClick={() => editor().toggleRightPane("background")}
         />
       </RibbonGroup>
+      <AmbientBackgroundGroup />
+      <ThreeDGroup />
     </>
   );
 }

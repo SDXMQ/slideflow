@@ -31,6 +31,7 @@ import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
 import type { AnimPreset, AnimTrigger, Easing } from "../../model.ts";
 import { previewAnimations } from "../../slideshow/preview.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonRow, RibbonSelect, RibbonStack } from "../components.tsx";
+import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
 /** 방향 접미사별 이름. 런타임에서 slide-out-x 는 slide-in-x 를 거꾸로 재생한다 */
@@ -210,6 +211,9 @@ function AnimationsTab() {
           <RibbonButton icon={ChevronsDown} label="뒤로 이동" disabled={!a} onClick={() => moveTarget(1)} />
         </RibbonStack>
       </RibbonGroup>
+      <ElementMotionGroup />
+      <TextEffectGroup />
+      <KeyframeGroup />
     </>
   );
 }
