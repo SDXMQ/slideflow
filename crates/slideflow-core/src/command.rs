@@ -79,6 +79,22 @@ pub enum Command {
     Batch {
         commands: Vec<Command>,
     },
+
+    /// 슬라이드 메모 추가 (`index` None 이면 맨 뒤). `memo.id` 가 비어 있으면 새 id 발급.
+    AddMemo {
+        slide_id: Id,
+        index: Option<usize>,
+        memo: crate::model::Memo,
+    },
+    /// 같은 id 의 메모를 통째로 교체 (텍스트 수정 등).
+    UpdateMemo {
+        slide_id: Id,
+        memo: crate::model::Memo,
+    },
+    DeleteMemo {
+        slide_id: Id,
+        memo_id: Id,
+    },
 }
 
 impl Command {
@@ -228,6 +244,44 @@ impl Command {
                 }
                 inverses.reverse();
                 Batch { commands: inverses }
+            }
+            AddMemo { slide_id, index, mut memo } => {
+                slide_index(doc, &slide_id)?;
+                if memo.id.is_empty() {
+                    memo.id = doc.next_id("m");
+                }
+                let s = slide_mut(doc, &slide_id)?;
+                if s.memos.iter().any(|m| m.id == memo.id) {
+                    return Err(Error::Invalid(format!("메모 id 중복: {}", memo.id)));
+                }
+                let index = index.unwrap_or(s.memos.len()).min(s.memos.len());
+                let memo_id = memo.id.clone();
+                s.memos.insert(index, memo);
+                DeleteMemo { slide_id, memo_id }
+            }
+            UpdateMemo { slide_id, memo } => {
+                let s = slide_mut(doc, &slide_id)?;
+                let m = s
+                    .memos
+                    .iter_mut()
+                    .find(|m| m.id == memo.id)
+                    .ok_or_else(|| Error::NotFound(memo.id.clone()))?;
+                let old = std::mem::replace(m, memo);
+                UpdateMemo { slide_id, memo: old }
+            }
+            DeleteMemo { slide_id, memo_id } => {
+                let s = slide_mut(doc, &slide_id)?;
+                let index = s
+                    .memos
+                    .iter()
+                    .position(|m| m.id == memo_id)
+                    .ok_or_else(|| Error::NotFound(memo_id.clone()))?;
+                let memo = s.memos.remove(index);
+                AddMemo {
+                    slide_id,
+                    index: Some(index),
+                    memo,
+                }
             }
         })
     }

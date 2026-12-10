@@ -48,6 +48,16 @@ export interface Slide {
   transition: Transition;
   notes: string;
   elements: Element[];
+  /** 슬라이드 메모 (내보낸 HTML 소스에 주석으로만 남는다). 비어 있으면 생략됨 */
+  memos?: Memo[];
+}
+
+export interface Memo {
+  id: Id;
+  text: string;
+  author?: string;
+  /** ISO 8601 */
+  createdAt?: string;
 }
 
 export interface GradientStop {
@@ -145,7 +155,17 @@ export type ShapeKind = "rect" | "ellipse";
 export type Content =
   | ({ type: "text" } & TextContent)
   | { type: "shape"; shape: ShapeKind }
-  | { type: "image"; assetId: Id; alt: string };
+  | { type: "image"; assetId: Id; alt: string }
+  | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] };
+
+/** 잉크 획. points 는 [x, y] (잉크 view 좌표, 0..viewWidth × 0..viewHeight) */
+export interface Stroke {
+  points: [number, number][];
+  color: Color;
+  width: number;
+  opacity: number;
+  highlighter?: boolean;
+}
 
 export interface TextContent {
   paragraphs: Paragraph[];
@@ -189,6 +209,9 @@ export type Command =
   | { type: "setAnimations"; elementId: Id; animations: Animation[] }
   | { type: "setTextContent"; elementId: Id; content: TextContent }
   | { type: "batch"; commands: Command[] }
+  | { type: "addMemo"; slideId: Id; index?: number | null; memo: Memo }
+  | { type: "updateMemo"; slideId: Id; memo: Memo }
+  | { type: "deleteMemo"; slideId: Id; memoId: Id }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

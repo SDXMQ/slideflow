@@ -45,6 +45,9 @@ enum Cmd {
         /// 런타임 JS 를 넣지 않음 (정적 페이지)
         #[arg(long)]
         no_runtime: bool,
+        /// 슬라이드 메모를 빼고 내보냄 (HTML 주석과 내장 소스 JSON 모두)
+        #[arg(long)]
+        no_memos: bool,
     },
     /// 문서를 다른 형식으로 변환 (예: 내보낸 HTML → .sflow)
     Convert { input: PathBuf, output: PathBuf },
@@ -75,6 +78,7 @@ fn main() -> Result<()> {
             output,
             no_source,
             no_runtime,
+            no_memos,
         } => {
             let (doc, assets) = read_doc(&input)?;
             let output = output.unwrap_or_else(|| input.with_extension("html"));
@@ -84,6 +88,7 @@ fn main() -> Result<()> {
             let opts = ExportOptions {
                 embed_source: !no_source,
                 include_runtime: !no_runtime,
+                include_memos: !no_memos,
             };
             let out = html::render_deck(&doc, &DataUriResolver(&assets), &opts);
             std::fs::write(&output, &out).with_context(|| format!("쓰기 실패: {}", output.display()))?;

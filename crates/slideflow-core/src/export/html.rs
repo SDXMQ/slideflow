@@ -49,6 +49,9 @@ pub struct ExportOptions {
     pub embed_source: bool,
     /// 런타임 JS 포함 여부 (false 면 정적 첫 화면만).
     pub include_runtime: bool,
+    /// 슬라이드 메모를 HTML 주석으로 남길지 (기본 true). false 면 주석도,
+    /// 내장 소스 JSON 의 메모도 모두 뺀다.
+    pub include_memos: bool,
 }
 
 impl Default for ExportOptions {
@@ -56,12 +59,20 @@ impl Default for ExportOptions {
         Self {
             embed_source: true,
             include_runtime: true,
+            include_memos: true,
         }
     }
 }
 
 /// 완전한 단일 HTML 문서를 생성한다.
 pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &ExportOptions) -> String {
+    let stripped;
+    let doc = if opts.include_memos {
+        doc
+    } else {
+        stripped = without_memos(doc);
+        &stripped
+    };
     let mut out = String::with_capacity(16 * 1024);
     let Size { width, height } = doc.meta.size;
     out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
@@ -131,6 +142,7 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
         esc_attr(&background_css(bg))
     );
     out.push('\n');
+    render_memos(out, &slide.memos);
     if let Background::Image { asset_id } = bg
         && let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u)))
     {
@@ -156,6 +168,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Text(_) => "sf-text",
         Content::Shape { .. } => "sf-shape",
         Content::Image { .. } => "sf-image",
+        Content::Ink { .. } => "sf-ink",
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = frame_css(&el.frame);
@@ -212,6 +225,11 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
                 );
             }
         }
+        Content::Ink {
+            view_width,
+            view_height,
+            strokes,
+        } => render_ink(out, *view_width, *view_height, strokes),
     }
     out.push_str("</div>\n");
 }
@@ -469,6 +487,101 @@ fn align_css(a: TextAlign) -> &'static str {
         TextAlign::Center => "center",
         TextAlign::Right => "right",
         TextAlign::Justify => "justify",
+    }
+}
+
+// ---------- 메모 ----------
+
+fn without_memos(doc: &Presentation) -> Presentation {
+    let mut d = doc.clone();
+    d.slides.iter_mut().for_each(|s| s.memos.clear());
+    d
+}
+
+/// 메모를 `<section>` 맨 앞에 HTML 주석으로. 화면에는 그려지지 않고 소스에서만 보인다.
+fn render_memos(out: &mut String, memos: &[Memo]) {
+    for m in memos {
+        let mut head = format!("sf-memo {}", m.id);
+        if let Some(a) = m.author.as_deref().filter(|a| !a.is_empty()) {
+            let _ = write!(head, " | {a}");
+        }
+        if let Some(t) = m.created_at.as_deref().filter(|t| !t.is_empty()) {
+            let _ = write!(head, " | {t}");
+        }
+        let _ = writeln!(out, "<!-- {}\n{} -->", comment_safe(&head), comment_safe(&m.text));
+    }
+}
+
+/// HTML 주석 안에 넣어도 주석이 일찍 끝나지 않게 한다.
+/// - `--` 는 `- -` 로 벌린다 (`-->`, `--!>`, `<!--` 모두 `--` 를 포함).
+/// - `<` 는 `&lt;` 로 (주석 안의 `<script` 등이 소스 추출·파서를 혼동시키지 않도록).
+/// - 끝이 `-` 이면 공백을 붙인다 (뒤의 ` -->` 와 합쳐지지 않게).
+pub fn comment_safe(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut prev_dash = false;
+    for c in s.chars() {
+        match c {
+            '-' if prev_dash => o.push_str(" -"),
+            '<' => o.push_str("&lt;"),
+            _ => o.push(c),
+        }
+        prev_dash = c == '-';
+    }
+    if o.ends_with('-') {
+        o.push(' ');
+    }
+    o
+}
+
+// ---------- 잉크 ----------
+
+/// 잉크를 인라인 SVG 로. viewBox 를 frame 에 `preserveAspectRatio="none"` 으로 늘린다
+/// (리사이즈 시 선 굵기도 함께 스케일 — `vector-effect` 는 부모 CSS transform 처리가
+/// 브라우저마다 달라 쓰지 않는다). 획 끝이 frame 밖으로 약간 나가도 보이게 overflow:visible.
+fn render_ink(out: &mut String, vw: f32, vh: f32, strokes: &[Stroke]) {
+    let _ = write!(
+        out,
+        "<svg class=\"sf-ink-svg\" viewBox=\"0 0 {} {}\" preserveAspectRatio=\"none\" width=\"100%\" height=\"100%\" style=\"display:block;overflow:visible\" aria-hidden=\"true\">",
+        num(vw.max(1.0)),
+        num(vh.max(1.0))
+    );
+    for s in strokes {
+        let _ = write!(
+            out,
+            "<path d=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"",
+            ink_path(&s.points),
+            color(&s.color),
+            num(s.width.max(0.1))
+        );
+        if s.opacity < 1.0 {
+            let _ = write!(out, " stroke-opacity=\"{}\"", num(s.opacity.clamp(0.0, 1.0)));
+        }
+        if s.highlighter {
+            out.push_str(" class=\"sf-ink-hl\" style=\"mix-blend-mode:multiply\"");
+        }
+        out.push_str("/>");
+    }
+    out.push_str("</svg>");
+}
+
+/// 점 목록 → 부드러운 SVG 경로. 중간점을 끝점으로 하는 2차 베지어 연결
+/// (UI 미리보기 `ui/src/ink/geometry.ts` 의 `inkPath` 와 같은 알고리즘).
+pub fn ink_path(points: &[[f32; 2]]) -> String {
+    let p = |q: [f32; 2]| format!("{} {}", num(q[0]), num(q[1]));
+    match points {
+        [] => String::new(),
+        [a] => format!("M{}l0 0", p(*a)),
+        [a, b] => format!("M{}L{}", p(*a), p(*b)),
+        _ => {
+            let mut d = format!("M{}", p(points[0]));
+            for i in 1..points.len() - 1 {
+                let (c, n) = (points[i], points[i + 1]);
+                let mid = [(c[0] + n[0]) / 2.0, (c[1] + n[1]) / 2.0];
+                let _ = write!(d, "Q{} {}", p(c), p(mid));
+            }
+            let _ = write!(d, "L{}", p(points[points.len() - 1]));
+            d
+        }
     }
 }
 
