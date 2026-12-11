@@ -50,6 +50,8 @@ cargo run -p slideflow-cli -- new deck.sflow --sample   # 데모 문서 만들�
 cargo run -p slideflow-cli -- export deck.sflow          # deck.html 로 내보내기
 ```
 
+AI 에이전트(Claude 등)가 발표 자료를 직접 만들고 고칠 수 있는 MCP 서버(`slideflow-mcp`)도 있습니다. 연결 방법은 [docs/MCP.md](docs/MCP.md)를 보세요.
+
 ## 라이선스
 
 | 부분 | 라이선스 |

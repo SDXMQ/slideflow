@@ -3455,6 +3455,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "slideflow-mcp"
+version = "0.0.1"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "slideflow-core",
+]
+
+[[package]]
 name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
