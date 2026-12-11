@@ -98,11 +98,11 @@ export function RightPaneHost() {
   const id = useEditor((s) => s.rightPane);
   const mode = useEditor((s) => s.mode);
   const pane = id ? panes[id] : undefined;
-  // 쉬운 모드로 바꾸면 고급 전용 작업 창은 닫는다. (모드를 바꾼 순간에만: 쉬운 모드에서
+  // 프레젠테이션 모드로 바꾸면 프론트엔드 전용 작업 창은 닫는다. (모드를 바꾼 순간에만: 프레젠테이션 모드에서
   // 개체를 눌러 여는 경우는 그대로 둔다)
   useEffect(() => {
     const cur = editor().rightPane;
-    if (mode === "easy" && cur && panes[cur]?.level === "advanced") editor().toggleRightPane(cur);
+    if (mode === "presentation" && cur && panes[cur]?.level === "frontend") editor().toggleRightPane(cur);
   }, [mode]);
   if (!pane) return null;
   return (

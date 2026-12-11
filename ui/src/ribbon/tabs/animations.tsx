@@ -42,7 +42,7 @@ import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, Ribb
 import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { insertQuiz, insertTabs } from "../../interaction/interact.ts";
-import { Advanced } from "../../editor/mode.ts";
+import { FrontendOnly } from "../../editor/mode.ts";
 
 /** 채우기 색·글꼴 색 강조에서 고르는 색 (기본은 빨강, 런타임 DEFAULT_EMPHASIS_COLOR) */
 const EMPHASIS_COLORS: { value: string; label: string }[] = [
@@ -252,7 +252,7 @@ function AnimationsTab() {
           onClick={() => toggleAnimPainter()}
         />
       </RibbonGroup>
-      <RibbonGroup label="고급 애니메이션" advanced>
+      <RibbonGroup label="고급 애니메이션">
         <RibbonDropdown size="large" icon={Sparkle} label="애니메이션 추가" disabled={!hasSel}>
           {(close) => (
             <PresetMenu
@@ -271,7 +271,7 @@ function AnimationsTab() {
           onClick={() => editor().toggleRightPane("animation")}
         />
       </RibbonGroup>
-      <RibbonGroup label="타이밍" advanced>
+      <RibbonGroup label="타이밍">
         <RibbonStack>
           <RibbonRow>
             <span className="sfx-label">시작:</span>
@@ -310,7 +310,7 @@ function AnimationsTab() {
           <RibbonButton icon={ChevronsDown} label="뒤로 이동" disabled={!a} onClick={() => moveTarget(1)} />
         </RibbonStack>
       </RibbonGroup>
-      <RibbonGroup label="인터랙션" advanced>
+      <RibbonGroup label="인터랙션" frontend>
         <RibbonButton
           size="large"
           icon={MousePointerClick}
@@ -324,11 +324,11 @@ function AnimationsTab() {
           <RibbonButton icon={CircleHelp} label="퀴즈 넣기" onClick={() => void insertQuiz()} />
         </RibbonStack>
       </RibbonGroup>
-      <Advanced>
+      <FrontendOnly>
         <ElementMotionGroup />
         <TextEffectGroup />
-        <KeyframeGroup />
-      </Advanced>
+      </FrontendOnly>
+      <KeyframeGroup />
     </>
   );
 }

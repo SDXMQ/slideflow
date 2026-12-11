@@ -1,5 +1,5 @@
 import { BookOpen, Grid3x3, ListTree, PanelsTopLeft, LayoutGrid, Magnet, Maximize, NotebookPen, PanelRight, RectangleHorizontal, Ruler, ZoomIn } from "lucide-react";
-import { Advanced, isVisibleIn } from "../../editor/mode.ts";
+import { isVisibleIn } from "../../editor/mode.ts";
 import { useEditor, type ViewMode } from "../../editor/store.ts";
 import { useOutline } from "../../editor/outline.ts";
 import { ModeSwitch } from "../../shell/ModeSwitch.tsx";
@@ -9,7 +9,7 @@ import type { RibbonTabDef } from "../registry.ts";
 
 const ZOOMS = [0.25, 0.33, 0.5, 0.66, 0.75, 1, 1.5, 2, 3, 4];
 
-/** 보기 탭: 화면 모드(쉬운/고급), 프레젠테이션 보기 전환, 표시(눈금자·눈금선·안내선·노트), 확대/축소, 작업 창 */
+/** 보기 탭: 화면 모드(프레젠테이션/프론트엔드), 프레젠테이션 보기 전환, 표시(눈금자·눈금선·안내선·노트), 확대/축소, 작업 창 */
 function ViewTab() {
   const view = useEditor((s) => s.view);
   const setView = useEditor((s) => s.setView);
@@ -46,7 +46,7 @@ function ViewTab() {
       <RibbonGroup label="화면 모드">
         <RibbonStack>
           <ModeSwitch variant="ribbon" />
-          <span className="rb-hint">{mode === "easy" ? "자주 쓰는 기능만 보입니다" : "모든 기능과 세부 속성이 보입니다"}</span>
+          <span className="rb-hint">{mode === "presentation" ? "PowerPoint 기능이 모두 보입니다" : "PowerPoint 기능 + 코드 단위 웹 개발 기능"}</span>
         </RibbonStack>
       </RibbonGroup>
 
@@ -73,10 +73,8 @@ function ViewTab() {
 
       <RibbonGroup label="표시">
         <RibbonStack>
-          <Advanced>
             <RibbonButton icon={Ruler} label="눈금자" active={showRuler} onClick={() => toggle("showRuler")} />
             <RibbonButton icon={Grid3x3} label="눈금선" active={showGrid} onClick={() => toggle("showGrid")} />
-          </Advanced>
           <RibbonButton icon={Magnet} label="스마트 안내선" active={showGuides} onClick={() => toggle("showGuides")} title="이동할 때 다른 개체·슬라이드 가장자리에 맞춥니다 (Alt: 일시 해제)" />
         </RibbonStack>
         <RibbonStack>

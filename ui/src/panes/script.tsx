@@ -13,7 +13,7 @@ document.addEventListener("sf:slidechange", function (e) {
 });`;
 
 /**
- * 스크립트 창 (고급 모드): 문서의 사용자 JS.
+ * 스크립트 창 (프론트엔드 모드): 문서의 사용자 JS.
  * 편집 화면과 앱 슬라이드 쇼에서는 실행하지 않는다. 웹사이트(.zip) 내보내기에서는 js/app.js,
  * 단일 HTML 에서는 런타임 다음 <script> 로 들어간다.
  */
@@ -66,5 +66,5 @@ function ScriptPane() {
   );
 }
 
-const pane: PaneDef = { id: "script", title: "스크립트", Component: ScriptPane, width: 360, level: "advanced" };
+const pane: PaneDef = { id: "script", title: "스크립트", Component: ScriptPane, width: 360, level: "frontend" };
 export default pane;

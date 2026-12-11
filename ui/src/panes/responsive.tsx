@@ -17,7 +17,7 @@ import { RibbonNumber } from "../ribbon/components.tsx";
 import type { PaneDef } from "./registry.ts";
 
 /**
- * 반응형 창 (고급 모드): 태블릿·모바일 화면을 켜고 크기를 정한 뒤,
+ * 반응형 창 (프론트엔드 모드): 태블릿·모바일 화면을 켜고 크기를 정한 뒤,
  * 그 화면을 미리보면서 개체마다 위치·크기·숨기기·CSS 를 따로 정한다. 내보내면 @media 규칙이 된다.
  */
 
@@ -108,5 +108,5 @@ function ResponsivePane() {
   );
 }
 
-const pane: PaneDef = { id: "responsive", title: "반응형", Component: ResponsivePane, width: 340, level: "advanced" };
+const pane: PaneDef = { id: "responsive", title: "반응형", Component: ResponsivePane, width: 340, level: "frontend" };
 export default pane;

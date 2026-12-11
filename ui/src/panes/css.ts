@@ -2,7 +2,7 @@ import type { Color, Element, GradientShape, GradientStop } from "../model.ts";
 import { CSS_SHAPES } from "../shapes/catalog.ts";
 
 /**
- * 고급 서식 창의 "CSS 복사": 선택 개체의 상자와 모양을 CSS 로 옮긴다.
+ * 서식 창의 "CSS 복사"(프론트엔드 모드): 선택 개체의 상자와 모양을 CSS 로 옮긴다.
  * 내보내기(crates/slideflow-core/src/export/html.rs 의 frame_css·style_css)와 같은 규칙을 따른다.
  */
 

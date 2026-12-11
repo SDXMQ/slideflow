@@ -118,8 +118,8 @@ function FileTab({ onClose }: { onClose: () => void }) {
                 <label className="bs-field">
                   기본 모드
                   <select value={mode} onChange={(e) => editor().setMode(e.target.value as typeof mode)}>
-                    <option value="easy">쉬운 모드 (자주 쓰는 기능만)</option>
-                    <option value="advanced">고급 모드 (모든 기능)</option>
+                    <option value="presentation">프레젠테이션 모드 (PowerPoint 기능)</option>
+                    <option value="frontend">프론트엔드 모드 (PowerPoint 기능 + 코드 단위 웹 개발)</option>
                   </select>
                 </label>
                 <label className="sh-check">

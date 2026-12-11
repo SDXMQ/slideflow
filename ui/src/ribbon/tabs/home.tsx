@@ -82,7 +82,7 @@ import { FindReplace } from "./home/findReplace.tsx";
 import { FontPicker } from "./home/fontPicker.tsx";
 import { SectionMenu } from "./home/sections.tsx";
 import { BulletMenu, NumberMenu, ParagraphDialog, setListStyle, stepIndent } from "./home/paragraph.tsx";
-import { Advanced } from "../../editor/mode.ts";
+import { FrontendOnly } from "../../editor/mode.ts";
 
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
 const DEFAULT_SIZE = 32;
@@ -384,20 +384,17 @@ function HomeTab() {
                 )
               }
             />
-            <Advanced>
+            <FrontendOnly>
               <RibbonButton size="icon" icon={FolderOpen} label="글꼴 관리 (웹 글꼴·PC 글꼴·글꼴 파일 가져오기)" onClick={() => editor().toggleRightPane("fonts")} />
-            </Advanced>
+            </FrontendOnly>
           </RibbonRow>
           <RibbonRow>
             <RibbonButton size="icon" icon={Bold} label="굵게 (Ctrl+B)" active={allRuns((r) => !!r.bold)} disabled={!hasText} onClick={() => toggleMark("bold")} />
             <RibbonButton size="icon" icon={Italic} label="기울임꼴 (Ctrl+I)" active={allRuns((r) => !!r.italic)} disabled={!hasText} onClick={() => toggleMark("italic")} />
             <RibbonButton size="icon" icon={Underline} label="밑줄 (Ctrl+U)" active={allRuns((r) => !!r.underline)} disabled={!hasText} onClick={() => toggleMark("underline")} />
             <RibbonButton size="icon" icon={Strikethrough} label="취소선" active={allRuns((r) => !!r.strike)} disabled={!hasText} onClick={() => toggleMark("strike")} />
-            <Advanced>
               <RibbonButton size="icon" icon={Superscript} label="위 첨자 (Ctrl+Shift+=)" active={allRuns((r) => r.script === "super")} disabled={!hasText} onClick={() => setScript("super")} />
               <RibbonButton size="icon" icon={Subscript} label="아래 첨자 (Ctrl+=)" active={allRuns((r) => r.script === "sub")} disabled={!hasText} onClick={() => setScript("sub")} />
-            </Advanced>
-            <Advanced>
               <RibbonDropdown size="icon" icon={CaseSensitive} label="굵기·자간" disabled={!hasText}>
                 {(close) => (
                   <>
@@ -436,7 +433,6 @@ function HomeTab() {
                   </>
                 )}
               </RibbonDropdown>
-            </Advanced>
             <ColorDropdown
               icon={Baseline}
               label="글꼴 색"
@@ -482,7 +478,6 @@ function HomeTab() {
             </RibbonDropdown>
             <RibbonButton size="icon" icon={IndentDecrease} label="목록 수준 줄임 (Shift+Tab)" disabled={!hasText} onClick={() => stepIndent(-1)} />
             <RibbonButton size="icon" icon={IndentIncrease} label="목록 수준 늘림 (Tab)" disabled={!hasText} onClick={() => stepIndent(1)} />
-            <Advanced>
               <RibbonDropdown size="icon" icon={AlignVerticalJustifyStart} label="텍스트 맞춤" disabled={!hasText}>
                 {(close) => (
                   <>
@@ -529,7 +524,6 @@ function HomeTab() {
                   </>
                 )}
               </RibbonDropdown>
-            </Advanced>
           </RibbonRow>
           <RibbonRow>
             {(

@@ -49,7 +49,7 @@ export function Canvas() {
   const showRuler = useEditor((s) => s.showRuler);
 
   const slide = findSlide(doc, slideId);
-  // 반응형 미리보기 (고급 모드): 중단점 화면 크기로 그리고, 위치·크기는 그 중단점 재정의
+  // 반응형 미리보기 (프론트엔드 모드): 중단점 화면 크기로 그리고, 위치·크기는 그 중단점 재정의
   const bp = useActiveBreakpoint();
   const stageW = bp?.width ?? doc?.meta.size.width ?? STAGE_WIDTH;
   const stageH = bp?.height ?? doc?.meta.size.height ?? STAGE_HEIGHT;

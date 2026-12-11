@@ -8,7 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { useIsAdvanced } from "../editor/mode.ts";
+import { useIsFrontend } from "../editor/mode.ts";
 import { useEditor } from "../editor/store.ts";
 import { resolveColor, tokensOf, tokenVar } from "../editor/tokens.ts";
 
@@ -23,12 +23,12 @@ import { resolveColor, tokensOf, tokenVar } from "../editor/tokens.ts";
  *   </RibbonStack>
  * </RibbonGroup>
  *
- * 고급 모드에서만 보일 그룹은 `<RibbonGroup label="…" advanced>`, 버튼 하나는 `<Advanced>…</Advanced>` (editor/mode.ts).
+ * 프론트엔드 모드에서만 보일 그룹은 `<RibbonGroup label="…" frontend>`, 버튼 하나는 `<FrontendOnly>…</FrontendOnly>` (editor/mode.ts).
  */
 
-export function RibbonGroup({ label, children, advanced }: { label: string; children: ReactNode; advanced?: boolean }) {
-  const isAdvanced = useIsAdvanced();
-  if (advanced && !isAdvanced) return null;
+export function RibbonGroup({ label, children, frontend }: { label: string; children: ReactNode; frontend?: boolean }) {
+  const isFrontend = useIsFrontend();
+  if (frontend && !isFrontend) return null;
   return (
     <div className="rb-group">
       <div className="rb-group-body">{children}</div>
@@ -410,7 +410,7 @@ export function ColorPalette({
   const sw = (c: string) => (
     <button key={c} type="button" className="swatch" style={{ background: c }} title={c} onClick={() => onPick(c)} />
   );
-  // 디자인 토큰 (고급 모드에서 만든 색 변수): 고르면 var(--이름) 이 들어가 토큰 값을 따라간다
+  // 디자인 토큰 (프론트엔드 모드에서 만든 색 변수): 고르면 var(--이름) 이 들어가 토큰 값을 따라간다
   const tokens = useEditor((s) => s.doc?.tokens);
   const colorTokens = tokensOf({ tokens }, "color");
   return (

@@ -18,7 +18,7 @@ import type { Element } from "../model.ts";
 import type { PaneDef } from "./registry.ts";
 
 /**
- * 컴포넌트 창 (고급 모드): 선택한 개체를 원본 컴포넌트로 만들고, 인스턴스를 넣고,
+ * 컴포넌트 창 (프론트엔드 모드): 선택한 개체를 원본 컴포넌트로 만들고, 인스턴스를 넣고,
  * 인스턴스의 원본으로 가거나 재정의를 지우거나 분리한다. 원본을 고치면 인스턴스가 따라 바뀐다.
  */
 
@@ -126,5 +126,5 @@ function ComponentsPane() {
   );
 }
 
-const pane: PaneDef = { id: "components", title: "컴포넌트", Component: ComponentsPane, width: 300, level: "advanced" };
+const pane: PaneDef = { id: "components", title: "컴포넌트", Component: ComponentsPane, width: 300, level: "frontend" };
 export default pane;

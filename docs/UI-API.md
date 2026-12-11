@@ -5,7 +5,7 @@
 ## 레이아웃
 
 ```
-제목 줄 (빠른 실행: 저장 / 실행 취소 / 다시 실행 / 처음부터 쇼, 쉬운/고급 모드)  shell/TitleBar.tsx
+제목 줄 (빠른 실행: 저장 / 실행 취소 / 다시 실행 / 처음부터 쇼, 프레젠테이션/프론트엔드 모드)  shell/TitleBar.tsx
 탭 바 + 리본                                                     shell/Ribbon.tsx
 썸네일 | 캔버스 + 노트 | 작업 창                                    shell/SlidePanel.tsx, canvas/Canvas.tsx, shell/NotesPane.tsx, shell/Views.tsx
 상태 표시줄 (슬라이드 n/m, 노트, 보기, 확대/축소, 맞춤)              shell/StatusBar.tsx
@@ -36,7 +36,7 @@ export default tab;
 
 | 컴포넌트 | 용도 |
 |---|---|
-| `RibbonGroup label advanced?` | 아래 이름표가 붙은 그룹. `advanced` 면 고급 모드에서만 보임 (§8) |
+| `RibbonGroup label frontend?` | 아래 이름표가 붙은 그룹. `frontend` 면 프론트엔드 모드에서만 보임 (§8) |
 | `RibbonStack` / `RibbonRow` | 작은 컨트롤 세로 3줄 / 가로 한 줄 |
 | `RibbonButton icon label size(large/small/icon) active disabled onClick` | 버튼. 아이콘은 **lucide-react만** 사용 |
 | `RibbonDropdown split? onClick children(close)` | 드롭다운 / 분할 버튼. 내용은 `MenuItem`, `MenuSeparator`, `MenuHeader` |
@@ -79,7 +79,7 @@ import type { PaneDef } from "./registry.ts";
 const pane: PaneDef = { id: "animation", title: "애니메이션 창", width: 300, Component: () => <div>…</div> };
 export default pane;
 ```
-열기/닫기: `editor().toggleRightPane("animation")`. 고급 모드 전용 창이면 `level: "advanced"` (§8).
+열기/닫기: `editor().toggleRightPane("animation")`. 프론트엔드 모드 전용 창이면 `level: "frontend"` (§8).
 
 ## 5. 캔버스 레이어 — `ui/src/canvas/layers/<id>.tsx`
 
@@ -107,40 +107,41 @@ export default layer;
 - 자기 탭/창/레이어 파일은 자유롭게. 공용 파일(`model.rs`, `command.rs`, `export/html.rs`, `runtime/*`, `ui/src/model.ts`, `styles.css`)은 **작게, 끝에 추가**하는 방식으로 고친다 (열거형 변형은 마지막에, CSS는 파일 끝에 자기 섹션 주석과 함께).
 - 커밋은 한국어, 단계별로, 그 단계 파일만 명시적 경로로 스테이징. push 금지.
 
-## 8. 쉬운 모드 / 고급 모드 — `ui/src/editor/mode.ts`
+## 8. 프레젠테이션 모드 / 프론트엔드 모드 — `ui/src/editor/mode.ts`
 
 화면에는 두 모드가 있다. 모드는 **보이는 것만** 바꾸고 문서·저장 형식은 그대로다 (모드를 바꿔도 문서가 달라지지 않는다).
 
-- **쉬운 모드** (`"easy"`, 처음 실행 기본값): 처음 쓰는 사람용. 자주 쓰는 기능만 보인다.
-- **고급 모드** (`"advanced"`): 프런트엔드 디자이너용. 모든 탭·그룹·작업 창과 세부 속성이 보인다.
+- **프레젠테이션 모드** (`"presentation"`, 처음 실행 기본값): PowerPoint 에 있는 기능은 **모두** 여기에 둔다.
+- **프론트엔드 모드** (`"frontend"`): 프레젠테이션 모드의 모든 기능 + 웹 개발에 필요한 코드 단위 기능. 즉 프레젠테이션 모드의 상위 집합.
 
-상태: `editor().mode`, `editor().setMode("easy" | "advanced")` (localStorage `slideflow.uiMode` 에 기억). 스위치는 제목 줄 오른쪽과 보기 탭 "화면 모드" 그룹.
+상태: `editor().mode`, `editor().setMode("presentation" | "frontend")` (localStorage `slideflow.uiMode` 에 기억).
+예전 이름(`"easy"` 쉬운 모드 / `"advanced"` 고급 모드)으로 저장된 값은 `loadMode()` 가 읽을 때 새 이름으로 바꿔 다시 저장한다 (`normalizeMode` in `editor/modePrefs.ts`).
+`.sflow` 문서에는 모드가 저장되지 않는다.
+모드는 새 프레젠테이션을 만들 때 고르고(`shell/ModePickDialog.tsx`), 제목 줄 오른쪽 표시·보기 탭 "화면 모드"·파일 → 옵션에서도 바꾼다.
 
-고급 기능을 표시하는 방법 (새 기능을 넣을 때 쉬운 모드에 꼭 필요한지 먼저 생각한다):
+**나누는 기준**: PowerPoint 에 같은 기능이 있으면 프레젠테이션 모드(두 모드 모두)에 둔다. 웹 개발에만 쓰는 코드 단위 기능만 프론트엔드 전용으로 표시한다.
 
 | 단위 | 방법 |
 |---|---|
-| 리본 탭 | `RibbonTabDef.level: "advanced"` (예: 그리기 탭) |
-| 리본 그룹 | `<RibbonGroup label="…" advanced>` |
-| 버튼·메뉴·그룹 컴포넌트 하나 | `<Advanced>…</Advanced>` 로 감싼다 |
-| 작업 창 | `PaneDef.level: "advanced"` — 보기 탭 목록에서 빠지고, 쉬운 모드로 바꾸면 닫힌다 |
-| 컴포넌트 안 분기 | `const advanced = useIsAdvanced()` |
+| 리본 탭 | `RibbonTabDef.level: "frontend"` (예: 개발 탭) |
+| 리본 그룹 | `<RibbonGroup label="…" frontend>` |
+| 버튼·메뉴·그룹 컴포넌트 하나 | `<FrontendOnly>…</FrontendOnly>` 로 감싼다 |
+| 작업 창 | `PaneDef.level: "frontend"` — 보기 탭 목록에서 빠지고, 프레젠테이션 모드로 바꾸면 닫힌다 |
+| 컴포넌트 안 분기 | `const frontend = useIsFrontend()` |
 
-쉬운 모드에서 숨긴 설정이 개체에 들어 있으면(흐림, 효과, 인터랙션, 화면비 위치 기준 등) 서식 창이 "고급 설정이 적용되어 있어요" 안내와 "고급 모드로 보기" 버튼을 띄운다 (`advancedSettingsOf` in `panes/format.tsx`).
+프레젠테이션 모드에서 숨긴 설정이 개체에 들어 있으면(배경 흐림, 웹 효과, 인터랙션, 요소 속성, 화면비 위치 기준) 서식 창이 "프론트엔드 모드 설정이 적용되어 있어요" 안내와 "프론트엔드 모드로 보기" 버튼을 띄운다 (`frontendSettingsOf` in `panes/format.tsx`). 슬라이드 이동·링크 동작(삽입 탭 "동작")은 PowerPoint 의 실행 설정이라 안내하지 않는다.
 
-현재 나눈 기준:
+현재 나눈 기준 (프론트엔드 모드 전용인 것):
 
-| 탭 | 쉬운 모드에서 숨김 |
+| 위치 | 프론트엔드 모드 전용 |
 |---|---|
-| 홈 | 서식 복사, 글꼴 관리, 굵기·자간, 텍스트 세로 맞춤, 줄 간격 |
-| 삽입 | 3D 모델, 다이어그램, 머리글/바닥글, 날짜·슬라이드 번호, 수식, 미디어 자동·반복 재생 |
-| 그리기 | 탭 전체 |
-| 디자인 | 3D |
-| 전환 | 타이밍, 모프·3D 전환 |
-| 애니메이션 | 효과 옵션, 고급 애니메이션, 타이밍, 인터랙션, 상시 모션, 텍스트 효과, 키프레임·경로 |
-| 슬라이드 쇼 | 설정, 모니터 |
-| 보기 | 눈금자, 눈금선, 고급 전용 작업 창 |
-| 표 | 표 스타일 옵션 |
-| 작업 창 | 키프레임 편집, 인터랙션, 메모, 글꼴 |
+| 리본 탭 | 개발 |
+| 홈 | 글꼴 관리 버튼 (글꼴 창) |
+| 디자인 | 3D (3D 배경 장면·마우스 기울이기·입체 텍스트) |
+| 애니메이션 | 인터랙션 그룹, 상시 모션, 텍스트 효과(글자 쪼개기·타자기 등), 키프레임 편집·모션 프리셋 |
+| 서식 창 | 뒤 배경 흐림, 화면비가 다를 때 위치, CSS 복사 |
+| 작업 창 | 요소 속성(id·클래스·CSS·상태 CSS), 스타일시트, 코드 보기, 오토 레이아웃, 컴포넌트, 디자인 토큰, 반응형, 스크립트, 인터랙션, 키프레임 편집, 글꼴 |
+| 캔버스 | 반응형 미리보기(태블릿·모바일 중단점) |
 
-서식 창의 고급 모드 전용 칸: 화면비가 다를 때 위치, 그라데이션 채우기(각도·처음·끝 색), 그림자 세부(가로·세로·번짐·퍼짐·색·진하기), 흐림(개체·뒤 배경), 코드("CSS 복사": 선택 개체를 내보내기와 같은 규칙의 CSS 로 클립보드에 넣는다, `panes/css.ts`).
+두 모드 모두에 있는 것 (PowerPoint 기능): 그리기 탭, 레이어 창(PowerPoint 선택 창), 메모 창, 위/아래 첨자, 굵기·자간, 텍스트 세로 맞춤, 3D 모델, 다이어그램, 머리글/바닥글, 날짜·슬라이드 번호, 수식, 미디어 자동·반복 재생, 고급 애니메이션(애니메이션 추가·애니메이션 창), 애니메이션 타이밍, 이동 경로, 전환 타이밍, 모핑·3D 전환, 쇼 설정, 모니터, 눈금자·눈금선, 표 스타일 옵션, 서식 창의 그라데이션·그림자·네온·반사·부드러운 가장자리.
+

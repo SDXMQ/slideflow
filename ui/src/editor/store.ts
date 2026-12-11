@@ -37,7 +37,7 @@ export interface EditorState {
   rightPane: string | null;
 
   view: ViewMode;
-  /** 화면 모드: 쉬운 모드 / 고급 모드 (editor/mode.ts) */
+  /** 화면 모드: 프레젠테이션 모드 / 프론트엔드 모드 (editor/mode.ts) */
   mode: UiMode;
   /** "fit" 또는 배율 (1 = 100%) */
   zoom: number | "fit";
@@ -78,7 +78,7 @@ export interface EditorActions {
   /** 같은 id면 닫는다 */
   toggleRightPane: (id: string) => void;
   setView: (v: ViewMode) => void;
-  /** 쉬운 모드 / 고급 모드 전환 (localStorage 에 기억) */
+  /** 프레젠테이션 모드 / 프론트엔드 모드 전환 (localStorage 에 기억) */
   setMode: (m: UiMode) => void;
   setZoom: (z: number | "fit") => void;
   setEffectiveScale: (s: number) => void;
@@ -196,8 +196,8 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
     }),
   setMode: (mode) => {
     saveMode(mode);
-    // 그리기 탭(펜·지우개)은 고급 전용이라, 쉬운 모드로 바꾸면 선택 도구로 돌아간다
-    set((s) => ({ mode, tool: mode === "easy" && s.tool !== "textbox" && !s.tool.startsWith("shape:") ? "select" : s.tool }));
+    // 도구(펜·지우개·이동 경로 등)는 모두 두 모드에 있으므로 그대로 둔다
+    set({ mode });
   },
   setZoom: (zoom) => set({ zoom }),
   setEffectiveScale: (effectiveScale) => set({ effectiveScale }),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { GraduationCap, Sparkles, X } from "lucide-react";
+import { CodeXml, Presentation, X } from "lucide-react";
 import { create } from "zustand";
 import { newDocument } from "../editor/file.ts";
 import { loadAskMode, saveAskMode, type UiMode } from "../editor/mode.ts";
@@ -8,7 +8,7 @@ import { editor, useEditor } from "../editor/store.ts";
 import type { Element, Theme } from "../model.ts";
 
 /**
- * 새 프레젠테이션을 만들 때 쉬운 모드 / 고급 모드를 고르는 대화 상자.
+ * 새 프레젠테이션을 만들 때 프레젠테이션 모드 / 프론트엔드 모드를 고르는 대화 상자.
  * 모드는 자주 바꾸지 않으니 리본 대신 여기서 고르고, "다시 묻지 않기"를 켜면
  * 그 뒤로는 묻지 않고 지금 모드로 만든다 (파일 → 옵션에서 다시 켤 수 있다).
  */
@@ -32,18 +32,18 @@ export async function newPresentation(template?: { theme?: Theme; elements?: Ele
   return ok;
 }
 
-const CHOICES: { value: UiMode; icon: typeof Sparkles; title: string; lines: string[] }[] = [
+const CHOICES: { value: UiMode; icon: typeof Presentation; title: string; lines: string[] }[] = [
   {
-    value: "easy",
-    icon: Sparkles,
-    title: "쉬운 모드",
-    lines: ["파워포인트처럼 슬라이드를 만듭니다.", "자주 쓰는 기능만 보여서 처음 쓰는 분께 알맞습니다."],
+    value: "presentation",
+    icon: Presentation,
+    title: "프레젠테이션 모드",
+    lines: ["파워포인트처럼 슬라이드를 만듭니다.", "PowerPoint 에 있는 기능을 모두 쓸 수 있습니다."],
   },
   {
-    value: "advanced",
-    icon: GraduationCap,
-    title: "고급 모드",
-    lines: ["웹 개발자용 프레임입니다.", "오토 레이아웃·HTML/CSS·인터랙션으로 실제 웹 페이지를 만들고 내보냅니다."],
+    value: "frontend",
+    icon: CodeXml,
+    title: "프론트엔드 모드",
+    lines: ["프레젠테이션 모드의 모든 기능에 더해", "id·클래스·CSS, 오토 레이아웃, 컴포넌트, 스크립트로 웹 페이지를 만들고 코드로 내보냅니다."],
   },
 ];
 

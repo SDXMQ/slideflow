@@ -59,7 +59,7 @@ function TableTab() {
 
   return (
     <>
-      <RibbonGroup label="표 스타일 옵션" advanced>
+      <RibbonGroup label="표 스타일 옵션">
         <RibbonStack>
           <RibbonButton icon={Rows3} label="머리글 행" active={t.headerRow} onClick={() => toggle("headerRow")} />
           <RibbonButton icon={SquareDashed} label="줄무늬 행" active={t.bandedRows} onClick={() => toggle("bandedRows")} />

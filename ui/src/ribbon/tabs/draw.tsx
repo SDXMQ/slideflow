@@ -154,5 +154,5 @@ function PenButton({
   );
 }
 
-const tab: RibbonTabDef = { id: "draw", label: "그리기", order: 30, level: "advanced", Component: DrawTab };
+const tab: RibbonTabDef = { id: "draw", label: "그리기", order: 30, Component: DrawTab };
 export default tab;

@@ -35,19 +35,19 @@ pub struct Presentation {
     /// 비어 있으면 마스터 없이 테마만 쓴다 (예전 문서).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layouts: Vec<Slide>,
-    /// 고급 모드: 문서 스타일시트 (CSS). 편집 화면과 내보낸 웹 모두에 적용된다.
+    /// 프론트엔드 모드: 문서 스타일시트 (CSS). 편집 화면과 내보낸 웹 모두에 적용된다.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub stylesheet: String,
     /// 구역 (슬라이드 묶음). 비어 있으면 구역 없음.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<Section>,
-    /// 고급 모드: 디자인 토큰 (색·글꼴·간격 변수). 요소는 `var(--이름)` 으로 쓴다 (tokens.rs)
+    /// 프론트엔드 모드: 디자인 토큰 (색·글꼴·간격 변수). 요소는 `var(--이름)` 으로 쓴다 (tokens.rs)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tokens: Vec<DesignToken>,
-    /// 고급 모드: 반응형 중단점 (태블릿·모바일). 비어 있으면 데스크톱만 (responsive.rs)
+    /// 프론트엔드 모드: 반응형 중단점 (태블릿·모바일). 비어 있으면 데스크톱만 (responsive.rs)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breakpoints: Vec<Breakpoint>,
-    /// 고급 모드: 사용자 스크립트 (JS). 편집 화면에서는 실행하지 않고, 내보낸 웹의 js/app.js 로 나간다.
+    /// 프론트엔드 모드: 사용자 스크립트 (JS). 편집 화면에서는 실행하지 않고, 내보낸 웹의 js/app.js 로 나간다.
     /// 인터랙션의 `Script { name }` 동작은 여기서 `SlideFlow.on(name, fn)` 으로 등록한 함수를 부른다.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub script: String,
@@ -568,7 +568,7 @@ pub struct Element {
     /// 개체 잠금: 편집 화면에서 끌어 옮기기·크기 조절·회전을 막는다 (내보낸 결과는 같다).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
-    /// 고급 모드: HTML id·클래스·요소 CSS. 내보낸 웹에 그대로 쓰인다.
+    /// 프론트엔드 모드: HTML id·클래스·요소 CSS. 내보낸 웹에 그대로 쓰인다.
     #[serde(default, skip_serializing_if = "WebProps::is_empty")]
     pub web: WebProps,
 }
@@ -592,7 +592,7 @@ pub enum PlaceholderKind {
     Picture,
 }
 
-/// 고급 모드에서 정하는 웹 개발용 속성. 모두 비어 있으면 저장하지 않는다.
+/// 프론트엔드 모드에서 정하는 웹 개발용 속성. 모두 비어 있으면 저장하지 않는다.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebProps {
@@ -724,7 +724,7 @@ pub enum SizeMode {
     Fill,
 }
 
-/// 프레임 (고급 모드 컨테이너, HTML `div`). 오토 레이아웃이 켜져 있으면 자식을 늘어놓는다 (layout.rs).
+/// 프레임 (프론트엔드 모드 컨테이너, HTML `div`). 오토 레이아웃이 켜져 있으면 자식을 늘어놓는다 (layout.rs).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FrameContent {
@@ -1666,7 +1666,7 @@ pub enum Content {
     Diagram(DiagramContent),
     Equation(EquationContent),
     Model3d(Model3dContent),
-    /// 프레임 (고급 모드 컨테이너, 오토 레이아웃)
+    /// 프레임 (프론트엔드 모드 컨테이너, 오토 레이아웃)
     Frame(FrameContent),
     /// 확대/축소: 다른 슬라이드(또는 구역)의 축소판. 쇼에서 누르면 그 슬라이드로 확대해 넘어간다.
     Zoom(ZoomContent),

@@ -8,7 +8,7 @@
 //! css/style.css       글꼴, 테마 변수, 슬라이드·개체별 규칙
 //! js/slideflow.js     런타임
 //! js/effects.js       쓰인 효과 모듈 (없으면 생략)
-//! js/app.js           사용자 스크립트 (고급 모드, 없으면 생략)
+//! js/app.js           사용자 스크립트 (프론트엔드 모드, 없으면 생략)
 //! assets/…            그림·비디오·오디오·3D 모델 원본
 //! slideflow.json      (embed_source 일 때) 다시 열기용 원본 문서
 //! ```

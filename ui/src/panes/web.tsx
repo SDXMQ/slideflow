@@ -22,7 +22,7 @@ function previewCss(id: string, decls: string) {
 }
 
 /**
- * 요소 속성 창 (고급 모드): 선택한 개체의 HTML id·클래스·CSS.
+ * 요소 속성 창 (프론트엔드 모드): 선택한 개체의 HTML id·클래스·CSS.
  * 내보낸 웹에서 id 는 `id="…"`, 클래스는 class 끝, CSS 는 인라인 스타일 맨 끝(zip 에선 css/style.css)에 들어간다.
  */
 function WebPane() {
@@ -153,5 +153,5 @@ function WebPane() {
   );
 }
 
-const pane: PaneDef = { id: "web", title: "요소 속성", Component: WebPane, width: 300, level: "advanced" };
+const pane: PaneDef = { id: "web", title: "요소 속성", Component: WebPane, width: 300, level: "frontend" };
 export default pane;

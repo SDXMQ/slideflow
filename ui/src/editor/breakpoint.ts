@@ -3,7 +3,7 @@ import { type Breakpoint, type BreakpointKind, type Command, type Element, type 
 import { editor, useEditor } from "./store.ts";
 
 /**
- * 반응형 미리보기 (고급 모드). 태블릿·모바일을 고르면 캔버스가 그 화면 크기로 바뀌고,
+ * 반응형 미리보기 (프론트엔드 모드). 태블릿·모바일을 고르면 캔버스가 그 화면 크기로 바뀌고,
  * 옮기거나 크기를 바꾼 값은 데스크톱 대신 그 중단점의 재정의로 저장된다.
  * 내보낸 웹에서는 @media (max-width) 규칙이 된다 (코어 responsive.rs).
  */
@@ -27,19 +27,19 @@ export function breakpointOf(doc: Presentation | null | undefined, kind: Viewpor
   return kind === "desktop" ? undefined : doc?.breakpoints?.find((b) => b.kind === kind);
 }
 
-/** 지금 미리보는 중단점 (문서에 없거나 쉬운 모드면 데스크톱) */
+/** 지금 미리보는 중단점 (문서에 없거나 프레젠테이션 모드면 데스크톱) */
 export function activeBreakpoint(): Breakpoint | undefined {
   const s = editor();
-  if (s.mode !== "advanced") return undefined;
+  if (s.mode !== "frontend") return undefined;
   return breakpointOf(s.doc, useViewport.getState().viewport);
 }
 
 /** 훅: 미리보는 중단점 */
 export function useActiveBreakpoint(): Breakpoint | undefined {
   const viewport = useViewport((v) => v.viewport);
-  const advanced = useEditor((s) => s.mode === "advanced");
+  const frontend = useEditor((s) => s.mode === "frontend");
   const bps = useEditor((s) => s.doc?.breakpoints);
-  return advanced && viewport !== "desktop" ? bps?.find((b) => b.kind === viewport) : undefined;
+  return frontend && viewport !== "desktop" ? bps?.find((b) => b.kind === viewport) : undefined;
 }
 
 /** 이 중단점까지 쌓인 클래스 (모바일은 태블릿 재정의 위에 덮으므로 둘 다) */

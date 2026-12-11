@@ -7,7 +7,7 @@ import { RibbonButton, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
 /**
- * 개발 탭 (고급 모드 전용): 웹 개발자가 쓰는 기능을 모은다.
+ * 개발 탭 (프론트엔드 모드 전용): 웹 개발자가 쓰는 기능을 모은다.
  * 요소 속성(id·클래스·CSS), 문서 스타일시트, 코드 보기, 웹사이트(.zip) 내보내기.
  */
 function DeveloperTab() {
@@ -61,5 +61,5 @@ function DeveloperTab() {
 }
 
 
-const tab: RibbonTabDef = { id: "developer", label: "개발", order: 90, level: "advanced", Component: DeveloperTab };
+const tab: RibbonTabDef = { id: "developer", label: "개발", order: 90, level: "frontend", Component: DeveloperTab };
 export default tab;

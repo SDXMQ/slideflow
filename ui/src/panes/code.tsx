@@ -4,7 +4,7 @@ import { splitCode } from "../editor/web.ts";
 import type { PaneDef } from "./registry.ts";
 
 /**
- * 코드 보기 창 (고급 모드): 선택한 개체(없으면 현재 슬라이드)를 내보낸 웹의 HTML·CSS 로 보여 준다.
+ * 코드 보기 창 (프론트엔드 모드): 선택한 개체(없으면 현재 슬라이드)를 내보낸 웹의 HTML·CSS 로 보여 준다.
  * 웹사이트(.zip) 내보내기와 같은 방식으로 인라인 스타일을 CSS 규칙으로 옮겨 보여 준다. 읽기 전용.
  */
 function CodePane() {
@@ -44,5 +44,5 @@ function CodePane() {
   );
 }
 
-const pane: PaneDef = { id: "code", title: "코드 보기", Component: CodePane, width: 380, level: "advanced" };
+const pane: PaneDef = { id: "code", title: "코드 보기", Component: CodePane, width: 380, level: "frontend" };
 export default pane;

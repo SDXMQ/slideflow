@@ -2965,7 +2965,7 @@ body.anim-painter .canvas-viewport {
   outline-offset: 1px;
 }
 
-/* ---------- 쉬운 모드 / 고급 모드 (editor/mode.ts, shell/ModeSwitch.tsx) ---------- */
+/* ---------- 프레젠테이션 모드 / 프론트엔드 모드 (editor/mode.ts, shell/ModeSwitch.tsx) ---------- */
 .mode-switch {
   display: inline-flex;
   flex: none;
@@ -3554,7 +3554,7 @@ body.anim-painter .canvas-viewport {
   pointer-events: none;
 }
 
-/* ---------- 고급 모드: 요소 속성 · 스타일시트 · 코드 보기 창 ---------- */
+/* ---------- 프론트엔드 모드: 요소 속성 · 스타일시트 · 코드 보기 창 ---------- */
 .web-pane {
   display: flex;
   flex-direction: column;

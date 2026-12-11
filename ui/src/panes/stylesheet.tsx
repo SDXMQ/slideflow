@@ -11,7 +11,7 @@ const EXAMPLE = `.card {
 }`;
 
 /**
- * 문서 스타일시트 창 (고급 모드): 문서 전체에 적용할 CSS.
+ * 문서 스타일시트 창 (프론트엔드 모드): 문서 전체에 적용할 CSS.
  * 편집 화면에는 슬라이드 안으로만 적용되고, 내보낸 HTML 에는 <style> 끝, zip 에는 css/style.css 끝에 들어간다.
  */
 function StylesheetPane() {
@@ -63,5 +63,5 @@ function StylesheetPane() {
   );
 }
 
-const pane: PaneDef = { id: "stylesheet", title: "스타일시트", Component: StylesheetPane, width: 340, level: "advanced" };
+const pane: PaneDef = { id: "stylesheet", title: "스타일시트", Component: StylesheetPane, width: 340, level: "frontend" };
 export default pane;

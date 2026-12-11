@@ -4,7 +4,7 @@ import { Baseline, PaintBucket, Scaling, Sparkles, SquareDashed, TextCursorInput
 import { boundsOf } from "../canvas/geometry.ts";
 import { applyToSelection, groupSelection, selectionHasGroup, ungroupSelection, updateSelectedRuns, updateSelectedText } from "../editor/actions.ts";
 import { pickImageAsset } from "../editor/insert.ts";
-import { useIsAdvanced } from "../editor/mode.ts";
+import { useIsFrontend } from "../editor/mode.ts";
 import { editor, useEditor, useSelectedElements } from "../editor/store.ts";
 import type { Anchor, AnchorX, AnchorY, Border, Color, Command, Effect, Element, Frame, GradientStop, ImageFit, Shadow, Style } from "../model.ts";
 import { RibbonNumber } from "../ribbon/components.tsx";
@@ -73,19 +73,21 @@ function setAnchors(next: (a: Anchor) => Anchor) {
   });
 }
 
-/** 쉬운 모드에서도 서식 창에 보이는 효과 */
-const EASY_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection"];
+/** 프레젠테이션 모드에서도 쓰는 효과 (PowerPoint 에 같은 기능이 있는 것: 네온·텍스트 효과·반사·이동 경로·모핑 짝) */
+const PRESENTATION_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection", "motionPath", "morphKey"];
 
 /**
- * 쉬운 모드에서는 보이지 않는 설정이 이 개체에 들어 있는지 (있으면 서식 창에 안내를 띄운다).
+ * 프레젠테이션 모드에서는 보이지 않는 프론트엔드 전용 설정이 이 개체에 들어 있는지 (있으면 서식 창에 안내를 띄운다).
  * 모드는 보이는 것만 바꾸므로, 숨은 설정 때문에 개체가 예상과 다르게 보일 때 이유를 알려 준다.
  */
-export function advancedSettingsOf(el: Element): string[] {
+export function frontendSettingsOf(el: Element): string[] {
   const out: string[] = [];
   if (el.anchor) out.push("화면비 위치 기준");
   if (el.style.backdropBlur > 0) out.push("배경 흐림");
-  if (el.effects.some((f) => !EASY_EFFECTS.includes(f.type))) out.push("효과");
-  if (el.interactions?.length || el.startHidden) out.push("인터랙션");
+  if (el.effects.some((f) => !PRESENTATION_EFFECTS.includes(f.type))) out.push("웹 효과");
+  // 슬라이드 이동·링크 동작은 삽입 탭 "동작"(PowerPoint 의 실행 설정)이라 두 모드 모두에 있다
+  const NAV = ["nextSlide", "prevSlide", "goToSlide", "openLink"];
+  if (el.interactions?.some((i) => !NAV.includes(i.action.type)) || el.startHidden) out.push("인터랙션");
   if (el.web && (el.web.htmlId || el.web.classes?.length || el.web.css)) out.push("요소 속성 (id·클래스·CSS)");
   return out;
 }
@@ -99,7 +101,7 @@ let lastGroup: Record<Tab, Group> = { shape: "fill", text: "textFill" };
 
 function FormatPane() {
   const els = useSelectedElements();
-  const advanced = useIsAdvanced();
+  const frontend = useIsFrontend();
   const hasText = els.some((e) => e.content.type === "text");
   const [tab, setTabState] = useState<Tab>(lastTab);
   const [groups, setGroups] = useState(lastGroup);
@@ -116,7 +118,7 @@ function FormatPane() {
     lastGroup = next;
     setGroups(next);
   };
-  const hidden = advanced ? [] : [...new Set(els.flatMap(advancedSettingsOf))];
+  const hidden = frontend ? [] : [...new Set(els.flatMap(frontendSettingsOf))];
 
   const iconBtn = (g: Group, icon: typeof PaintBucket, label: string) => {
     const Icon = icon;
@@ -131,9 +133,9 @@ function FormatPane() {
     <div className="bg-pane fmt-pane">
       {hidden.length > 0 && (
         <div className="fmt-hidden-note" role="note">
-          <span>고급 설정이 적용되어 있어요: {hidden.join(", ")}</span>
-          <button type="button" className="fmt-btn" onClick={() => editor().setMode("advanced")}>
-            고급 모드로 보기
+          <span>프론트엔드 모드 설정이 적용되어 있어요: {hidden.join(", ")}</span>
+          <button type="button" className="fmt-btn" onClick={() => editor().setMode("frontend")}>
+            프론트엔드 모드로 보기
           </button>
         </div>
       )}
@@ -159,8 +161,8 @@ function FormatPane() {
           : [iconBtn("textFill", Baseline, "텍스트 채우기 및 윤곽선"), iconBtn("textEffects", SquareDashed, "텍스트 효과"), iconBtn("textBox", TextCursorInput, "텍스트 상자")]}
       </div>
       {group === "fill" && <FillAndLine els={els} />}
-      {group === "effects" && <ShapeEffects els={els} advanced={advanced} />}
-      {group === "size" && <SizeAndProps els={els} advanced={advanced} />}
+      {group === "effects" && <ShapeEffects els={els} frontend={frontend} />}
+      {group === "size" && <SizeAndProps els={els} frontend={frontend} />}
       {group === "textFill" && <TextFillAndOutline els={els} />}
       {group === "textEffects" && <TextEffects els={els} />}
       {group === "textBox" && <TextBox els={els} />}
@@ -392,7 +394,7 @@ const fromPolar = (distance: number, angle: number) => ({
   y: round(distance * Math.sin((angle * Math.PI) / 180)),
 });
 
-function ShapeEffects({ els, advanced }: { els: Element[]; advanced: boolean }) {
+function ShapeEffects({ els, frontend }: { els: Element[]; frontend: boolean }) {
   const first = els[0].style;
   const shadow = first.shadow;
   const setShadow = (next: Partial<Shadow>) => setStyles((s) => (s.shadow ? { ...s, shadow: { ...s.shadow, ...next } } : s));
@@ -435,7 +437,7 @@ function ShapeEffects({ els, advanced }: { els: Element[]; advanced: boolean }) 
         <span className="bg-muted">개체 전체를 흐리게 합니다 (CSS blur).</span>
       </Section>
 
-      {advanced && (
+      {frontend && (
         <Section title="뒤 배경 흐림">
           <RibbonNumber label="흐리게" value={first.backdropBlur} min={0} max={200} suffix="px" onCommit={(backdropBlur) => setStyles((s) => ({ ...s, backdropBlur }))} />
           <span className="bg-muted">채우기가 반투명할 때 유리처럼 보입니다 (CSS backdrop-filter).</span>
@@ -534,7 +536,7 @@ function NeonFields({ neon }: { neon: Extract<Effect, { type: "neon" }> | undefi
 
 /* ---------------- 도형 옵션 › 크기 및 속성 ---------------- */
 
-function SizeAndProps({ els, advanced }: { els: Element[]; advanced: boolean }) {
+function SizeAndProps({ els, frontend }: { els: Element[]; frontend: boolean }) {
   const fit = useEditor((s) => s.doc?.show?.fit ?? "letterbox");
   const multi = els.length > 1;
   const box = multi ? { ...boundsOf(els.map((e) => frameOf(e))), rotation: 0 } : frameOf(els[0]);
@@ -611,7 +613,7 @@ function SizeAndProps({ els, advanced }: { els: Element[]; advanced: boolean }) 
         </div>
       </Section>
 
-      {advanced && (
+      {frontend && (
         <Section title="화면비가 다를 때 위치" defaultOpen={false}>
           <div className="bg-row">
             <span>가로</span>
@@ -652,7 +654,7 @@ function SizeAndProps({ els, advanced }: { els: Element[]; advanced: boolean }) 
         </Section>
       )}
 
-      {advanced && <CopyCss els={els} />}
+      {frontend && <CopyCss els={els} />}
     </>
   );
 }

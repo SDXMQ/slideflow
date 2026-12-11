@@ -19,15 +19,15 @@ export interface Presentation {
   fonts?: DocFont[];
   /** 슬라이드 마스터(맨 앞)와 레이아웃들 */
   layouts?: Slide[];
-  /** 고급 모드: 문서 스타일시트 (편집 화면·내보낸 웹 모두 적용) */
+  /** 프론트엔드 모드: 문서 스타일시트 (편집 화면·내보낸 웹 모두 적용) */
   stylesheet?: string;
   /** 구역 (슬라이드 묶음). 없으면 구역 없음 */
   sections?: Section[];
-  /** 고급 모드: 디자인 토큰 (색·글꼴·간격 CSS 변수) */
+  /** 프론트엔드 모드: 디자인 토큰 (색·글꼴·간격 CSS 변수) */
   tokens?: DesignToken[];
-  /** 고급 모드: 반응형 중단점 (태블릿 → 모바일 순) */
+  /** 프론트엔드 모드: 반응형 중단점 (태블릿 → 모바일 순) */
   breakpoints?: Breakpoint[];
-  /** 고급 모드: 사용자 스크립트 (내보낸 웹의 js/app.js) */
+  /** 프론트엔드 모드: 사용자 스크립트 (내보낸 웹의 js/app.js) */
   script?: string;
 }
 
@@ -234,7 +234,7 @@ export interface Element {
   lockAspect?: boolean;
   /** 개체 잠금: 캔버스에서 옮기기·크기 조절·회전 막기 */
   locked?: boolean;
-  /** 고급 모드: HTML id·클래스·요소 CSS */
+  /** 프론트엔드 모드: HTML id·클래스·요소 CSS */
   web?: WebProps;
 }
 
@@ -244,7 +244,7 @@ export interface Placeholder {
   index: number;
 }
 
-/** 고급 모드 웹 속성 (코어 model::WebProps) */
+/** 프론트엔드 모드 웹 속성 (코어 model::WebProps) */
 export interface WebProps {
   htmlId?: string;
   classes?: string[];
@@ -494,7 +494,7 @@ export type Content =
   | ({ type: "diagram" } & DiagramContent)
   | ({ type: "equation" } & EquationContent)
   | ({ type: "model3d" } & Model3dContent)
-  /** 고급 모드 프레임 (div 컨테이너, 오토 레이아웃) */
+  /** 프론트엔드 모드 프레임 (div 컨테이너, 오토 레이아웃) */
   | ({ type: "frame" } & FrameContent)
   /** 확대/축소: 다른 슬라이드(구역)의 축소판. 쇼에서 누르면 확대해 가고 다 보면 돌아온다 */
   | ({ type: "zoom" } & ZoomContent);

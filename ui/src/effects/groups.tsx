@@ -16,6 +16,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { useState } from "react";
+import { useIsFrontend } from "../editor/mode.ts";
 import { editor, useCurrentSlide, useEditor, useSelectedElements } from "../editor/store.ts";
 import type { AmbientEffect, Easing, Element } from "../model.ts";
 import { MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonStack } from "../ribbon/components.tsx";
@@ -171,17 +172,21 @@ const EASINGS: { value: Easing; label: string }[] = [
   { value: "ease-out", label: "점점 느리게" },
 ];
 
-/** 키프레임·이동 경로 */
+/**
+ * 키프레임·이동 경로. 이동 경로는 PowerPoint 에도 있어 두 모드 모두에 보이고,
+ * 키프레임 편집·모션 프리셋(CSS 키프레임)은 프론트엔드 모드에서만 보인다.
+ */
 export function KeyframeGroup() {
+  const frontend = useIsFrontend();
   const sel = useSelectedElements();
   const one = sel.length === 1 ? sel[0] : undefined;
   const pane = useEditor((s) => s.rightPane);
   const tool = useEditor((s) => s.tool);
   const path = findFx(one, "motionPath");
   return (
-    <RibbonGroup label="키프레임·경로">
-      <RibbonButton size="large" icon={Film} label="키프레임 편집" active={pane === "keyframes"} onClick={() => editor().toggleRightPane("keyframes")} />
-      <RibbonDropdown size="large" icon={Wand2} label="모션 프리셋" disabled={sel.length === 0}>
+    <RibbonGroup label={frontend ? "키프레임·경로" : "이동 경로"}>
+      {frontend && <RibbonButton size="large" icon={Film} label="키프레임 편집" active={pane === "keyframes"} onClick={() => editor().toggleRightPane("keyframes")} />}
+      {frontend && <RibbonDropdown size="large" icon={Wand2} label="모션 프리셋" disabled={sel.length === 0}>
         {(close) =>
           KEYFRAME_PRESETS.map((p) => (
             <MenuItem
@@ -195,7 +200,7 @@ export function KeyframeGroup() {
             />
           ))
         }
-      </RibbonDropdown>
+      </RibbonDropdown>}
       <RibbonStack>
         <RibbonButton
           icon={Route}

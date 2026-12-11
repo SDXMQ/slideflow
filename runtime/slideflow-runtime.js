@@ -1482,7 +1482,7 @@
   var lowEffects = !!(global.document && detectLowEffects());
   if (lowEffects) global.document.documentElement.classList.add('sf-lowfx');
 
-  /* ── 사용자 스크립트 연결 (고급 모드) ──────────────────────────
+  /* ── 사용자 스크립트 연결 (프론트엔드 모드) ──────────────────────────
    * js/app.js 에서 SlideFlow.on('이름', function (el, info) { … }) 로 등록하면
    * 인터랙션의 "스크립트 실행" 동작이 그 함수를 부른다. 요소에서 'sf:action' 이벤트도 함께 낸다.
    * info: { name, trigger: 'click'|'hover', leave: 마우스가 떠날 때 true, event } */

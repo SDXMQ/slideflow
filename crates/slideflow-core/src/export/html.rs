@@ -523,7 +523,7 @@ fn render_element_in(
             let _ = write!(css, "--sf-eh:{}px;", num(el.frame.h));
         }
     }
-    // 고급 모드 웹 속성: 클래스는 뒤에 붙이고, 요소 CSS 는 인라인 스타일 맨 끝에 둬서 앞 선언을 덮는다.
+    // 프론트엔드 모드 웹 속성: 클래스는 뒤에 붙이고, 요소 CSS 는 인라인 스타일 맨 끝에 둬서 앞 선언을 덮는다.
     let mut class_list = classes.join(" ");
     for c in el.web.classes.iter().filter(|c| crate::model::is_web_name(c)) {
         class_list.push(' ');

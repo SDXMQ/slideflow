@@ -2,7 +2,7 @@ import { clone, defaultStyle, type AutoLayout, type Command, type Element, type 
 import { currentSlide, editor, selectedElements } from "./store.ts";
 
 /**
- * 고급 모드 오토 레이아웃 (Figma 의 Auto layout). 위치 계산은 코어 layout.rs 가 하고,
+ * 프론트엔드 모드 오토 레이아웃 (Figma 의 Auto layout). 위치 계산은 코어 layout.rs 가 하고,
  * 여기서는 프레임 트리 읽기와 프레임 만들기·설정 바꾸기 커맨드만 만든다.
  */
 

@@ -6,7 +6,7 @@ import type { DesignToken, TokenKind } from "../model.ts";
 import type { PaneDef } from "./registry.ts";
 
 /**
- * 디자인 토큰 창 (고급 모드): 색·글꼴·간격 변수를 만든다.
+ * 디자인 토큰 창 (프론트엔드 모드): 색·글꼴·간격 변수를 만든다.
  * 색·글꼴은 색 팔레트와 글꼴 목록의 "토큰"에서 고르고, 간격은 오토 레이아웃 창에서 연결한다.
  * 토큰 값을 바꾸면 쓰는 곳이 모두 바뀌고, 내보낸 웹에서는 CSS 변수(--이름)가 된다.
  */
@@ -115,5 +115,5 @@ function TokensPane() {
   );
 }
 
-const pane: PaneDef = { id: "tokens", title: "디자인 토큰", Component: TokensPane, width: 340, level: "advanced" };
+const pane: PaneDef = { id: "tokens", title: "디자인 토큰", Component: TokensPane, width: 340, level: "frontend" };
 export default pane;

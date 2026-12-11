@@ -1,20 +1,20 @@
-import { GraduationCap, Sparkles } from "lucide-react";
+import { CodeXml, Presentation } from "lucide-react";
 import { useEditor } from "../editor/store.ts";
 import type { UiMode } from "../editor/mode.ts";
 import { openBackstage } from "./backstage.ts";
 
-const OPTIONS: { value: UiMode; label: string; icon: typeof Sparkles; title: string }[] = [
-  { value: "easy", label: "쉬운 모드", icon: Sparkles, title: "자주 쓰는 기능만 보입니다. 처음 쓰는 분께 알맞습니다." },
+const OPTIONS: { value: UiMode; label: string; icon: typeof Presentation; title: string }[] = [
+  { value: "presentation", label: "프레젠테이션 모드", icon: Presentation, title: "PowerPoint 에 있는 기능을 모두 씁니다." },
   {
-    value: "advanced",
-    label: "고급 모드",
-    icon: GraduationCap,
-    title: "모든 탭·작업 창과 세부 속성(그리기, 키프레임, 인터랙션, 3D 등)이 보입니다.",
+    value: "frontend",
+    label: "프론트엔드 모드",
+    icon: CodeXml,
+    title: "프레젠테이션 모드의 모든 기능에 더해 요소 id·클래스·CSS, 개발 탭, 오토 레이아웃, 컴포넌트, 디자인 토큰, 반응형, 스크립트, 코드 보기·zip 내보내기를 씁니다.",
   },
 ];
 
 /**
- * 쉬운 모드 / 고급 모드 표시·전환.
+ * 프레젠테이션 모드 / 프론트엔드 모드 표시·전환.
  * - title: 제목 줄 오른쪽의 작은 표시. 모드는 새 프레젠테이션을 만들 때 고르므로
  *   여기서는 지금 모드만 보여 주고, 누르면 파일 → 옵션(기본 모드)을 연다.
  * - ribbon: 보기 탭의 전환 스위치.

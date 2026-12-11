@@ -1,4 +1,4 @@
-//! 인터랙션 (고급 모드): 상태 스타일, 스크립트 동작, 사용자 스크립트 내보내기.
+//! 인터랙션 (프론트엔드 모드): 상태 스타일, 스크립트 동작, 사용자 스크립트 내보내기.
 
 use slideflow_core::export::html::{ExportOptions, NoAssets, render_deck};
 use slideflow_core::model::*;

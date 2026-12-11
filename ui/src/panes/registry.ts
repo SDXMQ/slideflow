@@ -11,7 +11,7 @@ export interface PaneDef {
   Component: ComponentType;
   /** 기본 폭(px) */
   width?: number;
-  /** "advanced" 면 고급 모드에서만 메뉴에 보인다 (editor/mode.ts). 없으면 두 모드 모두 */
+  /** "frontend" 면 프론트엔드 모드에서만 메뉴에 보인다 (editor/mode.ts). 없으면 두 모드 모두 */
   level?: UiLevel;
 }
 

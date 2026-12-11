@@ -2,7 +2,7 @@ import type { ComponentOverride, ComponentRef, Element, Id, Presentation } from 
 import { currentSlide, editor } from "./store.ts";
 
 /**
- * 고급 모드 재사용 컴포넌트 (Figma 의 Component / Instance). 인스턴스 맞추기·재정의 표시는
+ * 프론트엔드 모드 재사용 컴포넌트 (Figma 의 Component / Instance). 인스턴스 맞추기·재정의 표시는
  * 코어 components.rs 가 커맨드마다 하고, 여기서는 만들기·넣기·분리 커맨드만 보낸다.
  */
 

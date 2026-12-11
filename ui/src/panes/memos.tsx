@@ -177,5 +177,5 @@ function MemoItem({ slideId, memo }: { slideId: Id; memo: Memo }) {
   );
 }
 
-const pane: PaneDef = { id: "memos", title: "메모", width: 300, level: "advanced", Component: MemosPane };
+const pane: PaneDef = { id: "memos", title: "메모", width: 300, Component: MemosPane };
 export default pane;

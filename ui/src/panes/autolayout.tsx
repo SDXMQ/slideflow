@@ -7,7 +7,7 @@ import { RibbonNumber } from "../ribbon/components.tsx";
 import type { PaneDef } from "./registry.ts";
 
 /**
- * 오토 레이아웃 창 (고급 모드): 프레임의 방향·간격·정렬·여백·줄바꿈·열 수,
+ * 오토 레이아웃 창 (프론트엔드 모드): 프레임의 방향·간격·정렬·여백·줄바꿈·열 수,
  * 그리고 프레임 안 개체의 너비·높이 방식(고정·내용에 맞춤·채우기).
  * 내보낸 웹에서는 같은 값이 CSS flex·grid 로 나간다.
  */
@@ -187,5 +187,5 @@ function AutoLayoutPane() {
   );
 }
 
-const pane: PaneDef = { id: "autolayout", title: "오토 레이아웃", Component: AutoLayoutPane, width: 300, level: "advanced" };
+const pane: PaneDef = { id: "autolayout", title: "오토 레이아웃", Component: AutoLayoutPane, width: 300, level: "frontend" };
 export default pane;

@@ -200,7 +200,7 @@ pub enum Command {
         element_id: Id,
         locked: bool,
     },
-    /// 고급 모드: 요소의 HTML id·클래스·CSS 교체.
+    /// 프론트엔드 모드: 요소의 HTML id·클래스·CSS 교체.
     SetWebProps {
         element_id: Id,
         web: crate::model::WebProps,
@@ -209,15 +209,15 @@ pub enum Command {
     SetSections {
         sections: Vec<crate::model::Section>,
     },
-    /// 고급 모드: 문서 스타일시트 교체.
+    /// 프론트엔드 모드: 문서 스타일시트 교체.
     SetStylesheet {
         stylesheet: String,
     },
-    /// 고급 모드: 사용자 스크립트(JS) 교체. 내보낸 웹의 js/app.js 가 된다.
+    /// 프론트엔드 모드: 사용자 스크립트(JS) 교체. 내보낸 웹의 js/app.js 가 된다.
     SetScript {
         script: String,
     },
-    /// 고급 모드: 컴포넌트 연결 바꾸기 (원본 만들기·이름·재정의). None 이면 연결을 끊는다.
+    /// 프론트엔드 모드: 컴포넌트 연결 바꾸기 (원본 만들기·이름·재정의). None 이면 연결을 끊는다.
     SetComponent {
         element_id: Id,
         component: Option<crate::model::ComponentRef>,
@@ -237,7 +237,7 @@ pub enum Command {
     ResetOverrides {
         element_id: Id,
     },
-    /// 고급 모드: 디자인 토큰 목록 교체. `renames` 는 (옛 이름, 새 이름).
+    /// 프론트엔드 모드: 디자인 토큰 목록 교체. `renames` 는 (옛 이름, 새 이름).
     /// 지운 토큰을 쓰던 곳은 마지막 값으로, 이름을 바꾼 토큰을 쓰던 곳은 새 이름으로 바뀐다.
     SetTokens {
         tokens: Vec<crate::model::DesignToken>,
@@ -248,7 +248,7 @@ pub enum Command {
     RestoreElements {
         elements: Vec<Element>,
     },
-    /// 고급 모드: 반응형 중단점 목록 교체 (태블릿·모바일).
+    /// 프론트엔드 모드: 반응형 중단점 목록 교체 (태블릿·모바일).
     SetBreakpoints {
         breakpoints: Vec<crate::model::Breakpoint>,
     },

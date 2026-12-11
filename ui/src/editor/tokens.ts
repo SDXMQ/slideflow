@@ -4,7 +4,7 @@ type HasTokens = Pick<Presentation, "tokens"> | null | undefined;
 import { editor } from "./store.ts";
 
 /**
- * 디자인 토큰 (고급 모드). 색·글꼴 토큰은 개체 값에 `var(--이름)` 으로 들어가고,
+ * 디자인 토큰 (프론트엔드 모드). 색·글꼴 토큰은 개체 값에 `var(--이름)` 으로 들어가고,
  * 간격 토큰은 오토 레이아웃의 간격·여백에 이름으로 연결된다. 내보내면 CSS 변수가 된다.
  */
 

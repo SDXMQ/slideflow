@@ -162,5 +162,5 @@ function LayersPane() {
   );
 }
 
-const pane: PaneDef = { id: "layers", title: "레이어", Component: LayersPane, width: 260, level: "advanced" };
+const pane: PaneDef = { id: "layers", title: "레이어", Component: LayersPane, width: 260 };
 export default pane;

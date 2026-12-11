@@ -38,7 +38,7 @@ function SlideShowTab() {
         />
       </RibbonGroup>
       <RehearseGroup />
-      <RibbonGroup label="설정" advanced>
+      <RibbonGroup label="설정">
         <RibbonDropdown size="large" icon={Settings2} label="쇼 설정" disabled={!doc}>
           {(close) => (
             <>
@@ -120,7 +120,7 @@ function SlideShowTab() {
           onClick={toggleHidden}
         />
       </RibbonGroup>
-      <RibbonGroup label="모니터" advanced>
+      <RibbonGroup label="모니터">
         <RibbonStack>
           <RibbonButton
             icon={MonitorPlay}

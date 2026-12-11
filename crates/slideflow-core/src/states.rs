@@ -1,4 +1,4 @@
-//! 고급 모드: 요소 상태 스타일 (마우스 올림·누름).
+//! 프론트엔드 모드: 요소 상태 스타일 (마우스 올림·누름).
 //!
 //! `WebProps::hover_css`·`active_css` 를 `:hover`(·`:focus-visible`)·`:active` 규칙으로 만든다.
 //! 인라인 style 과 기본 규칙을 덮도록 선언마다 `!important` 를 붙인다 (responsive.rs 와 같은 방식).

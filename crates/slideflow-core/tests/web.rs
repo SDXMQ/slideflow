@@ -1,4 +1,4 @@
-//! 고급 모드 웹 속성: HTML id·클래스·요소 CSS, 문서 스타일시트.
+//! 프론트엔드 모드 웹 속성: HTML id·클래스·요소 CSS, 문서 스타일시트.
 
 use slideflow_core::export::html::{ExportOptions, NoAssets, render_deck};
 use slideflow_core::export::site::render_site;
