@@ -44,7 +44,7 @@ import {
   setSelectedLink,
   stageSize,
 } from "../../editor/insert.ts";
-import { SHAPES, ShapePreview } from "../insert/shapes.tsx";
+import { ShapeGallery } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
 import { Advanced } from "../../editor/mode.ts";
@@ -188,29 +188,12 @@ function InsertTab() {
       <RibbonGroup label="일러스트레이션">
         <RibbonDropdown size="large" icon={Shapes} label="도형" disabled={!hasDoc}>
           {(close) => (
-            <div className="ins-shape-menu">
-              {(["기본 도형", "화살표", "설명선 및 기타"] as const).map((g) => (
-                <div key={g}>
-                  <MenuHeader>{g}</MenuHeader>
-                  <div className="ins-shape-grid">
-                    {SHAPES.filter((s) => s.group === g).map((s) => (
-                      <button
-                        key={s.kind}
-                        type="button"
-                        className="ins-shape-cell"
-                        title={s.name}
-                        onClick={() => {
-                          close();
-                          void insertShape(s.kind);
-                        }}
-                      >
-                        <ShapePreview shape={s} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ShapeGallery
+              onPick={(kind) => {
+                close();
+                void insertShape(kind);
+              }}
+            />
           )}
         </RibbonDropdown>
         <RibbonDropdown size="large" icon={Smile} label="아이콘" disabled={!hasDoc}>

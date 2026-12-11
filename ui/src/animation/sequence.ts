@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { batch } from "../editor/actions.ts";
 import { currentSlide, editor, selectedElements } from "../editor/store.ts";
 import type { AnimPreset, AnimTrigger, Animation, Command, Element, Id, Slide } from "../model.ts";
+import { shapeName } from "../shapes/catalog.ts";
 
 /**
  * 슬라이드 애니메이션 순서 모델 (애니메이션 탭·애니메이션 창 공용).
@@ -231,7 +232,7 @@ export function elementLabel(el: Element): string {
     return s ? (s.length > 18 ? `${s.slice(0, 18)}…` : s) : "텍스트";
   }
   if (c.type === "image") return c.alt || "그림";
-  if (c.type === "shape") return c.shape === "ellipse" ? "타원" : "사각형";
+  if (c.type === "shape") return shapeName(c.shape);
   return (c as { type: string }).type;
 }
 

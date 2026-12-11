@@ -7,9 +7,14 @@ import type { Anchor, AnchorX, AnchorY, Border, Command, Element, Frame, Gradien
 import { RibbonNumber } from "../ribbon/components.tsx";
 import { ColorField } from "./background.tsx";
 import { cssRules, joinColor, splitColor } from "./css.ts";
+import { CSS_SHAPES } from "../shapes/catalog.ts";
+import { ShapeSection } from "../shapes/ShapeSection.tsx";
 import type { PaneDef } from "./registry.ts";
 
 const round = (v: number) => Math.round(v * 10) / 10;
+
+/** 사각형·타원 말고 SVG 로 그리는 도형 (모서리 반경 대신 조절값을 쓴다) */
+const svgShape = (el: Element) => el.content.type === "shape" && !CSS_SHAPES.has(el.content.shape);
 
 /** 선택 요소들의 frame 을 한 번에 커밋 */
 function setFrames(els: Element[], fn: (f: Frame) => Frame) {
@@ -234,9 +239,13 @@ function FormatPane() {
         )}
       </fieldset>
 
+      <ShapeSection els={els} />
+
       <fieldset className="bg-kinds">
         <legend>모양</legend>
-        <RibbonNumber label="모서리" value={first.radius} min={0} max={2000} suffix="px" onCommit={(radius) => setStyles((s) => ({ ...s, radius }))} />
+        {!els.every(svgShape) && (
+          <RibbonNumber label="모서리" value={first.radius} min={0} max={2000} suffix="px" onCommit={(radius) => setStyles((s) => ({ ...s, radius }))} />
+        )}
         <RibbonNumber
           label="투명도"
           value={Math.round((1 - first.opacity) * 100)}

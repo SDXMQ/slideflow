@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { hasBackend } from "../ipc.ts";
-import { clone, type Asset, type Color, type Effect, type Element, type Footer, type Frame, type ShapeKind, type SvgNode } from "../model.ts";
+import { clone, type Asset, type Color, type Effect, type Element, type Footer, type Frame, type Interaction, type InteractionAction, type ShapeKind, type SvgNode } from "../model.ts";
+import { LINE_SHAPES } from "../shapes/catalog.ts";
 import { insertElement, newElement, textContent, updateSelectedText, batch } from "./actions.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 
@@ -149,25 +150,66 @@ export async function setMediaOptions(patch: Partial<{ autoplay: boolean; loop: 
 
 // ---------- 도형 / 아이콘 ----------
 
-const SHAPE_SIZE: Partial<Record<ShapeKind, { w: number; h: number }>> = {
+const SHAPE_SIZE: Record<string, { w: number; h: number }> = {
   line: { w: 400, h: 20 },
   arrowRight: { w: 360, h: 200 },
   arrowLeft: { w: 360, h: 200 },
   arrowUp: { w: 200, h: 360 },
   arrowDown: { w: 200, h: 360 },
+  upDownArrow: { w: 180, h: 360 },
+  leftRightArrow: { w: 360, h: 180 },
+  stripedRightArrow: { w: 360, h: 200 },
+  notchedRightArrow: { w: 360, h: 200 },
+  homePlate: { w: 360, h: 200 },
   chevron: { w: 300, h: 200 },
+  curvedRightArrow: { w: 160, h: 320 },
+  curvedLeftArrow: { w: 160, h: 320 },
+  curvedUpArrow: { w: 320, h: 160 },
+  curvedDownArrow: { w: 320, h: 160 },
   parallelogram: { w: 360, h: 200 },
   trapezoid: { w: 360, h: 220 },
   rect: { w: 360, h: 220 },
   roundRect: { w: 360, h: 220 },
-  speechBubble: { w: 360, h: 260 },
+  leftBracket: { w: 60, h: 300 },
+  rightBracket: { w: 60, h: 300 },
+  leftBrace: { w: 80, h: 300 },
+  rightBrace: { w: 80, h: 300 },
+  bracketPair: { w: 360, h: 220 },
+  bracePair: { w: 360, h: 220 },
+  wave: { w: 360, h: 220 },
+  doubleWave: { w: 360, h: 220 },
+  ribbonDown: { w: 400, h: 200 },
+  ribbonUp: { w: 400, h: 200 },
+  ellipseRibbonDown: { w: 400, h: 200 },
+  ellipseRibbonUp: { w: 400, h: 200 },
+  horizontalScroll: { w: 400, h: 260 },
+  verticalScroll: { w: 260, h: 400 },
 };
 
+/** 실행 단추를 넣으면 붙는 동작 (처음·끝은 넣을 때의 첫·마지막 슬라이드) */
+function actionInteraction(kind: ShapeKind): Interaction[] {
+  const slides = editor().doc?.slides ?? [];
+  const go = (i: number): InteractionAction | null => (slides[i] ? { type: "goToSlide", slideId: slides[i].id } : null);
+  const action: InteractionAction | null =
+    kind === "actionBack" || kind === "actionReturn"
+      ? { type: "prevSlide" }
+      : kind === "actionForward"
+        ? { type: "nextSlide" }
+        : kind === "actionBeginning" || kind === "actionHome"
+          ? go(0)
+          : kind === "actionEnd"
+            ? go(slides.length - 1)
+            : null;
+  return action ? [{ trigger: "click", action }] : [];
+}
+
 export function shapeElement(kind: ShapeKind, frame?: Frame): Omit<Element, "id"> {
-  const sz = SHAPE_SIZE[kind] ?? { w: 280, h: 280 };
+  const sz = SHAPE_SIZE[kind] ?? (kind.startsWith("action") ? { w: 160, h: 160 } : LINE_SHAPES.has(kind) ? { w: 360, h: 220 } : { w: 280, h: 280 });
   const el = newElement({ type: "shape", shape: kind }, frame ?? centered(sz.w, sz.h));
-  if (kind === "line") el.style.border = { width: 4, color: textColor(), style: "solid" };
+  if (LINE_SHAPES.has(kind)) el.style.border = { width: 4, color: textColor(), style: "solid" };
   else el.style.fill = { type: "solid", color: accentColor() };
+  const ints = actionInteraction(kind);
+  if (ints.length) el.interactions = ints;
   return el;
 }
 

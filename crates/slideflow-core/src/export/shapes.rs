@@ -2064,7 +2064,7 @@ fn head(tip: (f32, f32), from: (f32, f32)) -> Part {
     let len = (dx * dx + dy * dy).sqrt().max(0.001);
     let (ux, uy) = (dx / len, dy / len);
     // 크기는 선 굵기에 맞춰 렌더러가 키운다: 여기서는 단위 길이 1 기준 모양을 HEAD_UNIT 배로
-    let k = HEAD_UNIT;
+    let k = HEAD_UNIT.min(len * 0.3);
     let (bx, by) = (tip.0 - ux * k, tip.1 - uy * k);
     let (nx, ny) = (-uy * k * 0.45, ux * k * 0.45);
     let mut p = P::new();

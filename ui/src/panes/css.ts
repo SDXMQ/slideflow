@@ -1,4 +1,5 @@
 import type { Color, Element, GradientStop } from "../model.ts";
+import { CSS_SHAPES } from "../shapes/catalog.ts";
 
 /**
  * 고급 서식 창의 "CSS 복사": 선택 개체의 상자와 모양을 CSS 로 옮긴다.
@@ -24,15 +25,15 @@ export function cssDeclarations(el: Element): [string, string][] {
   ];
   if (f.rotation) out.push(["transform", `rotate(${n(f.rotation)}deg)`]);
   const shape = el.content.type === "shape" ? el.content.shape : null;
-  if (shape !== "line") {
+  // 사각형·타원 말고 도형은 SVG 로 그린다 (채우기·선은 CSS 가 아님)
+  const boxShape = shape === null || CSS_SHAPES.has(shape);
+  if (boxShape) {
     if (st.fill.type === "solid") out.push(["background", st.fill.color]);
     if (st.fill.type === "linearGradient") out.push(["background", linearGradientCss(st.fill.angle, st.fill.stops)]);
   }
-  const boxShape = shape === null || shape === "rect" || shape === "ellipse" || shape === "roundRect";
   if (st.border && boxShape) out.push(["border", `${n(st.border.width)}px ${st.border.style} ${st.border.color}`]);
   if (shape === "ellipse") out.push(["border-radius", "50%"]);
-  else if (shape === "roundRect" && st.radius <= 0) out.push(["border-radius", "16% / 28%"]);
-  else if (st.radius > 0) out.push(["border-radius", `${n(st.radius)}px`]);
+  else if (st.radius > 0 && boxShape) out.push(["border-radius", `${n(st.radius)}px`]);
   if (st.shadow) {
     const s = st.shadow;
     out.push(["box-shadow", `${n(s.x)}px ${n(s.y)}px ${n(s.blur)}px ${n(s.spread)}px ${s.color}`]);

@@ -299,32 +299,13 @@ export interface MoveTarget {
   opacity: number;
 }
 
-export type ShapeKind =
-  | "rect"
-  | "ellipse"
-  | "roundRect"
-  | "triangle"
-  | "rightTriangle"
-  | "diamond"
-  | "pentagon"
-  | "hexagon"
-  | "octagon"
-  | "star5"
-  | "arrowRight"
-  | "arrowLeft"
-  | "arrowUp"
-  | "arrowDown"
-  | "chevron"
-  | "parallelogram"
-  | "trapezoid"
-  | "plus"
-  | "heart"
-  | "speechBubble"
-  | "line";
+/** 도형 종류 (camelCase). 목록·이름은 shapes/catalog.ts, 모양은 코어 export/shapes.rs */
+export type ShapeKind = string;
 
 export type Content =
   | ({ type: "text" } & TextContent)
-  | { type: "shape"; shape: ShapeKind }
+  /** adjust: 도형별 조절값 (곡률·화살촉 등, 비면 기본값) */
+  | { type: "shape"; shape: ShapeKind; adjust?: number[]; flipH?: boolean; flipV?: boolean }
   | { type: "image"; assetId: Id; alt: string }
   | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] }
   /** 선 아이콘 (24x24 viewBox, 허용된 SVG 도형만) */

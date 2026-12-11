@@ -3033,3 +3033,55 @@ body.format-painter .canvas-viewport {
   opacity: 0.3;
   cursor: default;
 }
+
+/* 도형 조절 핸들 (노란 점) */
+.sa-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sa-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sa-handle {
+  fill: #facc15;
+  stroke: #78350f;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.sa-handle:hover,
+.sa-handle.is-active {
+  fill: #fde047;
+}
+.sa-preview path {
+  fill: none;
+  stroke: #2563eb;
+}
+.ins-shape-menu {
+  width: 290px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.ins-shape-grid {
+  grid-template-columns: repeat(10, 26px);
+}
+.ins-shape-cell.is-current {
+  background: var(--accent-soft);
+}
+.ins-shape-preview .is-fill {
+  fill: var(--accent-soft);
+}
+.ins-shape-preview .is-line {
+  fill: none;
+}
+.ins-shape-preview .is-head {
+  fill: var(--accent);
+}
+.ins-shape-menu .ins-shape-cell {
+  width: 26px;
+  height: 26px;
+}
