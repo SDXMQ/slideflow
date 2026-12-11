@@ -1,6 +1,7 @@
-import { BookOpen, Grid3x3, PanelsTopLeft, LayoutGrid, Magnet, Maximize, NotebookPen, PanelRight, RectangleHorizontal, Ruler, ZoomIn } from "lucide-react";
+import { BookOpen, Grid3x3, ListTree, PanelsTopLeft, LayoutGrid, Magnet, Maximize, NotebookPen, PanelRight, RectangleHorizontal, Ruler, ZoomIn } from "lucide-react";
 import { Advanced, isVisibleIn } from "../../editor/mode.ts";
 import { useEditor, type ViewMode } from "../../editor/store.ts";
+import { useOutline } from "../../editor/outline.ts";
 import { ModeSwitch } from "../../shell/ModeSwitch.tsx";
 import { panes } from "../../panes/registry.ts";
 import { MenuItem, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
@@ -25,8 +26,19 @@ function ViewTab() {
   const mode = useEditor((s) => s.mode);
   const paneList = Object.values(panes).filter((p) => isVisibleIn(mode, p.level));
 
+  const outline = useOutline((s) => s.open);
+  // 개요 보기는 기본 보기의 왼쪽 창만 바꾼다 (view 는 normal 그대로)
   const viewBtn = (mode: ViewMode, icon: typeof BookOpen, label: string) => (
-    <RibbonButton size="large" icon={icon} label={label} active={view === mode} onClick={() => setView(mode)} />
+    <RibbonButton
+      size="large"
+      icon={icon}
+      label={label}
+      active={view === mode && !(mode === "normal" && outline)}
+      onClick={() => {
+        useOutline.getState().setOpen(false);
+        setView(mode);
+      }}
+    />
   );
 
   return (
@@ -40,6 +52,17 @@ function ViewTab() {
 
       <RibbonGroup label="프레젠테이션 보기">
         {viewBtn("normal", RectangleHorizontal, "기본")}
+        <RibbonButton
+          size="large"
+          icon={ListTree}
+          label="개요 보기"
+          active={view === "normal" && outline}
+          title="슬라이드 제목과 본문을 글 개요로 보고 고칩니다 (Tab 수준 내리기, Shift+Tab 올리기, 제목에서 Enter 새 슬라이드)"
+          onClick={() => {
+            setView("normal");
+            useOutline.getState().setOpen(true);
+          }}
+        />
         {viewBtn("sorter", LayoutGrid, "여러 슬라이드")}
         {viewBtn("reading", BookOpen, "읽기용 보기")}
       </RibbonGroup>

@@ -1,0 +1,18 @@
+/* 개요 보기 (왼쪽 창) */
+.outline-panel { width: 300px; padding: 8px 6px 24px 4px; display: flex; flex-direction: column; gap: 2px; }
+.outline-slide { padding: 4px 4px 6px; border-radius: 4px; border: 1px solid transparent; }
+.outline-slide.is-current { border-color: var(--accent, #2b579a); background: var(--selected, rgba(43, 87, 154, 0.06)); }
+.outline-slide.is-hidden .outline-title, .outline-slide.is-hidden .outline-line { opacity: 0.55; }
+.outline-title-row { display: flex; align-items: center; gap: 4px; }
+.outline-num { width: 18px; flex: none; text-align: right; font-size: 11px; opacity: 0.7; }
+.outline-icon { width: 14px; height: 10px; flex: none; border: 1.5px solid currentColor; border-radius: 2px; opacity: 0.55; }
+.outline-title, .outline-line {
+  width: 100%; box-sizing: border-box; min-width: 0;
+  border: 1px solid transparent; border-radius: 3px; background: transparent; color: inherit;
+  font: inherit; padding: 2px 4px; outline: none;
+}
+.outline-title { font-weight: 600; font-size: 13px; }
+.outline-line { display: block; font-size: 12px; position: relative; }
+.outline-title:focus, .outline-line:focus { border-color: var(--border, #c8c8c8); background: var(--input-bg, #fff); }
+.outline-line::placeholder, .outline-title::placeholder { opacity: 0.5; }
+.outline-none { font-size: 12px; opacity: 0.55; font-style: italic; padding: 2px 4px; }

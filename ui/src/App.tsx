@@ -14,6 +14,8 @@ import { ModePickDialog } from "./shell/ModePickDialog.tsx";
 import { StatusBar } from "./shell/StatusBar.tsx";
 import { TitleBar } from "./shell/TitleBar.tsx";
 import { ReadingView, RightPaneHost, SorterView } from "./shell/Views.tsx";
+import { OutlinePanel } from "./shell/OutlinePanel.tsx";
+import { useOutline } from "./editor/outline.ts";
 import { SlideShow } from "./slideshow/SlideShow.tsx";
 
 /**
@@ -24,6 +26,7 @@ import { SlideShow } from "./slideshow/SlideShow.tsx";
  */
 export function App() {
   const view = useEditor((s) => s.view);
+  const outline = useOutline((s) => s.open);
   const showNotes = useEditor((s) => s.showNotes);
   const error = useEditor((s) => s.error);
   const title = useEditor((s) => s.doc?.meta.title);
@@ -50,7 +53,7 @@ export function App() {
       <TitleBar />
       <Ribbon />
       <div className="main">
-        {view === "normal" && <SlidePanel />}
+        {view === "normal" && (outline ? <OutlinePanel /> : <SlidePanel />)}
         {view === "master" && <MasterPanel />}
         <section className="center">
           {(view === "normal" || view === "master") && (
