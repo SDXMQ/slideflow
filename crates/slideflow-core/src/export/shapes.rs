@@ -12,8 +12,8 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 
-use super::html::{color, num};
-use crate::model::{BorderStyle, Content, Element, Fill, ShapeKind};
+use super::html::{color, esc_attr, num};
+use crate::model::{BorderStyle, Content, Element, Fill, ImageFit, ShapeKind};
 
 /// 경로 조각을 칠하는 방법.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1899,8 +1899,8 @@ pub fn current(kind: ShapeKind, adjust: &[f32]) -> Vec<f32> {
     v
 }
 
-/// 도형 SVG. el_id 는 그라디언트 id 에 쓴다
-pub fn render_svg(out: &mut String, el: &Element) {
+/// 도형 SVG. el_id 는 그라디언트·패턴 id 에 쓴다. image 는 그림 채우기 (주소, 맞춤)
+pub fn render_svg(out: &mut String, el: &Element, image: Option<(&str, ImageFit)>) {
     let Content::Shape {
         shape: kind,
         adjust,
@@ -1942,6 +1942,25 @@ pub fn render_svg(out: &mut String, el: &Element) {
             defs.push_str("</linearGradient></defs>");
             format!("url(#sfg-{gid})")
         }
+        // 그림 채우기: 도형 크기만 한 패턴 한 장으로 칠해 도형 모양대로 잘린다
+        Fill::Image { .. } => match image {
+            Some((url, fit)) => {
+                let aspect = match fit {
+                    ImageFit::Cover => "xMidYMid slice",
+                    ImageFit::Contain => "xMidYMid meet",
+                    ImageFit::Stretch => "none",
+                };
+                let _ = write!(
+                    defs,
+                    "<defs><pattern id=\"sfi-{gid}\" patternUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"{w}\" height=\"{h}\"><image href=\"{}\" width=\"{w}\" height=\"{h}\" preserveAspectRatio=\"{aspect}\"/></pattern></defs>",
+                    esc_attr(url),
+                    w = num(f.w),
+                    h = num(f.h)
+                );
+                format!("url(#sfi-{gid})")
+            }
+            None => "none".to_string(),
+        },
     };
     let lines = line_like(&g);
     let (stroke, sw, dash) = match &st.border {

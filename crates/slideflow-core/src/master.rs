@@ -106,6 +106,8 @@ fn placeholder_element(bx: &Box, size: Size, centered: bool) -> Element {
             kind: bx.kind,
             index: bx.index,
         }),
+        lock_aspect: false,
+        web: WebProps::default(),
     }
 }
 

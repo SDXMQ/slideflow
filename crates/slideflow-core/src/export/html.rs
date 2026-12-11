@@ -491,7 +491,8 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Text(t) => render_text(out, t),
         Content::Shape { shape, adjust, .. } => {
             if !super::shapes::css_drawn(*shape, adjust) {
-                super::shapes::render_svg(out, el);
+                let img = fill_image(doc, el, assets).map(|(_, url, fit)| (url, fit));
+                super::shapes::render_svg(out, el, img.as_ref().map(|(u, f)| (u.as_str(), *f)));
             }
         }
         Content::Icon {
@@ -828,17 +829,32 @@ fn frame_css(f: &Frame) -> String {
     s
 }
 
-/// 그림 채우기: 도형·텍스트 상자 뒤에 깔리는 `<img>`. 도형은 clip-path, 둥근 모서리는 `border-radius:inherit`
-/// 로 같이 잘린다. 뒤따르는 내용은 런타임 CSS 가 위로 올린다.
-fn render_fill_image(out: &mut String, doc: &Presentation, el: &Element, assets: &dyn AssetResolver) {
+/// SVG 로 그리는 도형인지 (사각형·타원 등 CSS 로 그리는 도형이 아닌 것)
+fn is_svg_shape(el: &Element) -> bool {
+    matches!(&el.content, Content::Shape { shape, adjust, .. } if !super::shapes::css_drawn(*shape, adjust))
+}
+
+/// 그림 채우기의 에셋과 주소 (채울 수 없는 요소·없는 에셋이면 None)
+fn fill_image<'a>(doc: &'a Presentation, el: &Element, assets: &dyn AssetResolver) -> Option<(&'a Asset, String, ImageFit)> {
     let Fill::Image { asset_id, fit } = &el.style.fill else {
-        return;
+        return None;
     };
-    let fillable = matches!(&el.content, Content::Text(_)) || matches!(&el.content, Content::Shape { shape } if *shape != ShapeKind::Line);
+    let fillable =
+        matches!(&el.content, Content::Text(_)) || matches!(&el.content, Content::Shape { shape, .. } if *shape != ShapeKind::Line);
     if !fillable {
+        return None;
+    }
+    let asset = doc.asset(asset_id)?;
+    Some((asset, assets.url(asset)?, *fit))
+}
+
+/// 그림 채우기: 텍스트 상자·CSS 도형 뒤에 깔리는 `<img>`. 둥근 모서리는 `border-radius:inherit` 로 같이
+/// 잘린다. 뒤따르는 내용은 런타임 CSS 가 위로 올린다. SVG 도형은 SVG 패턴으로 칠한다 (shapes::render_svg).
+fn render_fill_image(out: &mut String, doc: &Presentation, el: &Element, assets: &dyn AssetResolver) {
+    if is_svg_shape(el) {
         return;
     }
-    if let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u))) {
+    if let Some((asset, url, fit)) = fill_image(doc, el, assets) {
         let _ = write!(
             out,
             "<img class=\"sf-fill-img\" alt=\"\" data-asset-id=\"{}\" src=\"{}\" style=\"object-fit:{}\">",
@@ -861,6 +877,8 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
             Fill::LinearGradient { angle, stops } => {
                 let _ = write!(css, "background:{};", linear_gradient(*angle, stops));
             }
+            // 그림 채우기는 요소 첫 자식 <img class="sf-fill-img"> 로 그린다 (render_fill_image).
+            Fill::Image { .. } => {}
         }
         if let Some(b) = st.border.as_ref() {
             let style = match b.style {
@@ -881,8 +899,6 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
         } else if st.radius > 0.0 {
             let _ = write!(css, "border-radius:{}px;", num(st.radius));
         }
-        // 그림 채우기는 요소 첫 자식 <img class="sf-fill-img"> 로 그린다 (render_fill_image).
-        Fill::Image { .. } => {}
     }
     let mut filters = vec![];
     if let Some(sh) = &st.shadow {
