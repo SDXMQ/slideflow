@@ -11,6 +11,7 @@ import {
   ChevronsUp,
   Eye,
   ListOrdered,
+  ScanEye,
   SlidersHorizontal,
   Sparkle,
   type LucideIcon,
@@ -100,6 +101,7 @@ function AnimationsTab() {
   const info = a ? presetInfo(a.preset) : null;
   const hasSel = selection.length > 0;
   const anyAnim = !!slide?.elements.some((e) => e.animations.length);
+  const selAnim = !!slide?.elements.some((e) => selection.includes(e.id) && e.animations.length);
 
   const items: GalleryItem[] = [null, ...PRESETS];
   const family = info?.family;
@@ -107,7 +109,15 @@ function AnimationsTab() {
   return (
     <>
       <RibbonGroup label="미리 보기">
-        <RibbonButton size="large" icon={Eye} label="미리 보기" disabled={!anyAnim} onClick={previewAnimations} />
+        <RibbonButton size="large" icon={Eye} label="미리 보기" disabled={!anyAnim} onClick={() => previewAnimations()} />
+        <RibbonButton
+          size="large"
+          icon={ScanEye}
+          label="선택 개체만"
+          title="선택한 개체의 애니메이션만 재생합니다 (다른 개체는 제자리에 가만히 있음)"
+          disabled={!selAnim}
+          onClick={() => previewAnimations(undefined, editor().selection)}
+        />
       </RibbonGroup>
       <RibbonGroup label="애니메이션">
         <RibbonGallery

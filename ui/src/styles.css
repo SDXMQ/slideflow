@@ -2786,3 +2786,43 @@ body.format-painter .canvas-viewport {
 .ag-hidden text {
   fill: #6b7280;
 }
+
+/* 캔버스: 애니메이션 번호표 (애니메이션 탭·창을 열었을 때) */
+.at-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.at-tags {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  pointer-events: auto;
+}
+.at-tag {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 4px;
+  color: #fff;
+  font: 700 11px/18px system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.at-tag.is-entrance {
+  background: #10b981;
+}
+.at-tag.is-emphasis {
+  background: #f59e0b;
+}
+.at-tag.is-exit {
+  background: #ef4444;
+}
+.at-tag.is-move {
+  background: #6366f1;
+}
+.at-tag.is-active {
+  outline: 2px solid #111827;
+  outline-offset: 1px;
+}
