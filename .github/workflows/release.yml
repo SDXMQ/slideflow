@@ -31,8 +31,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          projectPath: ui
-          tauriScript: npm run tauri
+          # tauri.conf.json 은 ui 가 아니라 저장소 루트의 src-tauri 에 있으므로 루트에서 찾게 한다.
+          # 루트에는 package.json 이 없어서 ui 에 설치된 Tauri CLI 를 직접 실행한다.
+          projectPath: .
+          tauriScript: node ui/node_modules/@tauri-apps/cli/tauri.js
           tagName: ${{ github.ref_name }}
           releaseName: SlideFlow ${{ github.ref_name }}
           releaseBody: 설치 파일은 아래 Assets 에 있습니다. 변경 사항은 곧 채워집니다.
