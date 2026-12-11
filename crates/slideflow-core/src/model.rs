@@ -530,12 +530,76 @@ pub struct WebProps {
     /// 오토 레이아웃 크기 방식 (프레임 안의 자식, "내용에 맞춤" 프레임). 기본은 고정.
     #[serde(default, skip_serializing_if = "LayoutItem::is_default")]
     pub item: LayoutItem,
+    /// 재사용 컴포넌트 연결 (원본·인스턴스·인스턴스 안 부품). 바꾸는 건 SetComponent 만 (components.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<ComponentRef>,
 }
 
 impl WebProps {
     pub fn is_empty(&self) -> bool {
-        self.html_id.is_empty() && self.classes.is_empty() && self.css.is_empty() && self.item.is_default()
+        self.html_id.is_empty() && self.classes.is_empty() && self.css.is_empty() && self.item.is_default() && self.component.is_none()
     }
+}
+
+/// 재사용 컴포넌트 (Figma 의 Component / Instance). 원본을 고치면 인스턴스가 따라 바뀐다 (components.rs).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum ComponentRef {
+    /// 원본 컴포넌트의 맨 위 요소 (프레임이면 그 안의 개체가 부품)
+    Main { name: String },
+    /// 인스턴스의 맨 위 요소
+    Instance {
+        main: Id,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        overrides: Vec<Override>,
+    },
+    /// 인스턴스 안 부품. source 는 원본 쪽 같은 부품
+    Part {
+        source: Id,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        overrides: Vec<Override>,
+    },
+}
+
+impl ComponentRef {
+    /// 원본 쪽 요소 id (원본이면 None)
+    pub fn source(&self) -> Option<&str> {
+        match self {
+            Self::Main { .. } => None,
+            Self::Instance { main, .. } => Some(main),
+            Self::Part { source, .. } => Some(source),
+        }
+    }
+
+    pub fn overrides(&self) -> &[Override] {
+        match self {
+            Self::Main { .. } => &[],
+            Self::Instance { overrides, .. } | Self::Part { overrides, .. } => overrides,
+        }
+    }
+
+    pub fn overrides_mut(&mut self) -> Option<&mut Vec<Override>> {
+        match self {
+            Self::Main { .. } => None,
+            Self::Instance { overrides, .. } | Self::Part { overrides, .. } => Some(overrides),
+        }
+    }
+}
+
+/// 인스턴스에서 직접 고쳐 원본을 따르지 않는 속성
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Override {
+    Style,
+    Effects,
+    /// 글·도형·프레임 설정 등 내용
+    Content,
+    /// 클래스·요소 CSS·크기 방식
+    Web,
+    /// 너비·높이
+    Size,
+    /// 인스턴스 안에서의 위치·회전 (레이아웃 밖 부품)
+    Position,
 }
 
 /// 오토 레이아웃에서 요소의 너비·높이 방식 (Figma 의 Fixed / Hug / Fill).

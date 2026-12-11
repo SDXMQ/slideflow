@@ -1,4 +1,4 @@
-import { Braces, Code2, FileArchive, Frame, LayoutPanelLeft, Tags } from "lucide-react";
+import { Boxes, Braces, Code2, FileArchive, Frame, LayoutPanelLeft, Tags } from "lucide-react";
 import { insertFrame, wrapInFrame } from "../../editor/autolayout.ts";
 import { exportSite } from "../../editor/file.ts";
 import { useEditor } from "../../editor/store.ts";
@@ -25,6 +25,9 @@ function DeveloperTab() {
         <RibbonButton size="large" icon={Frame} label="프레임" title="빈 오토 레이아웃 프레임(flex)을 넣습니다" onClick={() => void insertFrame("row")} />
         <RibbonButton size="large" icon={LayoutPanelLeft} label="프레임으로 묶기" title="선택한 개체를 오토 레이아웃 프레임으로 묶습니다" disabled={!hasSelection} onClick={() => void wrapInFrame()} />
         {pane("autolayout", LayoutPanelLeft, "레이아웃 설정", "방향·간격·정렬·여백·크기 방식")}
+      </RibbonGroup>
+      <RibbonGroup label="컴포넌트">
+        {pane("components", Boxes, "컴포넌트", "재사용 컴포넌트 만들기·인스턴스 넣기")}
       </RibbonGroup>
       <RibbonGroup label="스타일">
         {pane("stylesheet", Braces, "스타일시트", "문서 전체에 적용할 CSS")}

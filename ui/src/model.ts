@@ -206,7 +206,16 @@ export interface WebProps {
   css?: string;
   /** 오토 레이아웃 프레임 안에서의 너비·높이 방식 */
   item?: LayoutItem;
+  /** 재사용 컴포넌트 연결 (바꾸는 건 setComponent 커맨드만) */
+  component?: ComponentRef;
 }
+
+/** 재사용 컴포넌트 (코어 components.rs). 원본을 고치면 인스턴스가 따라 바뀐다 */
+export type ComponentOverride = "style" | "effects" | "content" | "web" | "size" | "position";
+export type ComponentRef =
+  | { type: "main"; name: string }
+  | { type: "instance"; main: Id; overrides?: ComponentOverride[] }
+  | { type: "part"; source: Id; overrides?: ComponentOverride[] };
 
 /** 오토 레이아웃 (코어 model::AutoLayout, 계산은 layout.rs) */
 export type SizeMode = "fixed" | "hug" | "fill";
@@ -661,6 +670,10 @@ export type Command =
   | { type: "setLocked"; elementId: Id; locked: boolean }
   | { type: "setWebProps"; elementId: Id; web: WebProps }
   | { type: "setStylesheet"; stylesheet: string }
+  | { type: "setComponent"; elementId: Id; component: ComponentRef | null }
+  | { type: "insertInstance"; slideId: Id; mainId: Id; x: number; y: number }
+  | { type: "detachInstance"; elementId: Id }
+  | { type: "resetOverrides"; elementId: Id }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

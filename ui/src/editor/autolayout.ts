@@ -16,6 +16,8 @@ export const defaultAutoLayout = (mode: AutoLayout["mode"] = "row"): AutoLayout 
   columns: 2,
 });
 
+const emptySlideLike = { id: "", transition: undefined as never, notes: "" } as unknown as Slide;
+
 export type FrameElement = Element & { content: { type: "frame" } & FrameContent };
 
 export const isFrame = (el: Element | undefined): el is FrameElement => el?.content.type === "frame";
@@ -26,13 +28,14 @@ export interface LayoutTree {
   children: Map<Id, Id[]>;
 }
 
-export function layoutTree(slide: Slide | undefined): LayoutTree {
+/** all: 레이아웃이 꺼진 프레임의 자식도 포함 (옮기기·복사·삭제 때 프레임에 딸린 개체) */
+export function layoutTree(slide: Slide | undefined, all = false): LayoutTree {
   const parent = new Map<Id, Id>();
   const children = new Map<Id, Id[]>();
   if (!slide) return { parent, children };
   const ids = new Set(slide.elements.map((e) => e.id));
   for (const el of slide.elements) {
-    if (!isFrame(el) || el.content.layout.mode === "none") continue;
+    if (!isFrame(el) || (!all && el.content.layout.mode === "none")) continue;
     const list: Id[] = [];
     for (const c of el.content.children ?? []) {
       if (!ids.has(c) || c === el.id || parent.has(c)) continue;
@@ -70,7 +73,7 @@ export function descendants(tree: LayoutTree, id: Id): Id[] {
 /** 캔버스 선택 상자 순서: 부모 바로 뒤에 자식이 오게 (자식 상자가 부모 위에서 눌리도록) */
 export function paintOrder(slide: Slide | undefined): Element[] {
   if (!slide) return [];
-  const tree = layoutTree(slide);
+  const tree = layoutTree(slide, true);
   const byId = new Map(slide.elements.map((e) => [e.id, e]));
   const out: Element[] = [];
   const visit = (el: Element) => {
@@ -86,7 +89,7 @@ export function paintOrder(slide: Slide | undefined): Element[] {
 
 /** 선택에 프레임이 있으면 그 자손까지 (복사·삭제용) */
 export function withDescendants(slide: Slide | undefined, ids: Id[]): Id[] {
-  const tree = layoutTree(slide);
+  const tree = layoutTree(slide, true);
   const out = new Set(ids);
   ids.forEach((id) => descendants(tree, id).forEach((d) => out.add(d)));
   return slide ? slide.elements.filter((e) => out.has(e.id)).map((e) => e.id) : [...out];
@@ -97,13 +100,21 @@ export function withDescendants(slide: Slide | undefined, ids: Id[]): Id[] {
  * 자식이 프레임보다 먼저 들어가게 순서를 정한다 (코어가 슬라이드에 없는 자식은 빼므로).
  */
 export function remapForPaste(els: Element[]): Element[] {
-  if (!els.some(isFrame)) return els.map((e) => ({ ...clone(e), id: "" }));
+  const isMain = (e: Element) => e.web?.component?.type === "main";
+  if (!els.some(isFrame) && !els.some(isMain)) return els.map((e) => ({ ...clone(e), id: "" }));
   const stamp = Date.now().toString(36);
   const map = new Map<Id, Id>(els.map((e, i) => [e.id, `p${stamp}${i}`]));
+  // 원본 컴포넌트를 붙여넣으면 인스턴스가 된다 (Figma 처럼)
+  const fromMain = new Set<Id>();
+  const tree = layoutTree({ ...emptySlideLike, elements: els }, true);
+  els.filter(isMain).forEach((m) => [m.id, ...descendants(tree, m.id)].forEach((x) => fromMain.add(x)));
   const copies = els.map((e) => {
     const c = clone(e);
     c.id = map.get(e.id)!;
     if (isFrame(c)) c.content.children = (c.content.children ?? []).filter((x) => map.has(x)).map((x) => map.get(x)!);
+    if (fromMain.has(e.id)) {
+      c.web = { ...c.web, htmlId: "", component: isMain(e) ? { type: "instance", main: e.id } : { type: "part", source: e.id } };
+    }
     return c;
   });
   const byId = new Map(copies.map((c) => [c.id, c]));

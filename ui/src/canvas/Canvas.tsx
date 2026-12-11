@@ -304,7 +304,7 @@ export function Canvas() {
     const movable = sel.filter((sid) => !locked.has(sid));
     if (!movable.length) return;
     // 오토 레이아웃: 선택한 프레임 안의 개체는 프레임을 따라 움직인다 (스냅·커밋 대상은 바깥 개체만)
-    const tree = layoutTree(slide);
+    const tree = layoutTree(slide, true);
     const carry = new Set<Id>();
     movable.forEach((sid) => descendants(tree, sid).forEach((c) => carry.add(c)));
     movable.forEach((sid) => !carry.has(sid) && frames[sid] && (start[sid] = frames[sid]));

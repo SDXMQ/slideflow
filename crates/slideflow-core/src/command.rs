@@ -209,6 +209,26 @@ pub enum Command {
     SetStylesheet {
         stylesheet: String,
     },
+    /// 고급 모드: 컴포넌트 연결 바꾸기 (원본 만들기·이름·재정의). None 이면 연결을 끊는다.
+    SetComponent {
+        element_id: Id,
+        component: Option<crate::model::ComponentRef>,
+    },
+    /// 원본 컴포넌트의 인스턴스를 슬라이드에 넣는다 (부품은 Editor 가 원본에 맞춰 넣는다).
+    InsertInstance {
+        slide_id: Id,
+        main_id: Id,
+        x: f32,
+        y: f32,
+    },
+    /// 인스턴스와 그 부품의 컴포넌트 연결을 끊어 보통 개체로.
+    DetachInstance {
+        element_id: Id,
+    },
+    /// 인스턴스와 그 부품의 재정의를 지워 원본을 다시 따르게.
+    ResetOverrides {
+        element_id: Id,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -642,9 +662,36 @@ impl Command {
                     return Err(Error::Invalid(format!("다른 요소가 이미 쓰는 HTML id 예요: {}", web.html_id)));
                 }
                 let el = element_mut(doc, &element_id)?;
+                // 컴포넌트 연결은 SetComponent 로만 바꾼다
+                let mut web = web;
+                web.component = el.web.component.clone();
                 let old = std::mem::replace(&mut el.web, web);
                 SetWebProps { element_id, web: old }
             }
+            SetComponent { element_id, component } => {
+                let component = component.map(|c| crate::components::validate(&element_id, c)).transpose()?;
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.web.component, component);
+                SetComponent {
+                    element_id,
+                    component: old,
+                }
+            }
+            InsertInstance { slide_id, main_id, x, y } => {
+                let main = doc.element(&main_id).ok_or_else(|| Error::NotFound(main_id.clone()))?.clone();
+                if !matches!(main.web.component, Some(crate::model::ComponentRef::Main { .. })) {
+                    return Err(Error::Invalid("원본 컴포넌트가 아니에요".into()));
+                }
+                if !x.is_finite() || !y.is_finite() {
+                    return Err(Error::Invalid("위치가 잘못됐어요".into()));
+                }
+                let id = doc.next_id("e");
+                let el = crate::components::new_instance(&main, id.clone(), x, y);
+                slide_mut(doc, &slide_id)?.elements.push(el);
+                DeleteElement { element_id: id }
+            }
+            DetachInstance { element_id } => instance_links(doc, &element_id, true)?,
+            ResetOverrides { element_id } => instance_links(doc, &element_id, false)?,
             SetStylesheet { stylesheet } => {
                 if stylesheet.len() > crate::model::STYLESHEET_MAX {
                     return Err(Error::Invalid("스타일시트가 너무 깁니다".into()));
@@ -780,6 +827,35 @@ fn slide_mut<'a>(doc: &'a mut Presentation, id: &str) -> Result<&'a mut Slide> {
 fn locate(doc: &Presentation, id: &str) -> Result<(usize, usize)> {
     doc.locate_element(id).ok_or_else(|| Error::NotFound(id.to_string()))
 }
+/// 인스턴스(맨 위 + 부품)의 연결 끊기(detach) 또는 재정의 지우기. 역커맨드는 SetComponent 묶음.
+fn instance_links(doc: &mut Presentation, element_id: &str, detach: bool) -> Result<Command> {
+    let ids = crate::components::instance_nodes(doc, element_id);
+    if ids.is_empty() {
+        return Err(Error::Invalid("인스턴스가 아니에요".into()));
+    }
+    let mut commands = vec![];
+    for id in ids {
+        let cur = doc.element(&id).and_then(|e| e.web.component.clone());
+        let next = if detach {
+            None
+        } else {
+            cur.clone().map(|mut c| {
+                if let Some(o) = c.overrides_mut() {
+                    o.clear();
+                }
+                c
+            })
+        };
+        if next != cur {
+            commands.push(Command::SetComponent {
+                element_id: id,
+                component: next,
+            });
+        }
+    }
+    Command::Batch { commands }.apply(doc)
+}
+
 fn element_mut<'a>(doc: &'a mut Presentation, id: &str) -> Result<&'a mut Element> {
     doc.element_mut(id).ok_or_else(|| Error::NotFound(id.to_string()))
 }
@@ -825,8 +901,9 @@ impl Editor {
     }
 
     pub fn apply(&mut self, cmd: Command) -> Result<()> {
+        let before = crate::components::snapshot(&self.doc);
         let inverse = cmd.apply(&mut self.doc)?;
-        let inverse = self.relayout(inverse);
+        let inverse = self.follow_up(&before, inverse);
         self.undo.push(inverse);
         if self.undo.len() > self.limit {
             self.undo.remove(0);
@@ -839,8 +916,9 @@ impl Editor {
     /// 직전 Undo 단계에 덧붙여 적용한다 (자동 맞춤처럼 방금 바꾼 것에 따라오는 조정).
     /// Undo 한 번이면 둘 다 되돌아간다. 되돌릴 단계가 없으면 기록 없이 적용한다.
     pub fn amend(&mut self, cmd: Command) -> Result<()> {
+        let before = crate::components::snapshot(&self.doc);
         let inverse = cmd.apply(&mut self.doc)?;
-        let inverse = self.relayout(inverse);
+        let inverse = self.follow_up(&before, inverse);
         if let Some(last) = self.undo.pop() {
             self.undo.push(Command::Batch {
                 commands: vec![inverse, last],
@@ -848,6 +926,25 @@ impl Editor {
         }
         self.revision += 1;
         Ok(())
+    }
+
+    /// 커맨드 뒤 따라오는 조정을 같은 Undo 단계에 넣는다:
+    /// 인스턴스에서 직접 고친 속성을 재정의로 표시 → 인스턴스를 원본에 맞춤 → 오토 레이아웃.
+    fn follow_up(&mut self, before: &crate::components::Snapshot, inverse: Command) -> Command {
+        let mut done = vec![inverse];
+        for cmd in crate::components::mark_overrides(&self.doc, before) {
+            if let Ok(inv) = cmd.apply(&mut self.doc) {
+                done.push(inv);
+            }
+        }
+        done.extend(crate::components::sync(&mut self.doc));
+        let inverse = if done.len() == 1 {
+            done.pop().unwrap()
+        } else {
+            done.reverse();
+            Command::Batch { commands: done }
+        };
+        self.relayout(inverse)
     }
 
     /// 변경 뒤 오토 레이아웃을 다시 계산해, 바뀐 frame 을 같은 Undo 단계에 넣는다.

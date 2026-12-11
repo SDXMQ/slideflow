@@ -31,6 +31,9 @@ const KIND: Record<Element["content"]["type"], [string, typeof Type]> = {
 export function layerLabel(el: Element): string {
   const c = el.content;
   const clip = (s: string) => (s.length > 28 ? s.slice(0, 28) + "…" : s);
+  const comp = el.web?.component;
+  if (comp?.type === "main") return `◆ ${clip(comp.name)}`;
+  if (comp?.type === "instance") return `◇ 인스턴스`;
   if (c.type === "text") {
     const line = c.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).find((t) => t.trim());
     return line ? clip(line.trim()) : "빈 텍스트";

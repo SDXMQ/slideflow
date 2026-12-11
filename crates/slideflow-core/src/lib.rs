@@ -3,6 +3,7 @@
 
 pub mod assets;
 pub mod command;
+pub mod components;
 pub mod export;
 pub mod finite;
 pub mod fonts;
