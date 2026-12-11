@@ -16,6 +16,13 @@ export function useGlobalShortcuts() {
       const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       const ctrl = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
+      // 키를 누르고 있을 때 반복되면 안 되는 한 번짜리 명령 (실행 취소·방향키 이동은 반복 허용)
+      // 입력 칸에서는 F5·Ctrl+S/O/N 만 막고 나머지(글자 지우기 등)는 그대로 둔다.
+      if (e.repeat && !(ctrl && (key === "z" || key === "y")) && !e.key.startsWith("Arrow")) {
+        const global = e.key === "F5" || (ctrl && (key === "s" || key === "o" || key === "n"));
+        if (global || (!typing && (ctrl || e.key === "Enter" || e.key === "Delete" || e.key === "Backspace"))) e.preventDefault();
+        return;
+      }
 
       // 어디서든 동작
       if (e.key === "F5") {
@@ -39,6 +46,12 @@ export function useGlobalShortcuts() {
         return;
       }
       if (typing) return;
+      // 리본·창의 버튼에 초점이 있으면 Enter·Space 는 그 버튼을 누르는 키다.
+      // 메뉴·탭·라디오·슬라이더 안에서는 방향키도 그 컨트롤 몫이다.
+      if (!ctrl && (e.key === "Enter" || e.key === " ") && t?.closest?.("button, a[href], summary, [role='button'], [role='menuitem'], [role='tab'], [role='radio'], [role='option'], [role='checkbox']")) return;
+      if (e.key.startsWith("Arrow") && t?.closest?.("[role='menu'], [role='menubar'], [role='tablist'], [role='radiogroup'], [role='listbox'], [role='slider']")) return;
+      // 파일(백스테이지) 화면이 열려 있으면 뒤에 숨은 캔버스를 건드리지 않는다
+      if (document.querySelector(".backstage")) return;
 
       const run = (fn: () => unknown) => {
         e.preventDefault();

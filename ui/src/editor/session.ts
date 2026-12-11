@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { hasBackend } from "../ipc.ts";
-import { openDocumentAt, saveDocument, type FileInfo, applyLoaded } from "./file.ts";
+import { openDocumentAt, saveDocument, settle, type FileInfo, applyLoaded } from "./file.ts";
 import { editor } from "./store.ts";
 
 /**
@@ -69,11 +69,11 @@ async function confirmClose() {
   if (closing) return;
   closing = true;
   try {
-    // 텍스트 편집 중이면 먼저 커밋되게 끝낸다
-    if (editor().editingTextId) {
-      editor().setEditingText(null);
-      await new Promise((r) => setTimeout(r, 50));
-      await editor().refresh();
+    // 텍스트·노트 편집 중이면 먼저 커밋한다. 셸은 편집 중이면 문서가 깨끗해도 여기로 묻는다.
+    await settle();
+    if (!editor().status.dirty) {
+      await invoke("quit_app");
+      return;
     }
     const answer = await message("저장하지 않은 변경 사항이 있습니다. 닫기 전에 저장할까요?", {
       title: "SlideFlow",

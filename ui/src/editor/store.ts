@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api, hasBackend, type EditorStatus } from "../ipc.ts";
 import type { Command, Element, Id, Presentation, Slide } from "../model.ts";
 import { loadMode, saveMode, type UiMode } from "./modePrefs.ts";
+import { flushPendingEdits } from "./pending.ts";
 
 /**
  * 에디터 상태 (프런트 전용). 문서의 단일 원본은 Rust 코어이고(DESIGN §3),
@@ -58,6 +59,8 @@ export interface EditorState {
 export interface EditorActions {
   /** 문서와 렌더 결과를 코어에서 다시 받아 온다 */
   refresh: () => Promise<void>;
+  /** 앞서 보낸 명령·refresh 가 모두 끝나면 풀린다 (저장처럼 백엔드를 직접 부르기 전에) */
+  whenIdle: () => Promise<void>;
   /** 커맨드 1회 커밋(= Undo 1단계) 후 refresh. 실패 시 error 표시 후 false */
   apply: (cmd: Command) => Promise<boolean>;
   undo: () => Promise<void>;
@@ -108,58 +111,43 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   clipboard: [],
   fileInfo: { path: null, fromHtml: false },
 
-  refresh: async () => {
-    if (!hasBackend) return;
-    try {
-      const [doc, status] = await Promise.all([api.getDocument(), api.status()]);
-      const htmlList = await Promise.all(doc.slides.map((s) => api.renderSlide(s.id)));
-      const slideHtml: Record<Id, string> = {};
-      doc.slides.forEach((s, i) => (slideHtml[s.id] = htmlList[i]));
+  refresh: () => (hasBackend ? enqueue(loadState) : Promise.resolve()),
 
-      const { currentSlideId, selection } = get();
-      let cur = currentSlideId;
-      if (!cur || !doc.slides.some((s) => s.id === cur)) {
-        // 지워진 슬라이드였다면 같은 위치(없으면 마지막) 슬라이드로
-        const oldIdx = get().doc?.slides.findIndex((s) => s.id === cur) ?? 0;
-        cur = doc.slides[Math.min(Math.max(oldIdx, 0), doc.slides.length - 1)]?.id ?? null;
-      }
-      const slide = doc.slides.find((s) => s.id === cur);
-      const alive = new Set(slide?.elements.map((e) => e.id));
-      set({
-        doc,
-        status,
-        slideHtml,
-        currentSlideId: cur,
-        selection: selection.filter((id) => alive.has(id)),
-      });
-    } catch (e) {
-      set({ error: String(e) });
-    }
-  },
+  whenIdle: () => enqueue(async () => {}),
 
-  apply: async (cmd) => {
-    if (!hasBackend) return false;
-    try {
-      await api.applyCommand(cmd);
-      await get().refresh();
-      return true;
-    } catch (e) {
-      set({ error: String(e) });
-      await get().refresh();
-      return false;
-    }
-  },
+  // 백엔드를 바꾸는 호출은 한 줄로 보낸다: 겹친 요청에서 먼저 보낸 명령의 refresh 가
+  // 나중에 끝나 새 문서를 옛 문서로 덮어쓰지 않게 (docs/ROADMAP.md §1-9).
+  apply: (cmd) =>
+    hasBackend
+      ? enqueue(async () => {
+          let ok = true;
+          try {
+            await api.applyCommand(cmd);
+          } catch (e) {
+            set({ error: String(e) });
+            ok = false;
+          }
+          await loadState();
+          return ok;
+        })
+      : Promise.resolve(false),
 
   undo: async () => {
     if (!hasBackend) return;
-    await api.undo().catch((e) => set({ error: String(e) }));
-    await get().refresh();
+    await endTextEditing();
+    await enqueue(async () => {
+      await api.undo().catch((e) => set({ error: String(e) }));
+      await loadState();
+    });
   },
 
   redo: async () => {
     if (!hasBackend) return;
-    await api.redo().catch((e) => set({ error: String(e) }));
-    await get().refresh();
+    await endTextEditing();
+    await enqueue(async () => {
+      await api.redo().catch((e) => set({ error: String(e) }));
+      await loadState();
+    });
   },
 
   selectSlide: (id) => set({ currentSlideId: id, selection: [], editingTextId: null }),
@@ -178,6 +166,8 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setEffectiveScale: (effectiveScale) => set({ effectiveScale }),
   toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<EditorState>),
   startShow: (from) => {
+    // 편집 중인 글이 쇼에 빠지지 않게 먼저 커밋한다 (쇼는 그 사이 바로 열고, 커밋되면 다시 그린다)
+    void flushPendingEdits();
     const { doc, currentSlideId } = get();
     const idx = from === "current" ? Math.max(0, doc?.slides.findIndex((s) => s.id === currentSlideId) ?? 0) : 0;
     set({ show: { startIndex: idx } });
@@ -215,4 +205,50 @@ export function useSelectedElements(): Element[] {
   if (!slide) return [];
   const set = new Set(sel);
   return slide.elements.filter((e) => set.has(e.id));
+}
+
+/* ---------- 백엔드 호출 줄 세우기 ---------- */
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/** 앞선 작업이 끝난 뒤 실행한다 (앞선 작업이 실패해도). */
+function enqueue<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => {});
+  return run;
+}
+
+/** 백엔드에서 문서·상태·슬라이드 HTML 을 다시 읽어 store 에 넣는다. 줄 안에서만 부른다. */
+async function loadState(): Promise<void> {
+  try {
+    const [doc, status] = await Promise.all([api.getDocument(), api.status()]);
+    const htmlList = await Promise.all(doc.slides.map((s) => api.renderSlide(s.id)));
+    const slideHtml: Record<Id, string> = {};
+    doc.slides.forEach((s, i) => (slideHtml[s.id] = htmlList[i]));
+
+    const { currentSlideId, selection } = useEditor.getState();
+    let cur = currentSlideId;
+    if (!cur || !doc.slides.some((s) => s.id === cur)) {
+      // 지워진 슬라이드였다면 같은 위치(없으면 마지막) 슬라이드로
+      const oldIdx = useEditor.getState().doc?.slides.findIndex((s) => s.id === cur) ?? 0;
+      cur = doc.slides[Math.min(Math.max(oldIdx, 0), doc.slides.length - 1)]?.id ?? null;
+    }
+    const slide = doc.slides.find((s) => s.id === cur);
+    const alive = new Set(slide?.elements.map((e) => e.id));
+    useEditor.setState({
+      doc,
+      status,
+      slideHtml,
+      currentSlideId: cur,
+      selection: selection.filter((id) => alive.has(id)),
+    });
+  } catch (e) {
+    useEditor.setState({ error: String(e) });
+  }
+}
+
+/** 텍스트 편집을 커밋하고 끝낸다 (실행 취소가 편집 중인 글과 엇갈리지 않게). */
+async function endTextEditing(): Promise<void> {
+  await flushPendingEdits();
+  if (useEditor.getState().editingTextId) useEditor.setState({ editingTextId: null });
 }
