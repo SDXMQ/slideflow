@@ -2,7 +2,7 @@
  * SlideFlow 소개 페이지
  * VOICE   자신감 있는 제품 소개, 짧은 문장
  * IDEA    발표장 무대: 어두운 객석 위로 앱 아이콘의 남보라→분홍 빛
- * PICTURE HTML로 그린 편집 화면 모형 (쉬운/고급 모드 스위치가 실제로 동작)
+ * PICTURE HTML로 그린 편집 화면 모형 (프레젠테이션/프론트엔드 모드 스위치가 실제로 동작)
  * LAYOUT  첫 화면 2단(글 + 모형), 아래로 단계 → 실제 결과 → 특징 → 모드 → 설치
  */
 :root {
@@ -97,8 +97,8 @@ h3 { font-size: 18px; margin: 0 0 8px; }
   font: inherit; font-weight: 600; cursor: pointer; min-height: 24px;
 }
 .mode-switch .opt { padding: 2px 10px; border-radius: 999px; color: #6b7085; transition: background 0.2s, color 0.2s; }
-.mock[data-mode="easy"] .mode-switch .easy,
-.mock[data-mode="advanced"] .mode-switch .adv { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; }
+.mock[data-mode="presentation"] .mode-switch .pres,
+.mock[data-mode="frontend"] .mode-switch .fe { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; }
 .tabs { display: flex; gap: 2px; padding: 4px 8px 0; background: #fff; overflow: hidden; white-space: nowrap; }
 .tabs span { padding: 5px 9px; border-radius: 6px 6px 0 0; color: #4b5064; }
 .tabs .on { background: #f3f4f8; color: var(--accent); font-weight: 700; box-shadow: inset 0 2px 0 var(--accent); }
@@ -107,7 +107,7 @@ h3 { font-size: 18px; margin: 0 0 8px; }
 .grp:last-child { border-right: 0; }
 .grp em { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-style: normal; color: #8a8fa3; font-size: 10px; white-space: nowrap; }
 .grp small { font-size: 10px; color: #4b5064; white-space: nowrap; }
-.grp > span.adv-only { display: inline-flex; align-items: center; gap: 4px; }
+.grp > span.inl { display: inline-flex; align-items: center; gap: 4px; }
 .ico { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(135deg, #c7cbe0, #aeb3cc); }
 .ico.big { width: 24px; height: 24px; background: linear-gradient(135deg, #818cf8, #f472b6); opacity: 0.85; }
 .ico.s { width: 14px; height: 14px; }
@@ -138,9 +138,10 @@ h3 { font-size: 18px; margin: 0 0 8px; }
 .bar { height: 6px; border-radius: 3px; background: #e4e6ef; }
 .bar.short { width: 60%; }
 
-/* 모드: 쉬운 모드에서는 고급 전용을 숨긴다 */
-[data-mode="easy"] .adv-only { display: none !important; }
-.mock .adv-only { animation: pop 0.25s ease; }
+/* 모드: 프레젠테이션 모드에서는 프론트엔드 전용을 숨기고, 서식 창은 모드에 맞는 것을 보인다 */
+[data-mode="presentation"] .fe-only,
+[data-mode="frontend"] .pres-only { display: none !important; }
+.mock .fe-only, .mock .pres-only { animation: pop 0.25s ease; }
 @keyframes pop { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 
 /* 단계 */
@@ -162,7 +163,7 @@ h3 { font-size: 18px; margin: 0 0 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 24px 0 0; }
 .chips li { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); color: var(--muted); font-size: 14px; white-space: nowrap; }
 
-/* 쉬운 / 고급 모드 */
+/* 프레젠테이션 / 프론트엔드 모드 */
 .modes-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .seg { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); }
 .seg button { min-height: 40px; padding: 8px 18px; border-radius: 999px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
@@ -171,10 +172,10 @@ h3 { font-size: 18px; margin: 0 0 8px; }
 .mode-card { padding: 26px; border-radius: var(--radius); background: var(--bg2); border: 1px solid var(--line); transition: opacity 0.25s, border-color 0.25s, transform 0.25s; }
 .mode-card p { color: var(--muted); margin: 0 0 14px; }
 .mode-card ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
-.modes[data-mode="easy"] .adv-card,
-.modes[data-mode="advanced"] .easy-card { opacity: 0.45; }
-.modes[data-mode="easy"] .easy-card,
-.modes[data-mode="advanced"] .adv-card { border-color: rgba(165, 180, 252, 0.6); transform: translateY(-2px); }
+/* 프론트엔드 모드는 프레젠테이션 모드를 모두 포함하므로 두 카드를 함께 강조한다 */
+.modes[data-mode="presentation"] .fe-card { opacity: 0.45; }
+.modes[data-mode="presentation"] .pres-card,
+.modes[data-mode="frontend"] .mode-card { border-color: rgba(165, 180, 252, 0.6); transform: translateY(-2px); }
 
 /* 설치 */
 .dl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
