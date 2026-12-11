@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { boundsOf } from "../canvas/geometry.ts";
 import { applyToSelection, groupSelection, selectionHasGroup, ungroupSelection } from "../editor/actions.ts";
 import { useIsAdvanced } from "../editor/mode.ts";
 import { editor, useEditor, useSelectedElements } from "../editor/store.ts";
-import type { Anchor, AnchorX, AnchorY, Border, Command, Element, Frame, Style } from "../model.ts";
+import type { Anchor, AnchorX, AnchorY, Border, Command, Element, Frame, GradientStop, Shadow, Style } from "../model.ts";
 import { RibbonNumber } from "../ribbon/components.tsx";
 import { ColorField } from "./background.tsx";
+import { cssRules, joinColor, splitColor } from "./css.ts";
 import type { PaneDef } from "./registry.ts";
 
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -171,7 +173,32 @@ function FormatPane() {
           />
           단색 채우기
         </label>
-        {first.fill.type === "linearGradient" && <span className="bg-muted">그라데이션 (홈 탭에서 바꿀 수 있습니다)</span>}
+        {advanced ? (
+          <label>
+            <input
+              type="radio"
+              name="fmt-fill"
+              checked={first.fill.type === "linearGradient"}
+              onChange={() =>
+                setStyles((s) => ({
+                  ...s,
+                  fill: {
+                    type: "linearGradient",
+                    angle: 135,
+                    stops: [
+                      { color: fillColor ?? theme?.[1] ?? "#2563eb", offset: 0 },
+                      { color: theme?.[2] ?? "#7c3aed", offset: 1 },
+                    ],
+                  },
+                }))
+              }
+            />
+            그라데이션
+          </label>
+        ) : (
+          first.fill.type === "linearGradient" && <span className="bg-muted">그라데이션 (고급 모드에서 바꿀 수 있습니다)</span>
+        )}
+        {advanced && first.fill.type === "linearGradient" && <GradientEditor angle={first.fill.angle} stops={first.fill.stops} />}
         {fillColor && (
           <div className="bg-row">
             <span>색</span>
@@ -228,8 +255,100 @@ function FormatPane() {
           />
           그림자
         </label>
+        {advanced && first.shadow && <ShadowEditor shadow={first.shadow} />}
       </fieldset>
+
+      {advanced && (
+        <fieldset className="bg-kinds">
+          <legend>흐림</legend>
+          <RibbonNumber label="개체 흐림" value={first.blur} min={0} max={200} suffix="px" onCommit={(blur) => setStyles((s) => ({ ...s, blur }))} />
+          <RibbonNumber
+            label="뒤 배경 흐림"
+            value={first.backdropBlur}
+            min={0}
+            max={200}
+            suffix="px"
+            onCommit={(backdropBlur) => setStyles((s) => ({ ...s, backdropBlur }))}
+          />
+          <span className="bg-muted">뒤 배경 흐림은 채우기가 반투명할 때 유리처럼 보입니다.</span>
+        </fieldset>
+      )}
+
+      {advanced && <CopyCss els={els} />}
     </div>
+  );
+}
+
+/** 그라데이션: 각도와 처음·끝 색 (가운데 색이 있으면 그대로 둔다) */
+function GradientEditor({ angle, stops }: { angle: number; stops: GradientStop[] }) {
+  const firstStop = stops[0] ?? { color: "#ffffff", offset: 0 };
+  const lastStop = stops[stops.length - 1] ?? { color: "#000000", offset: 1 };
+  const set = (next: { angle?: number; from?: string; to?: string }) =>
+    setStyles((s) => {
+      if (s.fill.type !== "linearGradient") return s;
+      const list = s.fill.stops.length >= 2 ? [...s.fill.stops] : [firstStop, lastStop];
+      if (next.from) list[0] = { ...list[0], color: next.from };
+      if (next.to) list[list.length - 1] = { ...list[list.length - 1], color: next.to };
+      return { ...s, fill: { type: "linearGradient", angle: next.angle ?? s.fill.angle, stops: list } };
+    });
+  return (
+    <>
+      <RibbonNumber label="각도" value={angle} min={-360} max={360} suffix="°" onCommit={(a) => set({ angle: a })} />
+      <div className="bg-row">
+        <span>시작</span>
+        <ColorField value={firstStop.color} onCommit={(from) => set({ from })} />
+        <span>끝</span>
+        <ColorField value={lastStop.color} onCommit={(to) => set({ to })} />
+      </div>
+    </>
+  );
+}
+
+/** 그림자 세부: 위치·번짐·퍼짐·색·진하기 */
+function ShadowEditor({ shadow }: { shadow: Shadow }) {
+  const { hex, alpha } = splitColor(shadow.color);
+  const set = (next: Partial<Shadow>) => setStyles((s) => (s.shadow ? { ...s, shadow: { ...s.shadow, ...next } } : s));
+  return (
+    <>
+      <div className="fmt-grid">
+        <RibbonNumber label="가로" value={shadow.x} min={-500} max={500} suffix="px" onCommit={(x) => set({ x })} />
+        <RibbonNumber label="세로" value={shadow.y} min={-500} max={500} suffix="px" onCommit={(y) => set({ y })} />
+        <RibbonNumber label="번짐" value={shadow.blur} min={0} max={500} suffix="px" onCommit={(blur) => set({ blur })} />
+        <RibbonNumber label="퍼짐" value={shadow.spread} min={-500} max={500} suffix="px" onCommit={(spread) => set({ spread })} />
+      </div>
+      <div className="bg-row">
+        <span>색</span>
+        <ColorField value={hex} onCommit={(c) => set({ color: joinColor(c, alpha) })} />
+        <RibbonNumber label="진하기" value={Math.round(alpha * 100)} min={0} max={100} suffix="%" onCommit={(a) => set({ color: joinColor(hex, a / 100) })} />
+      </div>
+    </>
+  );
+}
+
+/** 선택 개체의 CSS 를 클립보드로 (웹으로 옮길 때) */
+function CopyCss({ els }: { els: Element[] }) {
+  const [done, setDone] = useState<"ok" | "fail" | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(cssRules(els));
+      setDone("ok");
+    } catch {
+      setDone("fail");
+    }
+    window.setTimeout(() => setDone(null), 2000);
+  };
+  return (
+    <fieldset className="bg-kinds">
+      <legend>코드</legend>
+      <div className="bg-row">
+        <button type="button" className="fmt-btn" onClick={() => void copy()}>
+          CSS 복사
+        </button>
+        <span className="bg-muted" role="status">
+          {done === "ok" ? "복사했어요" : done === "fail" ? "복사하지 못했어요" : ""}
+        </span>
+      </div>
+    </fieldset>
   );
 }
 
