@@ -195,6 +195,11 @@ pub enum Command {
         element_id: Id,
         lock: bool,
     },
+    /// 개체 잠금 켜기/끄기 (편집 화면에서 옮기기·크기 조절 막기).
+    SetLocked {
+        element_id: Id,
+        locked: bool,
+    },
     /// 고급 모드: 요소의 HTML id·클래스·CSS 교체.
     SetWebProps {
         element_id: Id,
@@ -619,6 +624,11 @@ impl Command {
                 let el = element_mut(doc, &element_id)?;
                 let old = std::mem::replace(&mut el.lock_aspect, lock);
                 SetLockAspect { element_id, lock: old }
+            }
+            SetLocked { element_id, locked } => {
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.locked, locked);
+                SetLocked { element_id, locked: old }
             }
             SetWebProps { element_id, web } => {
                 let web = crate::model::validate_web_props(web)?;

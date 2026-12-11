@@ -34,6 +34,7 @@ fn deck_with_image() -> (Presentation, MemoryAssets) {
         index: None,
         element: Element {
             lock_aspect: false,
+            locked: false,
             web: Default::default(),
             id: String::new(),
             frame: Frame {
@@ -49,6 +50,8 @@ fn deck_with_image() -> (Presentation, MemoryAssets) {
             content: Content::Image {
                 asset_id: "a1".into(),
                 alt: "로고".into(),
+                crop: Default::default(),
+                mask: None,
             },
             interactions: vec![],
             start_hidden: false,

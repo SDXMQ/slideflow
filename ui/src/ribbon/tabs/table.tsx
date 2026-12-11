@@ -13,13 +13,17 @@ import {
   Palette,
   Rows3,
   SquareDashed,
+  TableCellsMerge,
+  TableCellsSplit,
   Trash2,
   Type,
 } from "lucide-react";
-import { selectedObject, editTable, currentCell, tableOp, useSelectedObject, useTableEdit } from "../../editor/objects.ts";
+import { useState } from "react";
+import { selectedObject, editTable, currentCell, currentRange, tableOp, useSelectedObject, useTableEdit } from "../../editor/objects.ts";
+import { anchorsIn, mergeCells, splitCell, SPLIT_MAX } from "../../editor/tableSpans.ts";
 import { useEditor } from "../../editor/store.ts";
 import type { TableCell, TableContent, TextAlign } from "../../model.ts";
-import { ColorDropdown, RibbonButton, RibbonGroup, RibbonNumber, RibbonStack } from "../components.tsx";
+import { ColorDropdown, RibbonButton, RibbonDropdown, RibbonGroup, RibbonNumber, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
 /** 상황별 탭 "표": 표 하나를 고르면 보인다. 칸 명령은 편집 중인 칸(없으면 마지막 칸) 기준 */
@@ -27,6 +31,7 @@ function TableTab() {
   const el = useSelectedObject("table");
   const themeColors = useEditor((s) => s.doc?.theme.colors);
   useTableEdit((s) => s.cell);
+  useTableEdit((s) => s.rangeFrom);
   const editing = useTableEdit((s) => !!el && s.elementId === el.id);
   if (!el) return null;
   const t = el.content;
@@ -36,13 +41,21 @@ function TableTab() {
 
   const toggle = (k: "headerRow" | "bandedRows" | "firstColumn") => editTable((x) => (x[k] = !x[k]));
   const op = (o: Parameters<typeof tableOp>[1]) => editTable((x) => tableOp(x, o));
-  /** 현재 칸 (선택만 하고 편집 중이 아니면 모든 칸) */
+  /** 고른 칸들 (선택만 하고 편집 중이 아니면 모든 칸) */
   const cells = (x: TableContent): TableCell[] => {
     const editing = useTableEdit.getState().elementId === el.id;
-    return editing ? [x.rows[r].cells[c]] : x.rows.flatMap((row) => row.cells);
+    if (!editing) return x.rows.flatMap((row) => row.cells);
+    return anchorsIn(x, currentRange(x)).map((a) => x.rows[a.r].cells[a.c]);
   };
   const setCells = (fn: (cell: TableCell) => void) => editTable((x) => cells(x).forEach(fn));
-  const scope = editing ? "현재 칸" : "모든 칸";
+  const multi = editing && anchorsIn(t, currentRange(t)).length > 1;
+  const scope = editing ? (multi ? "고른 칸" : "현재 칸") : "모든 칸";
+  const span = cell && ((cell.colSpan ?? 1) > 1 || (cell.rowSpan ?? 1) > 1);
+  const merge = () =>
+    editTable((x) => {
+      const rect = currentRange(x);
+      if (mergeCells(x, rect)) useTableEdit.getState().setCell([rect.r0, rect.c0]);
+    });
 
   return (
     <>
@@ -87,6 +100,12 @@ function TableTab() {
           <RibbonButton icon={Trash2} label="열 삭제" disabled={t.columns.length < 2} onClick={() => op("delCol")} />
         </RibbonStack>
         <RibbonStack>
+          <RibbonButton icon={TableCellsMerge} label="셀 병합" disabled={!multi} title="고른 칸을 한 칸으로 합칩니다 (Shift+클릭이나 끌어서 여러 칸 고르기)" onClick={merge} />
+          <RibbonDropdown icon={TableCellsSplit} label="셀 분할" disabled={!editing}>
+            {(close) => <SplitForm cols={span ? (cell?.colSpan ?? 1) : 2} rows={span ? (cell?.rowSpan ?? 1) : 1} onSplit={(cols, rows) => (close(), editTable((x) => splitCell(x, [r, c], cols, rows)))} />}
+          </RibbonDropdown>
+        </RibbonStack>
+        <RibbonStack>
           <RibbonButton icon={Columns3} label="열 너비를 같게" onClick={() => editTable((x) => (x.columns = x.columns.map(() => 1)))} />
           <RibbonButton icon={Rows3} label="행 높이를 같게" onClick={() => editTable((x) => x.rows.forEach((row) => (row.height = 1)))} />
         </RibbonStack>
@@ -129,6 +148,21 @@ function TableTab() {
         />
       </RibbonGroup>
     </>
+  );
+}
+
+/** 셀 분할: 열 수·행 수 */
+function SplitForm({ cols: c0, rows: r0, onSplit }: { cols: number; rows: number; onSplit: (cols: number, rows: number) => void }) {
+  const [cols, setCols] = useState(c0);
+  const [rows, setRows] = useState(r0);
+  return (
+    <div className="tbl-split-form">
+      <RibbonNumber label="열 수" value={cols} min={1} max={SPLIT_MAX} onCommit={setCols} />
+      <RibbonNumber label="행 수" value={rows} min={1} max={SPLIT_MAX} onCommit={setRows} />
+      <button type="button" className="fmt-btn" disabled={cols * rows < 2 && c0 * r0 < 2} onClick={() => onSplit(cols, rows)}>
+        나누기
+      </button>
+    </div>
   );
 }
 

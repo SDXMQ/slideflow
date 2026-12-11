@@ -44,10 +44,15 @@ pub(crate) fn render_table(out: &mut String, t: &TableContent, theme: &Theme) {
         let _ = write!(out, "<col style=\"width:{}%\">", num(w / col_sum * 100.0));
     }
     out.push_str("</colgroup><tbody>");
+    let owner = t.covering();
     for (ri, row) in t.rows.iter().enumerate() {
         let header = t.header_row && ri == 0;
         let _ = write!(out, "<tr style=\"height:{}%\">", num(row.height / row_sum * 100.0));
         for (ci, cell) in row.cells.iter().enumerate() {
+            if owner[ri][ci] != (ri, ci) {
+                continue; // 병합으로 가려진 칸
+            }
+            let (cs, rs) = covered_span(&owner, ri, ci);
             let tag = if header { "th" } else { "td" };
             let mut css = format!("text-align:{};", align_css(cell.align));
             let banded = t.banded_rows && !header && (ri - usize::from(t.header_row)) % 2 == 0;
@@ -70,15 +75,29 @@ pub(crate) fn render_table(out: &mut String, t: &TableContent, theme: &Theme) {
             if cell.italic {
                 css.push_str("font-style:italic;");
             }
+            let mut span = String::new();
+            if cs > 1 {
+                let _ = write!(span, " colspan=\"{cs}\"");
+            }
+            if rs > 1 {
+                let _ = write!(span, " rowspan=\"{rs}\"");
+            }
             let _ = write!(
                 out,
-                "<{tag} data-cell=\"{ri},{ci}\" style=\"{css}\">{}</{tag}>",
+                "<{tag} data-cell=\"{ri},{ci}\"{span} style=\"{css}\">{}</{tag}>",
                 text_lines(&cell.text)
             );
         }
         out.push_str("</tr>");
     }
     out.push_str("</tbody></table>");
+}
+
+/// [`TableContent::covering`] 결과에서 (r, c) 칸이 실제로 차지하는 (열 수, 행 수).
+fn covered_span(owner: &[Vec<(usize, usize)>], r: usize, c: usize) -> (usize, usize) {
+    let cs = owner[r][c..].iter().take_while(|o| **o == (r, c)).count().max(1);
+    let rs = owner[r..].iter().take_while(|row| row[c] == (r, c)).count().max(1);
+    (cs, rs)
 }
 
 /// 수식: 브라우저가 그리는 MathML. 런타임 JS 없음.

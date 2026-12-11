@@ -1,17 +1,11 @@
 import { scopeStylesheet } from "../editor/web.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Clipboard, Copy, Group, Scissors, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
-import {
-  copySelection,
-  cutSelection,
-  deleteSelection,
-  expandToGroups,
-  groupSelection,
-  paste,
-  selectionHasGroup,
-  ungroupSelection,
-} from "../editor/actions.ts";
-import { ContextMenu, type ContextMenuState } from "../shell/ContextMenu.tsx";
+import { Lock } from "lucide-react";
+import { expandToGroups } from "../editor/actions.ts";
+import { ContextMenu } from "../shell/ContextMenu.tsx";
+import { objectMenu, slideMenu, useCanvasMenu } from "./contextMenus.tsx";
+import { CanvasDialogs } from "./CanvasDialogs.tsx";
+import { useCrop } from "../editor/picture.ts";
 import { editor, useEditor } from "../editor/store.ts";
 import { findSlide, type Frame, type Id } from "../model.ts";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage/constants.ts";
@@ -69,7 +63,10 @@ export function Canvas() {
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const menu = useCanvasMenu((m) => m.menu);
+  const openMenu = useCanvasMenu((m) => m.open);
+  const closeMenu = useCanvasMenu((m) => m.close);
+  const cropId = useCrop((c) => c.elementId);
   const rafRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -240,6 +237,7 @@ export function Canvas() {
         setMarquee(r);
         const hit = (slide?.elements ?? [])
           .filter((el) => {
+            if (el.locked) return false;
             const b = boundsOf([el.frame]);
             return b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
           })
@@ -301,11 +299,15 @@ export function Canvas() {
     if (s.editingTextId) s.setEditingText(null);
     const p = toStage(e.clientX, e.clientY);
     const start: Record<Id, Frame> = {};
+    // 잠긴 개체는 끌어도 움직이지 않는다
+    const locked = new Set(slide?.elements.filter((el) => el.locked).map((el) => el.id));
+    const movable = sel.filter((sid) => !locked.has(sid));
+    if (!movable.length) return;
     // 오토 레이아웃: 선택한 프레임 안의 개체는 프레임을 따라 움직인다 (스냅·커밋 대상은 바깥 개체만)
     const tree = layoutTree(slide);
     const carry = new Set<Id>();
-    sel.forEach((sid) => descendants(tree, sid).forEach((c) => carry.add(c)));
-    sel.forEach((sid) => !carry.has(sid) && frames[sid] && (start[sid] = frames[sid]));
+    movable.forEach((sid) => descendants(tree, sid).forEach((c) => carry.add(c)));
+    movable.forEach((sid) => !carry.has(sid) && frames[sid] && (start[sid] = frames[sid]));
     carry.forEach((c) => frames[c] && (start[c] = frames[c]));
     const ids = Object.keys(start).filter((x) => !carry.has(x));
     dragRef.current = { kind: "move", ids, carry: [...carry], start, px: p.x, py: p.y, moved: false };
@@ -350,6 +352,7 @@ export function Canvas() {
   const single = selection.length === 1 ? selection[0] : null;
   const selFrames = selection.map((id) => frames[id]).filter(Boolean);
   const groupBox = selection.length > 1 && selFrames.length ? boundsOf(selFrames) : null;
+  const groupLocked = !!slide?.elements.some((el) => el.locked && selection.includes(el.id));
   const handleSize = 9 / scale;
 
   const contentStyle: CSSProperties = {
@@ -369,6 +372,11 @@ export function Canvas() {
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onContextMenu={(e) => {
+        if (tool !== "select" || editingTextId) return;
+        e.preventDefault();
+        openMenu({ x: e.clientX, y: e.clientY, items: slideMenu() });
+      }}
       data-tool={tool}
     >
       {runtimeCss && <style>{runtimeCss}</style>}
@@ -386,7 +394,7 @@ export function Canvas() {
               return (
                 <div
                   key={el.id}
-                  className={`hitbox${isSel ? " is-selected" : ""}`}
+                  className={`hitbox${isSel ? " is-selected" : ""}${el.locked ? " is-locked" : ""}`}
                   style={frameStyle(f)}
                   onPointerDown={(e) => startMove(e, el.id)}
                   onContextMenu={(e) => {
@@ -394,32 +402,23 @@ export function Canvas() {
                     e.stopPropagation();
                     const s = editor();
                     if (!s.selection.includes(el.id)) s.setSelection(expandToGroups(slide, [el.id]));
-                    const n = editor().selection.length;
-                    setMenu({
-                      x: e.clientX,
-                      y: e.clientY,
-                      items: [
-                        { label: "잘라내기", icon: Scissors, hint: "Ctrl+X", onClick: cutSelection },
-                        { label: "복사", icon: Copy, hint: "Ctrl+C", onClick: copySelection },
-                        { label: "붙여넣기", icon: Clipboard, hint: "Ctrl+V", onClick: () => paste(), disabled: !s.clipboard.length },
-                        { label: "삭제", icon: Trash2, hint: "Del", onClick: deleteSelection },
-                        { label: "", separator: true },
-                        { label: "그룹", icon: Group, hint: "Ctrl+G", onClick: groupSelection, disabled: n < 2 },
-                        { label: "그룹 해제", icon: Ungroup, hint: "Ctrl+Shift+G", onClick: ungroupSelection, disabled: !selectionHasGroup() },
-                        { label: "", separator: true },
-                        { label: "개체 서식", icon: SlidersHorizontal, onClick: () => editor().rightPane !== "format" && editor().toggleRightPane("format") },
-                      ],
-                    });
+                    openMenu({ x: e.clientX, y: e.clientY, items: objectMenu(el) });
                   }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     if (el.content.type === "text") editor().setEditingText(el.id);
+                    else if (el.content.type === "image") !el.locked && useCrop.getState().start(el.id);
                     else if (el.content.type === "table") startTableEditAt(el.id, toStage(e.clientX, e.clientY));
                     else openObjectPane(el.content.type);
                   }}
                 >
                   {isSel && <div className="sel-outline" style={{ borderWidth: 1.5 / scale }} />}
-                  {single === el.id && editingTextId !== el.id && (
+                  {isSel && el.locked && (
+                    <div className="lock-badge" title="잠긴 개체 (우클릭 메뉴에서 잠금 해제)" style={{ transform: `scale(${1 / scale})` }}>
+                      <Lock size={12} />
+                    </div>
+                  )}
+                  {single === el.id && editingTextId !== el.id && !el.locked && cropId !== el.id && (
                     <>
                       {HANDLES.map((h) => (
                         <div
@@ -450,6 +449,7 @@ export function Canvas() {
             {groupBox && (
               <div className="group-box" style={{ ...frameStyle({ ...groupBox, rotation: 0 }), borderWidth: 1 / scale }}>
                 {!editingTextId &&
+                  !groupLocked &&
                   HANDLES.map((h) => (
                     <div
                       key={`${h.dx}${h.dy}`}
@@ -486,7 +486,8 @@ export function Canvas() {
           ))}
         </div>
       </div>
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu {...menu} onClose={closeMenu} />}
+      <CanvasDialogs />
     </div>
   );
 }

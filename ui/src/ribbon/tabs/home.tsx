@@ -59,7 +59,7 @@ import {
   updateSelectedText,
 } from "../../editor/actions.ts";
 import { registerFont } from "../../design/fonts.ts";
-import { buildLayout, layoutChoices, slideFor, type LayoutPreset } from "../../editor/layouts.ts";
+import { applyLayout, layoutChoices, slideFor, type LayoutPreset } from "../../editor/layouts.ts";
 import { shapeTool } from "../../editor/insert.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
 import { clone, type Command, type Element, type Run, type Style, type TextAlign } from "../../model.ts";
@@ -149,25 +149,6 @@ function LayoutMenu({ onPick }: { onPick: (id: string) => void }) {
       ))}
     </div>
   );
-}
-
-/** 현재 슬라이드의 텍스트 상자들을 레이아웃 자리로 옮기고, 모자라면 자리 표시 상자를 더한다 */
-async function applyLayout(id: string) {
-  const s = editor();
-  const doc = s.doc;
-  const slide = doc?.slides.find((x) => x.id === s.currentSlideId);
-  if (!doc || !slide) return;
-  if (doc.layouts?.some((l) => l.id === id)) {
-    await s.apply({ type: "applyLayout", slideId: slide.id, layoutId: id });
-    return;
-  }
-  const target = buildLayout(id, doc.meta.size);
-  const texts = slide.elements.filter((e) => e.content.type === "text");
-  const frames: [string, Element["frame"]][] = [];
-  const inserts = target.elements.slice(texts.length).map((element) => ({ type: "insertElement", slideId: slide.id, element }));
-  target.elements.forEach((t, i) => texts[i] && frames.push([texts[i].id, t.frame]));
-  const cmds = [...(frames.length ? [{ type: "setFrames", frames }] : []), ...inserts];
-  if (cmds.length) await s.apply({ type: "batch", commands: cmds });
 }
 
 // ---------- 서식 복사 ----------

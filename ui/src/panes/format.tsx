@@ -471,6 +471,14 @@ function SizeAndProps({ els, advanced }: { els: Element[]; advanced: boolean }) 
   const box = multi ? { ...boundsOf(els.map((e) => e.frame)), rotation: 0 } : els[0].frame;
   const anchor = els[0].anchor ?? { x: "center", y: "middle" };
   const locked = els.every((e) => e.lockAspect);
+  /** 잠긴 개체가 하나라도 있으면 위치·크기를 바꾸지 않는다 (PowerPoint 잠금) */
+  const objLocked = els.some((e) => e.locked);
+  /** 현재 크기를 기준으로 p% 로 늘리거나 줄인다 (비율 고정이면 두 방향 함께) */
+  const scaleBy = (axis: "w" | "h", p: number) => {
+    const k = p / 100;
+    if (locked) return setBox({ w: box.w * k, h: box.h * k });
+    return setBox(axis === "w" ? { w: box.w * k } : { h: box.h * k });
+  };
 
   /** 묶음 상자를 next 로 옮기고 늘린다 (요소 하나면 frame 그대로) */
   const setBox = (next: Partial<Frame>) => {
@@ -489,10 +497,17 @@ function SizeAndProps({ els, advanced }: { els: Element[]; advanced: boolean }) 
       <ShapeSection els={els} />
       <Section title={multi ? `크기 (${els.length}개 묶음)` : "크기"}>
         <div className="fmt-grid">
-          <RibbonNumber label="높이" value={round(box.h)} min={1} onCommit={setH} />
-          <RibbonNumber label="너비" value={round(box.w)} min={1} onCommit={setW} />
+          <RibbonNumber label="높이" value={round(box.h)} min={1} onCommit={setH} disabled={objLocked} />
+          <RibbonNumber label="너비" value={round(box.w)} min={1} onCommit={setW} disabled={objLocked} />
         </div>
-        {!multi && <RibbonNumber label="회전" value={round(box.rotation)} min={-360} max={360} suffix="°" onCommit={(rotation) => setBox({ rotation })} />}
+        {!multi && (
+          <RibbonNumber label="회전" value={round(box.rotation)} min={-360} max={360} suffix="°" onCommit={(rotation) => setBox({ rotation })} disabled={objLocked} />
+        )}
+        <span className="bg-muted">크기 조절 (지금 크기 기준)</span>
+        <div className="fmt-grid" key={`${round(box.w)}x${round(box.h)}`}>
+          <RibbonNumber label="높이 %" value={100} min={1} max={1000} suffix="%" onCommit={(p) => scaleBy("h", p)} disabled={objLocked} />
+          <RibbonNumber label="너비 %" value={100} min={1} max={1000} suffix="%" onCommit={(p) => scaleBy("w", p)} disabled={objLocked} />
+        </div>
         <label>
           <input
             type="checkbox"
@@ -501,12 +516,20 @@ function SizeAndProps({ els, advanced }: { els: Element[]; advanced: boolean }) 
           />
           가로 세로 비율 고정
         </label>
+        <label title="잠긴 개체는 끌기·방향키·크기 조절로 바뀌지 않습니다">
+          <input
+            type="checkbox"
+            checked={els.every((e) => e.locked)}
+            onChange={(e) => applyToSelection((el) => ({ type: "setLocked", elementId: el.id, locked: e.target.checked }) as Command)}
+          />
+          개체 잠금 (이동·크기 조절 막기)
+        </label>
       </Section>
 
       <Section title="위치">
         <div className="fmt-grid">
-          <RibbonNumber label="가로" value={round(box.x)} onCommit={(x) => setBox({ x })} />
-          <RibbonNumber label="세로" value={round(box.y)} onCommit={(y) => setBox({ y })} />
+          <RibbonNumber label="가로" value={round(box.x)} onCommit={(x) => setBox({ x })} disabled={objLocked} />
+          <RibbonNumber label="세로" value={round(box.y)} onCommit={(y) => setBox({ y })} disabled={objLocked} />
         </div>
         <span className="bg-muted">기준: 슬라이드 왼쪽 위 (px)</span>
         <div className="bg-row">

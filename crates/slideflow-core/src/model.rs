@@ -290,6 +290,39 @@ fn default_true() -> bool {
     true
 }
 
+/// 그림 자르기. 원본 그림 너비·높이에 대한 비율로, 각 변에서 잘라 낼 만큼이다.
+/// 음수면 그 변 바깥에 빈 곳을 둔다 (맞춤). 보이는 부분 = `1 - left - right` × `1 - top - bottom`.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageCrop {
+    #[serde(default)]
+    pub left: f32,
+    #[serde(default)]
+    pub top: f32,
+    #[serde(default)]
+    pub right: f32,
+    #[serde(default)]
+    pub bottom: f32,
+}
+
+impl ImageCrop {
+    pub fn is_none(&self) -> bool {
+        self.left == 0.0 && self.top == 0.0 && self.right == 0.0 && self.bottom == 0.0
+    }
+
+    /// 쓸 수 있는 값으로 정리한 (left, top, 보이는 너비 비율, 보이는 높이 비율).
+    /// 자르지 않았거나 값이 망가졌으면 None.
+    pub fn visible(&self) -> Option<(f32, f32, f32, f32)> {
+        let f = |v: f32| if v.is_finite() { v.clamp(-4.0, 0.98) } else { 0.0 };
+        let (l, t, r, b) = (f(self.left), f(self.top), f(self.right), f(self.bottom));
+        let (vw, vh) = (1.0 - l - r, 1.0 - t - b);
+        if (l == 0.0 && t == 0.0 && r == 0.0 && b == 0.0) || vw < 0.02 || vh < 0.02 {
+            return None;
+        }
+        Some((l, t, vw, vh))
+    }
+}
+
 fn is_true(b: &bool) -> bool {
     *b
 }
@@ -392,6 +425,9 @@ pub struct Element {
     /// 가로세로 비율 고정: 크기를 바꿀 때 비율을 지킨다 (편집 화면 동작만 바꾼다).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lock_aspect: bool,
+    /// 개체 잠금: 편집 화면에서 끌어 옮기기·크기 조절·회전을 막는다 (내보낸 결과는 같다).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// 고급 모드: HTML id·클래스·요소 CSS. 내보낸 웹에 그대로 쓰인다.
     #[serde(default, skip_serializing_if = "WebProps::is_empty")]
     pub web: WebProps,
@@ -1195,6 +1231,12 @@ pub enum Content {
         asset_id: Id,
         #[serde(default)]
         alt: String,
+        /// 자르기 (원본 그림 대비 비율). 모두 0 이면 자르지 않고 frame 을 덮도록 맞춘다.
+        #[serde(default, skip_serializing_if = "ImageCrop::is_none")]
+        crop: ImageCrop,
+        /// 도형에 맞춰 자르기: 이 도형 모양으로 그림을 오린다.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mask: Option<ShapeKind>,
     },
     /// 손그림(잉크). 점 좌표는 `0..view_width × 0..view_height` 공간이며, 내보낼 때
     /// SVG `viewBox` 로 쓰고 `preserveAspectRatio="none"` 으로 frame 에 늘린다.

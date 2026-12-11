@@ -63,6 +63,17 @@ pub struct TableCell {
     pub fill: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    /// 셀 병합: 이 칸이 오른쪽으로 차지하는 열 수 (0·1 = 병합 안 함).
+    /// 가려진 칸은 그대로 남아 있고 그리지만 않는다 ([`TableContent::covering`]).
+    #[serde(default, skip_serializing_if = "span_is_one")]
+    pub col_span: u32,
+    /// 셀 병합: 아래로 차지하는 행 수 (0·1 = 병합 안 함).
+    #[serde(default, skip_serializing_if = "span_is_one")]
+    pub row_span: u32,
+}
+
+fn span_is_one(v: &u32) -> bool {
+    *v <= 1
 }
 
 /// 표 크기 한도 (행·열 각각).
@@ -87,6 +98,48 @@ impl TableContent {
             text_color: None,
             border_color: None,
         }
+    }
+
+    /// 칸마다 그 칸을 그리는 칸 (row, col). 자기 자신이면 그리는 칸이고, 아니면 병합으로 가려진 칸이다.
+    /// 병합 범위는 표 안으로 자르고, 이미 가려진 칸의 병합은 무시한다 (위·왼쪽 칸이 먼저).
+    pub fn covering(&self) -> Vec<Vec<(usize, usize)>> {
+        let cols = self.columns.len();
+        let nr = self.rows.len();
+        let mut owner: Vec<Vec<Option<(usize, usize)>>> = vec![vec![None; cols]; nr];
+        for r in 0..nr {
+            for c in 0..cols {
+                if owner[r][c].is_some() {
+                    continue;
+                }
+                let (cs, rs) = self.span_at(r, c);
+                // 이미 다른 칸이 차지한 곳과 겹치면 그만큼 줄인다
+                let cs2 = owner[r][c..c + cs].iter().position(Option::is_some).unwrap_or(cs).max(1);
+                let rs2 = owner[r..r + rs]
+                    .iter()
+                    .position(|row| row[c..c + cs2].iter().any(Option::is_some))
+                    .unwrap_or(rs);
+                for row in owner.iter_mut().skip(r).take(rs2.max(1)) {
+                    for cell in row.iter_mut().skip(c).take(cs2) {
+                        *cell = Some((r, c));
+                    }
+                }
+            }
+        }
+        owner
+            .into_iter()
+            .enumerate()
+            .map(|(r, row)| row.into_iter().enumerate().map(|(c, o)| o.unwrap_or((r, c))).collect())
+            .collect()
+    }
+
+    /// (r, c) 칸의 병합 크기 (열 수, 행 수), 표 안으로 자른 값.
+    pub fn span_at(&self, r: usize, c: usize) -> (usize, usize) {
+        let Some(cell) = self.rows.get(r).and_then(|row| row.cells.get(c)) else {
+            return (1, 1);
+        };
+        let cs = (cell.col_span.max(1) as usize).min(self.columns.len().saturating_sub(c)).max(1);
+        let rs = (cell.row_span.max(1) as usize).min(self.rows.len().saturating_sub(r)).max(1);
+        (cs, rs)
     }
 
     /// 모든 행의 칸 수가 열 수와 같고 크기가 한도 안인지.

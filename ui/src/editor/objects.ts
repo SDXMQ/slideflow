@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { clone, findSlide, type ChartContent, type Content, type DiagramContent, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
 import { insertElement, newElement } from "./actions.ts";
 import { centered, stageSize } from "./insert.ts";
+import { deleteCol, deleteRow, insertCol, insertRow, ownerOf, rangeRect, type CellRect } from "./tableSpans.ts";
 import { editor, selectedElements, useEditor } from "./store.ts";
 
 /**
@@ -63,10 +64,14 @@ export function findElement(id: Id): Element | undefined {
 interface TableEditState {
   elementId: Id | null;
   cell: [number, number];
+  /** 여러 칸 고르기의 시작 칸 (Shift+클릭·끌기). 없으면 현재 칸 하나 */
+  rangeFrom: [number, number] | null;
   /** 편집 중 글자 (행×열). 끝낼 때·리본 명령 때 코어에 커밋 */
   texts: string[][] | null;
   start: (id: Id, cell?: [number, number]) => void;
   setCell: (cell: [number, number]) => void;
+  /** from 부터 to 까지 여러 칸 고르기 (to 가 현재 칸이 된다) */
+  setRange: (from: [number, number] | null, to: [number, number]) => void;
   setText: (r: number, c: number, text: string) => void;
   stop: () => Promise<void>;
 }
@@ -76,13 +81,20 @@ const textsOf = (t: TableContent) => t.rows.map((r) => r.cells.map((c) => c.text
 export const useTableEdit = create<TableEditState>()((set, get) => ({
   elementId: null,
   cell: [0, 0],
+  rangeFrom: null,
   texts: null,
   start: (elementId, cell = [0, 0]) => {
     const el = findElement(elementId);
     if (el?.content.type !== "table") return;
-    set({ elementId, cell, texts: textsOf(el.content) });
+    set({
+      elementId,
+      cell: ownerOf(el.content, cell),
+      rangeFrom: null,
+      texts: textsOf(el.content),
+    });
   },
-  setCell: (cell) => set({ cell }),
+  setCell: (cell) => set({ cell, rangeFrom: null }),
+  setRange: (rangeFrom, cell) => set({ rangeFrom, cell }),
   setText: (r, c, text) =>
     set((s) => {
       if (!s.texts) return {};
@@ -94,7 +106,7 @@ export const useTableEdit = create<TableEditState>()((set, get) => ({
     const id = get().elementId;
     if (!id) return;
     await editTable(() => {}, id);
-    set({ elementId: null, texts: null });
+    set({ elementId: null, texts: null, rangeFrom: null });
   },
 }));
 
@@ -117,7 +129,10 @@ export function newTable(rows: number, cols: number): ContentOf<"table"> {
   return {
     type: "table",
     columns: Array(cols).fill(1),
-    rows: Array.from({ length: rows }, () => ({ height: 1, cells: Array.from({ length: cols }, emptyCell) })),
+    rows: Array.from({ length: rows }, () => ({
+      height: 1,
+      cells: Array.from({ length: cols }, emptyCell),
+    })),
     headerRow: true,
     bandedRows: true,
     firstColumn: false,
@@ -128,37 +143,43 @@ export function newTable(rows: number, cols: number): ContentOf<"table"> {
 /** 현재 표 칸 (편집 중이면 그 칸, 아니면 마지막으로 고른 칸을 표 크기 안으로) */
 export function currentCell(t: TableContent): [number, number] {
   const [r, c] = useTableEdit.getState().cell;
-  return [Math.min(r, t.rows.length - 1), Math.min(c, t.columns.length - 1)];
+  return ownerOf(t, [Math.max(0, Math.min(r, t.rows.length - 1)), Math.max(0, Math.min(c, t.columns.length - 1))]);
 }
 
-/** 행·열 삽입/삭제. 표 하나가 남도록 마지막 행·열은 지우지 않는다 */
+/** 고른 칸들의 사각형 (병합 칸이 다 들어가게 넓힘). 여러 칸을 고르지 않았으면 현재 칸 */
+export function currentRange(t: TableContent): CellRect {
+  const st = useTableEdit.getState();
+  const cur = currentCell(t);
+  const from = st.rangeFrom ? ownerOf(t, [Math.min(st.rangeFrom[0], t.rows.length - 1), Math.min(st.rangeFrom[1], t.columns.length - 1)]) : cur;
+  return rangeRect(t, from, cur);
+}
+
+/** 행·열 삽입/삭제. 표 하나가 남도록 마지막 행·열은 지우지 않는다. 병합 칸은 모양을 지킨다 */
 export function tableOp(t: TableContent, op: "rowAbove" | "rowBelow" | "colLeft" | "colRight" | "delRow" | "delCol") {
+  const rect = currentRange(t);
   const [r, c] = currentCell(t);
-  const cols = t.columns.length;
   switch (op) {
     case "rowAbove":
     case "rowBelow": {
-      const at = op === "rowAbove" ? r : r + 1;
-      t.rows.splice(at, 0, { height: t.rows[r].height, cells: Array.from({ length: cols }, emptyCell) });
+      const at = op === "rowAbove" ? rect.r0 : rect.r1 + 1;
+      insertRow(t, at, t.rows[Math.min(at, t.rows.length - 1)].height, emptyCell);
       useTableEdit.getState().setCell([at, c]);
       break;
     }
     case "colLeft":
     case "colRight": {
-      const at = op === "colLeft" ? c : c + 1;
-      t.columns.splice(at, 0, t.columns[c]);
-      t.rows.forEach((row) => row.cells.splice(at, 0, emptyCell()));
+      const at = op === "colLeft" ? rect.c0 : rect.c1 + 1;
+      insertCol(t, at, t.columns[Math.min(at, t.columns.length - 1)], emptyCell);
       useTableEdit.getState().setCell([r, at]);
       break;
     }
     case "delRow":
-      if (t.rows.length > 1) t.rows.splice(r, 1);
+      for (let i = Math.min(rect.r1, t.rows.length - 1); i >= rect.r0 && t.rows.length > 1; i--) deleteRow(t, i);
+      useTableEdit.getState().setCell([Math.min(rect.r0, t.rows.length - 1), c]);
       break;
     case "delCol":
-      if (cols > 1) {
-        t.columns.splice(c, 1);
-        t.rows.forEach((row) => row.cells.splice(c, 1));
-      }
+      for (let i = Math.min(rect.c1, t.columns.length - 1); i >= rect.c0 && t.columns.length > 1; i--) deleteCol(t, i);
+      useTableEdit.getState().setCell([r, Math.min(rect.c0, t.columns.length - 1)]);
       break;
   }
 }
@@ -284,7 +305,10 @@ export function useObjectDraft<T extends Content["type"]>(type: T) {
 
 // ---------- 다이어그램 ----------
 
-export const DIAGRAM_LAYOUTS: { layout: DiagramContent["layout"]; name: string }[] = [
+export const DIAGRAM_LAYOUTS: {
+  layout: DiagramContent["layout"];
+  name: string;
+}[] = [
   { layout: "process", name: "프로세스" },
   { layout: "chevron", name: "단계 (갈매기형)" },
   { layout: "cycle", name: "주기" },
@@ -334,7 +358,12 @@ export function sampleDiagram(layout: DiagramContent["layout"]): ContentOf<"diag
     ["개발", 0],
     ["출시", 0],
   ];
-  return { type: "diagram", layout, palette: "accent", items: items.map(([text, level]) => ({ text, level })) };
+  return {
+    type: "diagram",
+    layout,
+    palette: "accent",
+    items: items.map(([text, level]) => ({ text, level })),
+  };
 }
 
 export async function insertDiagram(layout: DiagramContent["layout"]) {
@@ -353,7 +382,10 @@ export function outlineToDiagram(text: string): DiagramContent["items"] {
     .map((line) => {
       const m = /^[\t ]*/.exec(line)?.[0] ?? "";
       const level = [...m].reduce((n, ch) => n + (ch === "\t" ? 1 : 0.5), 0);
-      return { text: line.slice(m.length).trim(), level: Math.min(6, Math.floor(level)) };
+      return {
+        text: line.slice(m.length).trim(),
+        level: Math.min(6, Math.floor(level)),
+      };
     })
     .filter((i) => i.text !== "");
 }
@@ -361,13 +393,21 @@ export function outlineToDiagram(text: string): DiagramContent["items"] {
 // ---------- 수식 ----------
 
 export async function insertEquation(latex = "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}") {
-  const content: ContentOf<"equation"> = { type: "equation", latex, fontSize: 56, align: "center" };
+  const content: ContentOf<"equation"> = {
+    type: "equation",
+    latex,
+    fontSize: 56,
+    align: "center",
+  };
   const id = await insertElement(newElement(content, centered(900, 220)));
   if (id) openObjectPane("equation");
 }
 
 /** 수식 창 서식 단추: [이름, 넣을 LaTeX, 커서를 둘 위치(넣은 글 안 오프셋, 없으면 끝)] */
-export const EQUATION_SNIPPETS: { group: string; items: [string, string, number?][] }[] = [
+export const EQUATION_SNIPPETS: {
+  group: string;
+  items: [string, string, number?][];
+}[] = [
   {
     group: "구조",
     items: [

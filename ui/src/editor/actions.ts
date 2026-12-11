@@ -131,7 +131,8 @@ const nudgeBase = new Map<Id, Frame>();
 let nudgesInFlight = 0;
 
 export async function nudgeSelection(dx: number, dy: number) {
-  const els = selectedElements();
+  // 잠긴 개체는 방향키로도 움직이지 않는다
+  const els = selectedElements().filter((e) => !e.locked);
   if (!els.length) return;
   const frames = els.map((e): [Id, Frame] => {
     const f = nudgeBase.get(e.id) ?? e.frame;

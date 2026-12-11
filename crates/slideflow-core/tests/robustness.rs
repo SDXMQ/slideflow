@@ -12,6 +12,7 @@ use slideflow_core::{Command, Editor, MemoryAssets, Presentation, assets};
 fn el(content: Content) -> Element {
     Element {
         lock_aspect: false,
+        locked: false,
         web: Default::default(),
         id: String::new(),
         frame: Frame {

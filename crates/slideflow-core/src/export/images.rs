@@ -75,8 +75,10 @@ fn display_boxes(doc: &Presentation) -> BTreeMap<Id, (f32, f32)> {
             add(asset_id, stage.0, stage.1);
         }
         for el in &s.elements {
-            if let Content::Image { asset_id, .. } = &el.content {
-                add(asset_id, el.frame.w, el.frame.h);
+            if let Content::Image { asset_id, crop, .. } = &el.content {
+                // 자른 그림은 보이는 부분만큼 frame 을 채우므로 원본은 그만큼 크게 그려진다
+                let (vw, vh) = crop.visible().map_or((1.0, 1.0), |(_, _, vw, vh)| (vw.min(1.0), vh.min(1.0)));
+                add(asset_id, el.frame.w / vw, el.frame.h / vh);
             }
             if let Fill::Image { asset_id, .. } = &el.style.fill {
                 add(asset_id, el.frame.w, el.frame.h);
@@ -143,6 +145,7 @@ mod tests {
         );
         doc.slides[0].elements.push(Element {
             lock_aspect: false,
+            locked: false,
             web: Default::default(),
             id: "e1".into(),
             frame: Frame {
@@ -158,6 +161,8 @@ mod tests {
             content: Content::Image {
                 asset_id: a.id.clone(),
                 alt: String::new(),
+                crop: Default::default(),
+                mask: None,
             },
             interactions: vec![],
             start_hidden: false,

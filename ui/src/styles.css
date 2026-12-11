@@ -3888,4 +3888,87 @@ body.format-painter .canvas-viewport {
 }
 .autosave-state {
   min-width: 1.5em;
+
+/* ---------- 개체 편집 기본기: 표 칸 고르기·셀 분할 ---------- */
+.tbl-cell.is-range {
+  box-shadow: inset 0 0 0 9999px rgb(79 70 229 / 0.16);
+}
+.tbl-split-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  min-width: 150px;
+}
+
+/* ---------- 그림 자르기 ---------- */
+.crop-edit {
+  box-sizing: border-box;
+}
+.crop-ghost {
+  opacity: 0.35;
+  cursor: move;
+  user-select: none;
+}
+.crop-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: 1px solid var(--sel);
+  cursor: move;
+}
+.crop-window img {
+  pointer-events: none;
+  user-select: none;
+}
+.crop-handle {
+  position: absolute;
+  box-sizing: border-box;
+  background: #111;
+  border: 0 solid #111;
+  z-index: 1;
+}
+.crop-handle.is-corner {
+  background: transparent;
+}
+.crop-handle.is-corner[data-dx="-1"] {
+  border-right-width: 0 !important;
+}
+.crop-handle.is-corner[data-dx="1"] {
+  border-left-width: 0 !important;
+}
+.crop-handle.is-corner[data-dy="-1"] {
+  border-bottom-width: 0 !important;
+}
+.crop-handle.is-corner[data-dy="1"] {
+  border-top-width: 0 !important;
+}
+
+/* ---------- 개체 잠금 ---------- */
+.hitbox.is-locked {
+  cursor: default;
+}
+.lock-badge {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  transform-origin: top right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--popover-bg);
+  border: 1px solid var(--sel);
+  color: var(--sel);
+  pointer-events: none;
+}
+
+/* ---------- 우클릭 하위 메뉴 ---------- */
+.cm-sub.is-open > .menu-item {
+  background: var(--hover);
+}
+.cm-sub-menu {
+  z-index: 1001;
 }

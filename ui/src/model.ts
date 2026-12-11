@@ -179,6 +179,8 @@ export interface Element {
   placeholder?: Placeholder;
   /** 가로세로 비율 고정 (크기 조절 때 비율 유지) */
   lockAspect?: boolean;
+  /** 개체 잠금: 캔버스에서 옮기기·크기 조절·회전 막기 */
+  locked?: boolean;
   /** 고급 모드: HTML id·클래스·요소 CSS */
   web?: WebProps;
 }
@@ -257,6 +259,14 @@ export type Fill =
   | { type: "linearGradient"; angle: number; stops: GradientStop[] }
   /** 그림 채우기 (도형·텍스트 상자) */
   | { type: "image"; assetId: Id; fit?: ImageFit };
+
+/** 그림 자르기: 원본 너비·높이에 대한 비율로 각 변에서 잘라 낼 만큼 (음수 = 바깥 빈 곳) */
+export interface ImageCrop {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 
 /** 그림 채우기 맞춤: 잘라서 채우기 / 전체 보이기 / 늘이기 */
 export type ImageFit = "cover" | "contain" | "stretch";
@@ -382,7 +392,7 @@ export type Content =
   | ({ type: "text" } & TextContent)
   /** adjust: 도형별 조절값 (곡률·화살촉 등, 비면 기본값) */
   | { type: "shape"; shape: ShapeKind; adjust?: number[]; flipH?: boolean; flipV?: boolean }
-  | { type: "image"; assetId: Id; alt: string }
+  | { type: "image"; assetId: Id; alt: string; crop?: ImageCrop; mask?: ShapeKind }
   | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] }
   /** 선 아이콘 (24x24 viewBox, 허용된 SVG 도형만) */
   | { type: "icon"; name: string; nodes: SvgNode[]; color: Color; strokeWidth: number }
@@ -461,6 +471,10 @@ export interface ChartContent {
 export interface TableCell {
   /** 일반 텍스트 (\n 줄바꿈) */
   text: string;
+  /** 셀 병합: 오른쪽으로 차지하는 열 수 (없거나 1 = 병합 안 함) */
+  colSpan?: number;
+  /** 셀 병합: 아래로 차지하는 행 수 */
+  rowSpan?: number;
   bold?: boolean;
   italic?: boolean;
   align: TextAlign;
@@ -617,6 +631,7 @@ export type Command =
   | { type: "setSlideLayout"; slideId: Id; layout?: Id | null; hideMaster: boolean }
   | { type: "applyLayout"; slideId: Id; layoutId: Id }
   | { type: "setLockAspect"; elementId: Id; lock: boolean }
+  | { type: "setLocked"; elementId: Id; locked: boolean }
   | { type: "setWebProps"; elementId: Id; web: WebProps }
   | { type: "setStylesheet"; stylesheet: string }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */

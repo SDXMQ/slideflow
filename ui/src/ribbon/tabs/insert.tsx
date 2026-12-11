@@ -73,7 +73,7 @@ function LayoutThumb({ boxes }: { boxes: ReturnType<typeof layoutChoices>[number
   );
 }
 
-function LinkForm({ initial, onDone }: { initial: string; onDone: () => void }) {
+export function LinkForm({ initial, onDone }: { initial: string; onDone: () => void }) {
   const [value, setValue] = useState(initial);
   const [err, setErr] = useState<string | null>(null);
   const submit = async () => {

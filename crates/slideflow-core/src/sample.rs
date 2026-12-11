@@ -71,6 +71,7 @@ pub fn demo() -> Presentation {
         slide.elements = vec![
             Element {
                 lock_aspect: false,
+                locked: false,
                 web: Default::default(),
                 id: ids[0].clone(),
                 frame: Frame {
@@ -104,6 +105,7 @@ pub fn demo() -> Presentation {
             },
             Element {
                 lock_aspect: false,
+                locked: false,
                 web: Default::default(),
                 id: ids[1].clone(),
                 frame: Frame {
@@ -140,6 +142,7 @@ pub fn demo() -> Presentation {
             },
             Element {
                 lock_aspect: false,
+                locked: false,
                 web: Default::default(),
                 id: ids[2].clone(),
                 frame: Frame {
@@ -166,6 +169,7 @@ pub fn demo() -> Presentation {
             },
             Element {
                 lock_aspect: false,
+                locked: false,
                 web: Default::default(),
                 id: ids[3].clone(),
                 frame: Frame {
@@ -207,6 +211,7 @@ pub fn demo() -> Presentation {
     slide2.elements = vec![
         Element {
             lock_aspect: false,
+            locked: false,
             web: Default::default(),
             id: ids[4].clone(),
             frame: Frame {
@@ -230,6 +235,7 @@ pub fn demo() -> Presentation {
         },
         Element {
             lock_aspect: false,
+            locked: false,
             web: Default::default(),
             id: ids[5].clone(),
             frame: Frame {

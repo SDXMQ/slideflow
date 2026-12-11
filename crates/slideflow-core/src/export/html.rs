@@ -591,15 +591,9 @@ fn render_element_in(
                 }
             }
         }
-        Content::Image { asset_id, alt } => {
+        Content::Image { asset_id, alt, crop, mask } => {
             if let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u))) {
-                let _ = write!(
-                    out,
-                    "<img alt=\"{}\" data-asset-id=\"{}\" src=\"{}\" style=\"width:100%;height:100%;object-fit:cover;border-radius:inherit\">",
-                    esc_attr(alt),
-                    esc_attr(&asset.id),
-                    esc_attr(&url)
-                );
+                render_image(out, el, asset, &url, alt, crop, *mask);
             }
         }
         Content::Ink {
@@ -722,6 +716,68 @@ fn flow_item_css(el: &Element, parent: &AutoLayout) -> String {
         let _ = write!(s, "transform:rotate({}deg);", num(f.rotation));
     }
     s
+}
+
+/// 그림: 자르기(원본 대비 비율)와 도형 모양 오리기.
+fn render_image(out: &mut String, el: &Element, asset: &Asset, url: &str, alt: &str, crop: &ImageCrop, mask: Option<ShapeKind>) {
+    let f = &el.frame;
+    let clip = mask.map(|k| super::shapes::clip_path(k, f.w, f.h)).filter(|(d, _)| !d.is_empty());
+    let clip_css = match &clip {
+        Some((d, true)) => format!(";clip-path:path(evenodd,'{d}')"),
+        Some((d, false)) => format!(";clip-path:path('{d}')"),
+        None => String::new(),
+    };
+    let img = |out: &mut String, style: &str| {
+        let _ = write!(
+            out,
+            "<img alt=\"{}\" data-asset-id=\"{}\" src=\"{}\" style=\"{style}\">",
+            esc_attr(alt),
+            esc_attr(&asset.id),
+            esc_attr(url)
+        );
+    };
+    match crop.visible() {
+        Some((l, t, vw, vh)) => {
+            let _ = write!(
+                out,
+                "<div class=\"sf-crop\" style=\"position:absolute;inset:0;overflow:hidden;border-radius:inherit{clip_css}\">"
+            );
+            img(
+                out,
+                &format!(
+                    "position:absolute;max-width:none;max-height:none;left:{}%;top:{}%;width:{}%;height:{}%;object-fit:fill",
+                    num(-l / vw * 100.0),
+                    num(-t / vh * 100.0),
+                    num(100.0 / vw),
+                    num(100.0 / vh)
+                ),
+            );
+            out.push_str("</div>");
+        }
+        None => img(
+            out,
+            &format!("width:100%;height:100%;object-fit:cover;border-radius:inherit{clip_css}"),
+        ),
+    }
+    // 오린 모양의 테두리
+    if let (Some((d, _)), Some(b)) = (&clip, &el.style.border) {
+        let dash = match b.style {
+            BorderStyle::Solid => String::new(),
+            BorderStyle::Dashed => format!(" stroke-dasharray=\"{0} {0}\"", num(b.width.max(0.5) * 3.0)),
+            BorderStyle::Dotted => format!(
+                " stroke-dasharray=\"0.01 {}\" stroke-linecap=\"round\"",
+                num(b.width.max(0.5) * 2.0)
+            ),
+        };
+        let _ = write!(
+            out,
+            "<svg class=\"sf-crop-line\" viewBox=\"0 0 {} {}\" width=\"100%\" height=\"100%\" preserveAspectRatio=\"none\" style=\"position:absolute;inset:0;overflow:visible;pointer-events:none\" aria-hidden=\"true\"><path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\"{dash}/></svg>",
+            num(f.w),
+            num(f.h),
+            color(&b.color),
+            num(b.width.max(0.0))
+        );
+    }
 }
 
 fn render_text(out: &mut String, t: &TextContent) {
@@ -1034,7 +1090,9 @@ fn render_fill_image(out: &mut String, doc: &Presentation, el: &Element, assets:
 
 fn style_css(css: &mut String, st: &Style, content: &Content) {
     // SVG 로 그리는 도형: 채우기·테두리·그림자는 SVG 쪽 (그림자는 drop-shadow)
-    let svg_shape = matches!(content, Content::Shape { shape, adjust, .. } if !super::shapes::css_drawn(*shape, adjust));
+    // 도형 모양으로 오린 그림도 같다: 사각 배경·테두리 대신 오린 모양을 따른다 (테두리는 SVG 로 덧그림)
+    let svg_shape = matches!(content, Content::Shape { shape, adjust, .. } if !super::shapes::css_drawn(*shape, adjust))
+        || matches!(content, Content::Image { mask: Some(_), .. });
     if !svg_shape {
         match &st.fill {
             Fill::None => {}
@@ -1524,6 +1582,7 @@ mod tests {
         let sid = doc.slides[0].id.clone();
         doc.slide_mut(&sid).unwrap().elements.push(Element {
             lock_aspect: false,
+            locked: false,
             web: Default::default(),
             id: "e1".into(),
             frame: Frame {

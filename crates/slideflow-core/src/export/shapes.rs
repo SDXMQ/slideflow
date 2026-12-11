@@ -1899,6 +1899,19 @@ pub fn current(kind: ShapeKind, adjust: &[f32]) -> Vec<f32> {
     v
 }
 
+/// 도형 바깥 모양 경로 (그림을 도형 모양으로 오릴 때). 채우는 부분만 합친다.
+/// (경로, evenodd 여부). 경로 글자는 숫자·공백·명령 글자뿐이라 CSS `path('…')` 에 그대로 넣어도 된다.
+pub fn clip_path(kind: ShapeKind, w: f32, h: f32) -> (String, bool) {
+    let g = geom(kind, w, h, &[]);
+    let parts: Vec<&Part> = g
+        .parts
+        .iter()
+        .filter(|p| matches!(p.kind, PartKind::Fill | PartKind::FillOnly | PartKind::Shade(_)))
+        .collect();
+    let d = parts.iter().map(|p| p.d.as_str()).collect::<Vec<_>>().join(" ");
+    (d, parts.iter().any(|p| p.evenodd))
+}
+
 /// 도형 SVG. el_id 는 그라디언트·패턴 id 에 쓴다. image 는 그림 채우기 (주소, 맞춤)
 pub fn render_svg(out: &mut String, el: &Element, image: Option<(&str, ImageFit)>) {
     let Content::Shape {
