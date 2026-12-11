@@ -28,6 +28,25 @@ export function saveMode(mode: UiMode) {
   }
 }
 
+export const MODE_ASK_KEY = "slideflow.askModeOnNew";
+
+/** 새 프레젠테이션을 만들 때 모드를 물을지 (기본: 묻는다. "다시 묻지 않기"를 고르면 끈다) */
+export function loadAskMode(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(MODE_ASK_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveAskMode(ask: boolean) {
+  try {
+    globalThis.localStorage?.setItem(MODE_ASK_KEY, ask ? "1" : "0");
+  } catch {
+    // 무시
+  }
+}
+
 /** 이 수준의 기능이 지금 모드에서 보이는지 */
 export function isVisibleIn(mode: UiMode, level?: UiLevel): boolean {
   return level !== "advanced" || mode === "advanced";

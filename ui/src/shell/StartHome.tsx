@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileCode, FileText, Search, Star, X } from "lucide-react";
 import { buildLayout } from "../editor/layouts.ts";
-import { newDocument, openRecent, recentFiles, removeRecent, setRecentPinned, type RecentFile } from "../editor/file.ts";
+import { openRecent, recentFiles, removeRecent, setRecentPinned, type RecentFile } from "../editor/file.ts";
 import { backgroundCss, ensureFontLinks, fontStack, THEMES } from "../design/themes.ts";
 import type { Theme } from "../model.ts";
+import { newPresentation } from "./ModePickDialog.tsx";
 
 /** 새로 만들기 서식: 빈 문서 + SlideFlow 테마. 모두 제목 슬라이드로 시작한다 */
 const TEMPLATES: { name: string; theme?: Theme }[] = [{ name: "새 프레젠테이션" }, ...THEMES.map((t) => ({ name: t.name ?? "테마", theme: t }))];
 
 async function createFrom(theme: Theme | undefined): Promise<boolean> {
-  return newDocument({ theme: theme && structuredClone(theme), elements: buildLayout("title").elements });
+  return newPresentation({ theme: theme && structuredClone(theme), elements: buildLayout("title").elements });
 }
 
 function TemplateThumb({ theme }: { theme?: Theme }) {

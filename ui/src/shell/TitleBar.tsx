@@ -3,7 +3,7 @@ import { useEditor } from "../editor/store.ts";
 import { saveDocument } from "../editor/file.ts";
 import { ModeSwitch } from "./ModeSwitch.tsx";
 
-/** 상단 제목 줄: 빠른 실행(저장/실행 취소/다시 실행/처음부터 쇼) + 문서 제목 + 쉬운/고급 모드 스위치 */
+/** 상단 제목 줄: 빠른 실행(저장/실행 취소/다시 실행/처음부터 쇼) + 문서 제목 + 지금 모드 표시 */
 export function TitleBar() {
   const title = useEditor((s) => s.doc?.meta.title ?? "SlideFlow");
   const status = useEditor((s) => s.status);

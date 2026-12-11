@@ -11,7 +11,7 @@ import { useEditor } from "./store.ts";
  * 고급 기능 표시: 탭은 `RibbonTabDef.level`, 작업 창은 `PaneDef.level`,
  * 그룹은 `<RibbonGroup advanced>`, 버튼·메뉴 하나는 `<Advanced>` 로 감싼다. (docs/UI-API.md §8)
  */
-export { isVisibleIn, loadMode, MODE_STORAGE_KEY, saveMode } from "./modePrefs.ts";
+export { isVisibleIn, loadAskMode, loadMode, MODE_ASK_KEY, MODE_STORAGE_KEY, saveAskMode, saveMode } from "./modePrefs.ts";
 export type { UiLevel, UiMode } from "./modePrefs.ts";
 
 /** 훅: 고급 모드인지 */

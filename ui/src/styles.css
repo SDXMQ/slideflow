@@ -2969,8 +2969,69 @@ body.format-painter .canvas-viewport {
   gap: 2px;
   border-radius: 6px;
 }
-.mode-switch-title {
-  background: rgb(255 255 255 / 0.16);
+.mode-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.75;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mode-badge:hover {
+  background: rgb(255 255 255 / 0.14);
+  opacity: 1;
+}
+/* 새 프레젠테이션 모드 고르기 (shell/ModePickDialog.tsx) */
+.ins-modal.mode-pick {
+  width: 520px;
+}
+.mode-pick-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.mode-pick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mode-pick-card:hover {
+  background: var(--hover);
+}
+.mode-pick-card.is-active {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+.mode-pick-card svg {
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.mode-pick-card b {
+  font-size: 15px;
+}
+.mode-pick-card small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 .mode-switch-ribbon {
   background: var(--hover);
@@ -2991,14 +3052,6 @@ body.format-painter .canvas-viewport {
   cursor: pointer;
   white-space: nowrap;
 }
-.mode-switch-title .mode-opt:hover:not(.is-active) {
-  background: rgb(255 255 255 / 0.14);
-}
-.mode-switch-title .mode-opt.is-active {
-  background: #fff;
-  color: var(--accent-strong);
-  font-weight: 600;
-}
 .mode-switch-ribbon .mode-opt:hover:not(.is-active) {
   background: var(--pressed);
 }
@@ -3012,8 +3065,9 @@ body.format-painter .canvas-viewport {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.mode-switch-title .mode-opt:focus-visible {
-  outline-color: #fff;
+.mode-badge:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
 }
 .fmt-hidden-note {
   display: flex;

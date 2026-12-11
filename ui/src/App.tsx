@@ -10,6 +10,7 @@ import { NotesPane } from "./shell/NotesPane.tsx";
 import { Ribbon } from "./shell/Ribbon.tsx";
 import { SlidePanel } from "./shell/SlidePanel.tsx";
 import { MasterPanel } from "./shell/MasterPanel.tsx";
+import { ModePickDialog } from "./shell/ModePickDialog.tsx";
 import { StatusBar } from "./shell/StatusBar.tsx";
 import { TitleBar } from "./shell/TitleBar.tsx";
 import { ReadingView, RightPaneHost, SorterView } from "./shell/Views.tsx";
@@ -74,6 +75,7 @@ export function App() {
       )}
       {!hasBackend && <div className="error-bar">브라우저 미리보기: 코어(IPC)가 없어 문서를 불러오지 않습니다. npm run tauri dev 로 실행하세요.</div>}
       <SlideShow />
+      <ModePickDialog />
     </div>
   );
 }

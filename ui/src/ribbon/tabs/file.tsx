@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { closeDocument, exportHtml, exportSite, openDocument, saveDocument, saveDocumentAs } from "../../editor/file.ts";
+import { loadAskMode, saveAskMode } from "../../editor/mode.ts";
 import { editor, useEditor } from "../../editor/store.ts";
 import { setBackstagePage, setShowStartScreen, showStartScreen, useBackstage } from "../../shell/backstage.ts";
 import { RecentPanel, TemplateRow } from "../../shell/StartHome.tsx";
@@ -30,6 +31,7 @@ function FileTab({ onClose }: { onClose: () => void }) {
   const setPage = setBackstagePage;
   const mode = useEditor((s) => s.mode);
   const [startScreen, setStartScreen] = useState(showStartScreen);
+  const [askMode, setAskMode] = useState(loadAskMode);
   const [exported, setExported] = useState<string | null>(null);
   const [siteExported, setSiteExported] = useState<string | null>(null);
   const [quality, setQuality] = useState("85");
@@ -111,11 +113,22 @@ function FileTab({ onClose }: { onClose: () => void }) {
               <div>
                 <h2>편집 화면</h2>
                 <label className="bs-field">
-                  모드
+                  기본 모드
                   <select value={mode} onChange={(e) => editor().setMode(e.target.value as typeof mode)}>
                     <option value="easy">쉬운 모드 (자주 쓰는 기능만)</option>
                     <option value="advanced">고급 모드 (모든 기능)</option>
                   </select>
+                </label>
+                <label className="sh-check">
+                  <input
+                    type="checkbox"
+                    checked={askMode}
+                    onChange={(e) => {
+                      saveAskMode(e.target.checked);
+                      setAskMode(e.target.checked);
+                    }}
+                  />
+                  새 프레젠테이션을 만들 때 모드 묻기
                 </label>
                 <h2>시작</h2>
                 <label className="sh-check">

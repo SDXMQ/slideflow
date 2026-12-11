@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
-import { newDocument, openDocument, saveDocument } from "./file.ts";
+import { openDocument, saveDocument } from "./file.ts";
+import { newPresentation } from "../shell/ModePickDialog.tsx";
 import { currentSlide, editor } from "./store.ts";
 
 /**
@@ -42,7 +43,7 @@ export function useGlobalShortcuts() {
       }
       if (ctrl && key === "n" && !e.shiftKey) {
         e.preventDefault();
-        newDocument();
+        void newPresentation();
         return;
       }
       if (typing) return;
