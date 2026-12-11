@@ -32,7 +32,7 @@ export function useSelectedObject<T extends Content["type"]>(type: T): (Element 
 
 /** 개체 종류에 맞는 작업 창 열기 (차트 데이터·다이어그램 텍스트·수식·3D 모델) */
 export function openObjectPane(type: string) {
-  const pane = { chart: "chart", diagram: "diagram", equation: "equation", model3d: "model3d" }[type];
+  const pane = { chart: "chart", diagram: "diagram", equation: "equation", model3d: "model3d", frame: "autolayout" }[type];
   if (pane && editor().rightPane !== pane) editor().toggleRightPane(pane);
 }
 

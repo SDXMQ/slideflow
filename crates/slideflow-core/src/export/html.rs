@@ -304,8 +304,13 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
     super::effects::render_ambient(out, slide);
     render_backdrop_elements(out, doc, slide, &layers, assets);
     let seq = anim_sequence(slide);
+    let tree = crate::layout::Tree::new(slide);
+    let flow = Flow { tree: &tree, seq: &seq };
     for (ei, el) in slide.elements.iter().enumerate() {
-        render_element(out, doc, el, assets, &seq[ei]);
+        // 오토 레이아웃 자식은 부모 프레임 안에서 그린다
+        if !tree.is_flow_child(ei) {
+            render_element_in(out, doc, el, assets, &seq[ei], Some(&flow), None);
+        }
     }
     render_footer(out, doc, slide);
     if !slide.notes.is_empty() {
@@ -364,7 +369,26 @@ pub fn anim_sequence(slide: &Slide) -> Vec<Vec<u32>> {
     seq
 }
 
+/// 오토 레이아웃 자식을 부모 안에 그리기 위한 슬라이드 정보.
+struct Flow<'a> {
+    tree: &'a crate::layout::Tree<'a>,
+    seq: &'a [Vec<u32>],
+}
+
 fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &dyn AssetResolver, seq: &[u32]) {
+    render_element_in(out, doc, el, assets, seq, None, None);
+}
+
+/// `parent`: 이 요소가 오토 레이아웃 자식이면 부모 프레임의 레이아웃 (위치 대신 flex·grid 항목 CSS).
+fn render_element_in(
+    out: &mut String,
+    doc: &Presentation,
+    el: &Element,
+    assets: &dyn AssetResolver,
+    seq: &[u32],
+    flow: Option<&Flow>,
+    parent: Option<&AutoLayout>,
+) {
     let kind_class = match &el.content {
         Content::Text(_) => "sf-text",
         Content::Shape { .. } => "sf-shape",
@@ -378,11 +402,27 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Diagram(_) => "sf-diagram",
         Content::Equation(_) => "sf-equation",
         Content::Model3d(_) => "sf-model",
+        Content::Frame(_) => "sf-frame",
     };
     let mut classes = vec!["sf-el", kind_class];
-    let mut css = frame_css(&el.frame);
+    let mut css = match parent {
+        Some(l) => {
+            classes.push("sf-flow");
+            flow_item_css(el, l)
+        }
+        None => frame_css(&el.frame),
+    };
     let mut fx_attrs = String::new();
     style_css(&mut css, &el.style, &el.content);
+    if let Content::Frame(fc) = &el.content {
+        if fc.layout.is_active() {
+            classes.push("sf-layout");
+            layout_css(&mut css, &fc.layout);
+        }
+        if fc.clip {
+            css.push_str("overflow:hidden;");
+        }
+    }
     for fx in &el.effects {
         match fx {
             Effect::Glass { tint, blur } => {
@@ -414,7 +454,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
     }
     // 화면 채우기 위치 기준 (런타임이 data-fit="fill" 일 때만 쓴다)
     let mut anchor_attrs = String::new();
-    if let Some(a) = el.anchor {
+    if let Some(a) = el.anchor.filter(|_| parent.is_none()) {
         let _ = write!(anchor_attrs, " data-ax=\"{}\" data-ay=\"{}\"", a.x.as_str(), a.y.as_str());
         if a.x == AnchorX::Stretch {
             let _ = write!(css, "--sf-ew:{}px;", num(el.frame.w));
@@ -572,8 +612,116 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Diagram(d) => super::diagram::render_diagram(out, d, &doc.theme, el.frame.w, el.frame.h),
         Content::Equation(e) => super::objects::render_equation(out, e),
         Content::Model3d(m) => super::objects::render_model3d(out, doc, m, assets),
+        Content::Frame(fc) => {
+            if let Some(f) = flow
+                && fc.layout.is_active()
+                && let Some(fi) = f.tree.index_of(&el.id)
+            {
+                out.push('\n');
+                for &ci in f.tree.children_of(fi) {
+                    let child = &f.tree.slide.elements[ci];
+                    render_element_in(out, doc, child, assets, &f.seq[ci], Some(f), Some(&fc.layout));
+                }
+            }
+        }
     }
     out.push_str("</div>\n");
+}
+
+/// 오토 레이아웃 프레임의 CSS (layout.rs 계산과 같은 규칙).
+fn layout_css(css: &mut String, l: &AutoLayout) {
+    let [pt, pr, pb, pl] = l.padding;
+    let _ = write!(css, "padding:{}px {}px {}px {}px;", num(pt), num(pr), num(pb), num(pl));
+    let items = match l.align {
+        LayoutAlign::Start => "flex-start",
+        LayoutAlign::Center => "center",
+        LayoutAlign::End => "flex-end",
+    };
+    match l.mode {
+        LayoutMode::Row | LayoutMode::Column => {
+            let row = l.mode == LayoutMode::Row;
+            let justify = match l.justify {
+                LayoutJustify::Start => "flex-start",
+                LayoutJustify::Center => "center",
+                LayoutJustify::End => "flex-end",
+                LayoutJustify::SpaceBetween => "space-between",
+            };
+            // CSS gap 은 "행 간격 열 간격" 순서
+            let (rg, cg) = if row { (l.cross_gap, l.gap) } else { (l.gap, l.cross_gap) };
+            let _ = write!(
+                css,
+                "display:flex;flex-direction:{};flex-wrap:{};gap:{}px {}px;justify-content:{justify};align-items:{items};align-content:flex-start;",
+                if row { "row" } else { "column" },
+                if l.wrap { "wrap" } else { "nowrap" },
+                num(rg),
+                num(cg),
+            );
+        }
+        LayoutMode::Grid => {
+            let justify = match l.justify {
+                LayoutJustify::Center => "center",
+                LayoutJustify::End => "end",
+                LayoutJustify::Start | LayoutJustify::SpaceBetween => "start",
+            };
+            let _ = write!(
+                css,
+                "display:grid;grid-template-columns:repeat({},minmax(0,1fr));column-gap:{}px;row-gap:{}px;justify-items:{justify};align-items:{};align-content:start;",
+                l.columns.max(1),
+                num(l.gap),
+                num(l.cross_gap),
+                match l.align {
+                    LayoutAlign::Start => "start",
+                    LayoutAlign::Center => "center",
+                    LayoutAlign::End => "end",
+                },
+            );
+        }
+        LayoutMode::None => {}
+    }
+}
+
+/// 오토 레이아웃 자식의 크기 CSS. 위치는 부모가 정하므로 left/top 은 없다.
+fn flow_item_css(el: &Element, parent: &AutoLayout) -> String {
+    let f = &el.frame;
+    let item = el.web.item;
+    let fill_w = item.width == SizeMode::Fill;
+    let fill_h = item.height == SizeMode::Fill;
+    let mut s = String::new();
+    match parent.mode {
+        LayoutMode::Grid => {
+            if fill_w {
+                s.push_str("justify-self:stretch;");
+            } else {
+                let _ = write!(s, "width:{}px;", num(f.w));
+            }
+            if fill_h {
+                s.push_str("align-self:stretch;");
+            } else {
+                let _ = write!(s, "height:{}px;", num(f.h));
+            }
+        }
+        _ => {
+            let row = parent.mode == LayoutMode::Row;
+            let (main_fill, cross_fill) = if row { (fill_w, fill_h) } else { (fill_h, fill_w) };
+            let (main_prop, cross_prop) = if row { ("width", "height") } else { ("height", "width") };
+            let (main_v, cross_v) = if row { (f.w, f.h) } else { (f.h, f.w) };
+            // 줄바꿈하면 주축 채우기는 고정 (layout.rs 와 같음)
+            if main_fill && !parent.wrap {
+                let _ = write!(s, "flex:1 1 0;min-{main_prop}:0;");
+            } else {
+                let _ = write!(s, "{main_prop}:{}px;flex-shrink:0;", num(main_v));
+            }
+            if cross_fill {
+                s.push_str("align-self:stretch;");
+            } else {
+                let _ = write!(s, "{cross_prop}:{}px;", num(cross_v));
+            }
+        }
+    }
+    if f.rotation != 0.0 {
+        let _ = write!(s, "transform:rotate({}deg);", num(f.rotation));
+    }
+    s
 }
 
 fn render_text(out: &mut String, t: &TextContent) {

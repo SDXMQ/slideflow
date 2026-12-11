@@ -91,6 +91,16 @@
   box-sizing: border-box;
 }
 
+/* 오토 레이아웃 자식: 부모 프레임(flex·grid)이 위치를 정한다 */
+.sf-el.sf-flow {
+  position: relative;
+  left: auto;
+  top: auto;
+}
+.sf-deck[data-fit="fill"] .sf-el.sf-flow {
+  translate: none;
+}
+
 /* 텍스트 자동 맞춤: 상자를 글에 맞춤 (높이는 에디터가 frame 에 맞춰 둔다) */
 .sf-el[data-autofit="resize"] > .sf-text-body {
   height: auto !important;

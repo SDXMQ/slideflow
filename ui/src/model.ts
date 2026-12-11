@@ -195,6 +195,35 @@ export interface WebProps {
   classes?: string[];
   /** 이 요소에만 적용할 CSS 선언 (인라인 스타일 끝에 붙는다) */
   css?: string;
+  /** 오토 레이아웃 프레임 안에서의 너비·높이 방식 */
+  item?: LayoutItem;
+}
+
+/** 오토 레이아웃 (코어 model::AutoLayout, 계산은 layout.rs) */
+export type SizeMode = "fixed" | "hug" | "fill";
+export interface LayoutItem {
+  width?: SizeMode;
+  height?: SizeMode;
+}
+export type LayoutMode = "none" | "row" | "column" | "grid";
+export type LayoutJustify = "start" | "center" | "end" | "spaceBetween";
+export type LayoutAlign = "start" | "center" | "end";
+export interface AutoLayout {
+  mode: LayoutMode;
+  gap: number;
+  crossGap: number;
+  /** [위, 오른쪽, 아래, 왼쪽] */
+  padding: [number, number, number, number];
+  justify: LayoutJustify;
+  align: LayoutAlign;
+  wrap?: boolean;
+  columns: number;
+}
+export interface FrameContent {
+  layout: AutoLayout;
+  /** 자식 요소 id (같은 슬라이드, 늘어놓는 순서) */
+  children?: Id[];
+  clip?: boolean;
 }
 
 export type InteractionTrigger = "click" | "hover";
@@ -363,7 +392,9 @@ export type Content =
   | ({ type: "chart" } & ChartContent)
   | ({ type: "diagram" } & DiagramContent)
   | ({ type: "equation" } & EquationContent)
-  | ({ type: "model3d" } & Model3dContent);
+  | ({ type: "model3d" } & Model3dContent)
+  /** 고급 모드 프레임 (div 컨테이너, 오토 레이아웃) */
+  | ({ type: "frame" } & FrameContent);
 
 /** 3D 모델 (glb·obj·stl 에셋). 편집 화면은 정지 그림, 슬라이드 쇼는 돌려 볼 수 있다 */
 export interface Model3dContent {

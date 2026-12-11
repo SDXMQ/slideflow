@@ -1,6 +1,7 @@
 import { clone, defaultStyle, emptySlide, type Command, type Element, type Frame, type Id, type Paragraph, type Run, type Slide, type TextContent } from "../model.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 import { activeRichText, updateActiveRuns, updateActiveText } from "../canvas/richText.ts";
+import { remapForPaste, withDescendants } from "./autolayout.ts";
 
 /**
  * 여러 탭·단축키가 같이 쓰는 편집 동작. 모두 코어 커맨드 1회(= Undo 1단계)로 커밋한다.
@@ -80,14 +81,17 @@ export function textContent(text: string, run: Partial<Run> = {}, para: Partial<
 }
 
 export async function deleteSelection() {
-  const ids = editor().selection;
+  // 프레임을 지우면 안에 든 개체도 함께 (Figma 처럼)
+  const ids = withDescendants(currentSlide(), editor().selection);
   if (ids.length === 0) return;
   await editor().apply(batch(ids.map((elementId) => ({ type: "deleteElement", elementId }))));
   editor().setSelection([]);
 }
 
 export function copySelection() {
-  const els = selectedElements();
+  const slide = currentSlide();
+  const ids = new Set(withDescendants(slide, editor().selection));
+  const els = slide ? slide.elements.filter((e) => ids.has(e.id)) : selectedElements();
   if (els.length) editor().setClipboard(clone(els));
 }
 
@@ -102,9 +106,7 @@ export async function paste(els: Element[] = editor().clipboard) {
   if (!slide || els.length === 0) return;
   const before = new Set(slide.elements.map((e) => e.id));
   const sameSlide = els.some((e) => before.has(e.id));
-  const cmds: Command[] = els.map((e) => {
-    const c = clone(e);
-    c.id = "";
+  const cmds: Command[] = remapForPaste(els).map((c) => {
     if (sameSlide) {
       c.frame.x += PASTE_OFFSET;
       c.frame.y += PASTE_OFFSET;

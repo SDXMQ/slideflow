@@ -15,6 +15,7 @@ fn web(id: &str, classes: &[&str], css: &str) -> WebProps {
         html_id: id.into(),
         classes: classes.iter().map(|c| c.to_string()).collect(),
         css: css.into(),
+        ..Default::default()
     }
 }
 

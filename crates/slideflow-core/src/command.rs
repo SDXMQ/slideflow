@@ -378,6 +378,9 @@ impl Command {
                     return Err(Error::Invalid(format!("요소 id 중복: {}", element.id)));
                 }
                 let s = slide_mut(doc, &slide_id)?;
+                if let Content::Frame(fc) = &mut element.content {
+                    crate::layout::sanitize_children(s, &element.id, &mut fc.children);
+                }
                 let index = index.unwrap_or(s.elements.len()).min(s.elements.len());
                 let element_id = element.id.clone();
                 s.elements.insert(index, element);
@@ -561,8 +564,12 @@ impl Command {
                 let old = std::mem::replace(&mut s.groups, groups);
                 SetSlideGroups { slide_id, groups: old }
             }
-            SetContent { element_id, content } => {
+            SetContent { element_id, mut content } => {
                 validate_content(&content)?;
+                if let Content::Frame(fc) = &mut content {
+                    let (si, _) = locate(doc, &element_id)?;
+                    crate::layout::sanitize_children(doc.slide_at(si), &element_id, &mut fc.children);
+                }
                 let el = element_mut(doc, &element_id)?;
                 if std::mem::discriminant(&el.content) != std::mem::discriminant(&content) {
                     return Err(Error::Invalid(format!("요소 종류를 바꿀 수 없음: {element_id}")));
@@ -709,6 +716,7 @@ pub(crate) fn validate_content(content: &Content) -> Result<()> {
         Content::Diagram(d) => d.validate().map_err(Error::Invalid),
         Content::Equation(e) => e.validate().map_err(Error::Invalid),
         Content::Model3d(m) => m.validate().map_err(Error::Invalid),
+        Content::Frame(f) => f.validate().map_err(Error::Invalid),
         _ => Ok(()),
     }
 }
@@ -746,6 +754,9 @@ fn assign_element_ids(doc: &mut Presentation, slide: &mut Slide) {
             for it in &mut el.interactions {
                 it.action.targets_mut().into_iter().for_each(map);
             }
+            if let Content::Frame(fc) = &mut el.content {
+                fc.children.iter_mut().for_each(map);
+            }
         }
     }
 }
@@ -778,7 +789,13 @@ pub struct Editor {
 impl Editor {
     pub const DEFAULT_UNDO_LIMIT: usize = 500;
 
-    pub fn new(doc: Presentation) -> Self {
+    pub fn new(mut doc: Presentation) -> Self {
+        // 오토 레이아웃 결과를 맞춰 둔다 (예전 파일·다른 프로그램이 고친 파일). 기록·변경 표시 없음.
+        for (id, f) in crate::layout::relayout(&doc) {
+            if let Some(el) = doc.element_mut(&id) {
+                el.frame = f;
+            }
+        }
         Self {
             doc,
             undo: vec![],
@@ -799,6 +816,7 @@ impl Editor {
 
     pub fn apply(&mut self, cmd: Command) -> Result<()> {
         let inverse = cmd.apply(&mut self.doc)?;
+        let inverse = self.relayout(inverse);
         self.undo.push(inverse);
         if self.undo.len() > self.limit {
             self.undo.remove(0);
@@ -812,6 +830,7 @@ impl Editor {
     /// Undo 한 번이면 둘 다 되돌아간다. 되돌릴 단계가 없으면 기록 없이 적용한다.
     pub fn amend(&mut self, cmd: Command) -> Result<()> {
         let inverse = cmd.apply(&mut self.doc)?;
+        let inverse = self.relayout(inverse);
         if let Some(last) = self.undo.pop() {
             self.undo.push(Command::Batch {
                 commands: vec![inverse, last],
@@ -819,6 +838,20 @@ impl Editor {
         }
         self.revision += 1;
         Ok(())
+    }
+
+    /// 변경 뒤 오토 레이아웃을 다시 계산해, 바뀐 frame 을 같은 Undo 단계에 넣는다.
+    fn relayout(&mut self, inverse: Command) -> Command {
+        let frames = crate::layout::relayout(&self.doc);
+        if frames.is_empty() {
+            return inverse;
+        }
+        match (Command::SetFrames { frames }).apply(&mut self.doc) {
+            Ok(inv) => Command::Batch {
+                commands: vec![inv, inverse],
+            },
+            Err(_) => inverse,
+        }
     }
 
     pub fn undo(&mut self) -> bool {

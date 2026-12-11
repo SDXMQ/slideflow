@@ -23,12 +23,13 @@ import { TextEditor } from "./TextEditor.tsx";
 import { startTableEditAt } from "./layers/table.tsx";
 import { openObjectPane } from "../editor/objects.ts";
 import { SlideFlow } from "../slideshow/runtime.ts";
+import { descendants, layoutTree, paintOrder, reorderCommand } from "../editor/autolayout.ts";
 
 const PAD = 40;
 const SNAP_PX = 6;
 
 type Drag =
-  | { kind: "move"; ids: Id[]; start: Record<Id, Frame>; px: number; py: number; moved: boolean }
+  | { kind: "move"; ids: Id[]; carry: Id[]; start: Record<Id, Frame>; px: number; py: number; moved: boolean }
   | { kind: "resize"; id: Id; start: Frame; handle: Handle; px: number; py: number; lock: boolean }
   | { kind: "groupResize"; start: Record<Id, Frame>; box: Frame; handle: Handle; px: number; py: number; lock: boolean }
   | { kind: "rotate"; id: Id; start: Frame }
@@ -113,7 +114,8 @@ export function Canvas() {
     if (!root || !preview) return;
     for (const [id, f] of Object.entries(preview)) {
       const el = root.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(id)}"]`);
-      if (!el) continue;
+      // 오토 레이아웃 자식은 부모의 flex·grid 가 놓으므로 DOM 을 옮기지 않는다
+      if (!el || el.classList.contains("sf-flow")) continue;
       el.style.left = `${f.x}px`;
       el.style.top = `${f.y}px`;
       el.style.width = `${f.w}px`;
@@ -202,14 +204,17 @@ export function Canvas() {
         const b = boundsOf(startFrames);
         let g = { v: [] as number[], h: [] as number[] };
         if (!alt && showGuides) {
-          const { xs, ys } = snapLines(new Set(d.ids));
+          const { xs, ys } = snapLines(new Set([...d.ids, ...d.carry]));
           const sn = snapBox({ ...b, x: b.x + dx, y: b.y + dy }, xs, ys, SNAP_PX / scale);
           dx += sn.dx;
           dy += sn.dy;
           g = sn.guides;
         }
         const next: Record<Id, Frame> = {};
-        for (const id of d.ids) next[id] = { ...d.start[id], x: d.start[id].x + dx, y: d.start[id].y + dy };
+        for (const id of [...d.ids, ...d.carry]) {
+          const f = d.start[id] ?? frames[id];
+          if (f) next[id] = { ...f, x: f.x + dx, y: f.y + dy };
+        }
         setPreview(next);
         setGuides(g);
       } else if (d.kind === "resize") {
@@ -265,6 +270,13 @@ export function Canvas() {
       await recordMoves(changed);
       return;
     }
+    // 오토 레이아웃 자식 하나를 끌었으면 위치 대신 프레임 안 순서를 바꾼다
+    if (d.kind === "move" && d.ids.length === 1 && slide && layoutTree(slide).parent.has(d.ids[0])) {
+      const cmd = reorderCommand(slide, d.ids[0], pv[d.ids[0]]);
+      if (cmd) await editor().apply(cmd);
+      setPreview(null);
+      return;
+    }
     const ok = await editor().apply({ type: "setFrames", frames: changed });
     // 실패하면 DOM 에 남은 미리보기를 지우고 원래 렌더로 롤백
     if (!ok && contentRef.current) contentRef.current.innerHTML = slideHtml;
@@ -289,8 +301,14 @@ export function Canvas() {
     if (s.editingTextId) s.setEditingText(null);
     const p = toStage(e.clientX, e.clientY);
     const start: Record<Id, Frame> = {};
-    sel.forEach((sid) => frames[sid] && (start[sid] = frames[sid]));
-    dragRef.current = { kind: "move", ids: Object.keys(start), start, px: p.x, py: p.y, moved: false };
+    // 오토 레이아웃: 선택한 프레임 안의 개체는 프레임을 따라 움직인다 (스냅·커밋 대상은 바깥 개체만)
+    const tree = layoutTree(slide);
+    const carry = new Set<Id>();
+    sel.forEach((sid) => descendants(tree, sid).forEach((c) => carry.add(c)));
+    sel.forEach((sid) => !carry.has(sid) && frames[sid] && (start[sid] = frames[sid]));
+    carry.forEach((c) => frames[c] && (start[c] = frames[c]));
+    const ids = Object.keys(start).filter((x) => !carry.has(x));
+    dragRef.current = { kind: "move", ids, carry: [...carry], start, px: p.x, py: p.y, moved: false };
     viewportRef.current?.setPointerCapture(e.pointerId);
   };
 
@@ -362,7 +380,7 @@ export function Canvas() {
           {showGrid && <div className="canvas-grid" />}
 
           <div className="sel-layer" style={{ pointerEvents: tool === "select" ? undefined : "none" }}>
-            {slide?.elements.map((el) => {
+            {paintOrder(slide).map((el) => {
               const f = frames[el.id];
               const isSel = selection.includes(el.id);
               return (

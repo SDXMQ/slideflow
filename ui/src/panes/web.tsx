@@ -35,7 +35,7 @@ function WebPane() {
     const ok = await editor().apply({
       type: "setWebProps",
       elementId: el.id,
-      web: { htmlId: htmlId.trim(), classes: classes.split(/\s+/).filter(Boolean), css: css.trim() },
+      web: { ...el.web, htmlId: htmlId.trim(), classes: classes.split(/\s+/).filter(Boolean), css: css.trim() },
     });
     if (!ok) setError(editor().error ?? "저장하지 못했어요");
   };

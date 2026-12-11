@@ -429,12 +429,138 @@ pub struct WebProps {
     /// 이 요소에만 적용할 CSS 선언 (예: `border-radius: 12px; cursor: pointer;`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub css: String,
+    /// 오토 레이아웃 크기 방식 (프레임 안의 자식, "내용에 맞춤" 프레임). 기본은 고정.
+    #[serde(default, skip_serializing_if = "LayoutItem::is_default")]
+    pub item: LayoutItem,
 }
 
 impl WebProps {
     pub fn is_empty(&self) -> bool {
-        self.html_id.is_empty() && self.classes.is_empty() && self.css.is_empty()
+        self.html_id.is_empty() && self.classes.is_empty() && self.css.is_empty() && self.item.is_default()
     }
+}
+
+/// 오토 레이아웃에서 요소의 너비·높이 방식 (Figma 의 Fixed / Hug / Fill).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutItem {
+    #[serde(default)]
+    pub width: SizeMode,
+    #[serde(default)]
+    pub height: SizeMode,
+}
+
+impl LayoutItem {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SizeMode {
+    /// frame 크기 그대로
+    #[default]
+    Fixed,
+    /// 내용에 맞춤: 오토 레이아웃 프레임이 자식 크기에 맞춰 줄고 는다 (다른 요소는 고정과 같음)
+    Hug,
+    /// 채우기: 부모 프레임의 남은 공간을 채운다
+    Fill,
+}
+
+/// 프레임 (고급 모드 컨테이너, HTML `div`). 오토 레이아웃이 켜져 있으면 자식을 늘어놓는다 (layout.rs).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameContent {
+    #[serde(default)]
+    pub layout: AutoLayout,
+    /// 자식 요소 id (같은 슬라이드, 늘어놓는 순서)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub children: Vec<Id>,
+    /// 프레임 밖으로 나간 내용 자르기 (`overflow:hidden`)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clip: bool,
+}
+
+/// 오토 레이아웃 설정 (CSS flex·grid).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoLayout {
+    #[serde(default)]
+    pub mode: LayoutMode,
+    /// 자식 사이 간격 (flex `gap`, grid 열 간격)
+    #[serde(default)]
+    pub gap: f32,
+    /// 줄 사이 간격 (줄바꿈한 flex 의 줄, grid 의 행)
+    #[serde(default)]
+    pub cross_gap: f32,
+    /// 안쪽 여백 [위, 오른쪽, 아래, 왼쪽]
+    #[serde(default)]
+    pub padding: [f32; 4],
+    /// 주축 정렬 (grid 는 칸 안 가로 정렬)
+    #[serde(default)]
+    pub justify: LayoutJustify,
+    /// 교차축 정렬 (grid 는 칸 안 세로 정렬)
+    #[serde(default)]
+    pub align: LayoutAlign,
+    /// flex 줄바꿈
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wrap: bool,
+    /// grid 열 수
+    #[serde(default = "default_columns")]
+    pub columns: u32,
+}
+
+fn default_columns() -> u32 {
+    2
+}
+
+impl Default for AutoLayout {
+    fn default() -> Self {
+        Self {
+            mode: LayoutMode::None,
+            gap: 0.0,
+            cross_gap: 0.0,
+            padding: [0.0; 4],
+            justify: LayoutJustify::Start,
+            align: LayoutAlign::Start,
+            wrap: false,
+            columns: default_columns(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LayoutMode {
+    /// 오토 레이아웃 없음: 자식은 제자리 (절대 위치)
+    #[default]
+    None,
+    /// 가로로 늘어놓기 (`flex-direction:row`)
+    Row,
+    /// 세로로 늘어놓기 (`flex-direction:column`)
+    Column,
+    /// 격자 (`display:grid`, 같은 너비의 열)
+    Grid,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LayoutJustify {
+    #[default]
+    Start,
+    Center,
+    End,
+    SpaceBetween,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LayoutAlign {
+    #[default]
+    Start,
+    Center,
+    End,
 }
 
 /// 문서 스타일시트 최대 길이 (바이트).
@@ -1102,6 +1228,8 @@ pub enum Content {
     Diagram(DiagramContent),
     Equation(EquationContent),
     Model3d(Model3dContent),
+    /// 프레임 (고급 모드 컨테이너, 오토 레이아웃)
+    Frame(FrameContent),
 }
 
 fn default_icon_stroke() -> f32 {
