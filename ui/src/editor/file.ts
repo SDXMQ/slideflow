@@ -15,6 +15,7 @@ export interface FileInfo {
 const SFLOW = { name: "SlideFlow 프레젠테이션", extensions: ["sflow"] };
 const HTML = { name: "HTML 프레젠테이션", extensions: ["html", "htm"] };
 const ZIP = { name: "웹사이트 (zip)", extensions: ["zip"] };
+const PPTX = { name: "PowerPoint 프레젠테이션", extensions: ["pptx"] };
 
 /** 열린 텍스트·노트 편집을 커밋하고, 보낸 명령이 모두 반영될 때까지 기다린다 (저장·내보내기 전에) */
 export async function settle() {
@@ -79,7 +80,7 @@ export const removeRecent = (path: string) => invoke("remove_recent", { path });
 /** 열기 대화상자. 열었으면 true */
 export async function openDocument(): Promise<boolean> {
   if (!hasBackend || !(await confirmDiscard())) return false;
-  const path = await open({ multiple: false, directory: false, filters: [{ name: "SlideFlow 파일", extensions: ["sflow", "html", "htm"] }, SFLOW, HTML] });
+  const path = await open({ multiple: false, directory: false, filters: [{ name: "열 수 있는 파일", extensions: ["sflow", "html", "htm", "pptx"] }, SFLOW, HTML, PPTX] });
   return typeof path === "string" && openDocumentAt(path);
 }
 

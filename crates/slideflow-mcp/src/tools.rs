@@ -214,7 +214,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "open_deck",
             "문서 열기·새로 만들기",
-            "프레젠테이션 파일을 엽니다 (.sflow, .json, 또는 SlideFlow 가 내보낸 .html). create 가 true 면 새 문서를 만듭니다 (파일은 save_deck 때 씁니다).",
+            "프레젠테이션 파일을 엽니다 (.sflow, .json, SlideFlow 가 내보낸 .html, 또는 PowerPoint .pptx). create 가 true 면 새 문서를 만듭니다 (파일은 save_deck 때 씁니다).",
             json!({
                 "path": { "type": "string", "description": "파일 경로" },
                 "create": { "type": "boolean", "description": "새 문서 만들기 (path 는 나중에 저장할 경로)" },

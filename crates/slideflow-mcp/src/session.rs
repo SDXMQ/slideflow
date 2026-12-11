@@ -53,7 +53,7 @@ impl Session {
         self.open.as_ref().is_some_and(|d| d.editor.is_dirty())
     }
 
-    /// 파일 열기 (.sflow / .json / .html)
+    /// 파일 열기 (.sflow / .json / .html / .pptx)
     pub fn open(&mut self, path: &Path) -> ToolResult<()> {
         let ctx = |e: String| format!("{} 를 열 수 없습니다: {e}", path.display());
         let (doc, assets) = match ext(path).as_str() {
@@ -72,7 +72,11 @@ impl Session {
                 let s = std::fs::read_to_string(path).map_err(|e| ctx(e.to_string()))?;
                 import::html::import(&s).map_err(|e| ctx(e.to_string()))?
             }
-            other => return Err(format!("지원하지 않는 형식: .{other} (.sflow, .json, .html 만)")),
+            "pptx" => {
+                let b = std::fs::read(path).map_err(|e| ctx(e.to_string()))?;
+                import::pptx::import(&b).map_err(|e| ctx(e.to_string()))?
+            }
+            other => return Err(format!("지원하지 않는 형식: .{other} (.sflow, .json, .html, .pptx 만)")),
         };
         // 내보낸 HTML 에서 열었으면 같은 경로에 .sflow 로 덮어쓰지 않도록 경로를 비워 둔다
         let keep_path = matches!(ext(path).as_str(), "sflow" | "json");

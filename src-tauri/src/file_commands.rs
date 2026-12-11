@@ -11,6 +11,7 @@ use slideflow_core::export::images::OptimizedImages;
 use slideflow_core::export::site;
 use slideflow_core::format::sflow;
 use slideflow_core::import::html as html_import;
+use slideflow_core::import::pptx as pptx_import;
 use slideflow_core::model::{Element, Theme};
 use slideflow_core::{Command, MemoryAssets, Presentation};
 use tauri::State;
@@ -84,7 +85,7 @@ pub fn new_document(state: State<'_, AppState>, theme: Option<Theme>, elements: 
     info(&state)
 }
 
-/// `.sflow` 또는 SlideFlow 가 내보낸 `.html` 열기.
+/// `.sflow`, SlideFlow 가 내보낸 `.html`, PowerPoint `.pptx` 열기.
 #[tauri::command]
 pub fn open_document(app: tauri::AppHandle, state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
     let p = PathBuf::from(&path);
@@ -94,6 +95,11 @@ pub fn open_document(app: tauri::AppHandle, state: State<'_, AppState>, path: St
         let (doc, assets) = html_import::import(&text).map_err(|e| e.to_string())?;
         // HTML 원본에 덮어쓰지 않도록 저장 경로는 비워 둔다 (다음 저장 때 .sflow 경로를 묻는다).
         replace(&state, doc, assets, None, true)?;
+    } else if ext(&p).as_deref() == Some("pptx") {
+        // PowerPoint 원본은 덮어쓰지 않는다 (다음 저장 때 .sflow 경로를 묻는다).
+        let bytes = std::fs::read(&p).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
+        let (doc, assets) = pptx_import::import(&bytes).map_err(|e| e.to_string())?;
+        replace(&state, doc, assets, None, false)?;
     } else {
         let f = File::open(&p).map_err(|e| format!("파일을 열 수 없음: {e}"))?;
         let (doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;

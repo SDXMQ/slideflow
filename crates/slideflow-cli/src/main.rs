@@ -35,7 +35,7 @@ enum Cmd {
     },
     /// 단일 HTML 로 내보내기 (--zip 이면 HTML·CSS·JS·에셋을 나눈 웹사이트 zip)
     Export {
-        /// 입력 (.sflow / .json / .html)
+        /// 입력 (.sflow / .json / .html / .pptx)
         input: PathBuf,
         /// 출력 파일 (기본: 입력 이름.html, --zip 이면 입력 이름.zip)
         #[arg(short, long)]
@@ -53,7 +53,7 @@ enum Cmd {
         #[arg(long)]
         zip: bool,
     },
-    /// 문서를 다른 형식으로 변환 (예: 내보낸 HTML → .sflow)
+    /// 문서를 다른 형식으로 변환 (예: 내보낸 HTML·PowerPoint → .sflow)
     Convert { input: PathBuf, output: PathBuf },
     /// 문서 요약 출력
     Info { input: PathBuf },
@@ -164,7 +164,8 @@ fn read_doc(path: &Path) -> Result<(Presentation, MemoryAssets)> {
             MemoryAssets::default(),
         ),
         "html" | "htm" => import::html::import(&std::fs::read_to_string(path).with_context(ctx)?).with_context(ctx)?,
-        other => bail!("지원하지 않는 입력 형식: .{other} (.sflow, .json, .html)"),
+        "pptx" => import::pptx::import(&std::fs::read(path).with_context(ctx)?).with_context(ctx)?,
+        other => bail!("지원하지 않는 입력 형식: .{other} (.sflow, .json, .html, .pptx)"),
     })
 }
 
