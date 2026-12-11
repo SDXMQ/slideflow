@@ -82,7 +82,7 @@ export function FontPicker({ value, disabled, width, onPick }: { value: string; 
               {g.title && <div className="font-group">{g.title}</div>}
               {g.items.map((o) => (
                 <button key={o.value} type="button" className={`fp-item${o.value === value ? " is-on" : ""}`} onClick={() => pick(o.value)}>
-                  <span style={{ fontFamily: `'${o.value}'` }}>{o.value}</span>
+                  <span style={{ fontFamily: o.value.startsWith("var(") ? undefined : `'${o.value}'` }}>{o.value}</span>
                   {o.label && <small>{o.label}</small>}
                 </button>
               ))}

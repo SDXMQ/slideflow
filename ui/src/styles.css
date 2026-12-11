@@ -3976,3 +3976,23 @@ body.anim-painter .canvas-viewport {
 .cm-sub-menu {
   z-index: 1001;
 }
+
+/* 디자인 토큰 창 */
+.tok-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.tok-row .tok-name,
+.tok-row .tok-value {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tok-swatch {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+}

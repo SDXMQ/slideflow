@@ -1,4 +1,4 @@
-import { Boxes, Braces, Code2, FileArchive, Frame, LayoutPanelLeft, Tags } from "lucide-react";
+import { Boxes, Braces, Palette, Code2, FileArchive, Frame, LayoutPanelLeft, Tags } from "lucide-react";
 import { insertFrame, wrapInFrame } from "../../editor/autolayout.ts";
 import { exportSite } from "../../editor/file.ts";
 import { useEditor } from "../../editor/store.ts";
@@ -30,6 +30,7 @@ function DeveloperTab() {
         {pane("components", Boxes, "컴포넌트", "재사용 컴포넌트 만들기·인스턴스 넣기")}
       </RibbonGroup>
       <RibbonGroup label="스타일">
+        {pane("tokens", Palette, "디자인 토큰", "색·글꼴·간격 변수 (CSS 변수로 내보내기)")}
         {pane("stylesheet", Braces, "스타일시트", "문서 전체에 적용할 CSS")}
       </RibbonGroup>
       <RibbonGroup label="코드">

@@ -233,6 +233,17 @@ pub enum Command {
     ResetOverrides {
         element_id: Id,
     },
+    /// 고급 모드: 디자인 토큰 목록 교체. `renames` 는 (옛 이름, 새 이름).
+    /// 지운 토큰을 쓰던 곳은 마지막 값으로, 이름을 바꾼 토큰을 쓰던 곳은 새 이름으로 바뀐다.
+    SetTokens {
+        tokens: Vec<crate::model::DesignToken>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        renames: Vec<(String, String)>,
+    },
+    /// 요소를 id 로 찾아 통째로 되돌린다 (토큰 바꾸기의 Undo 용).
+    RestoreElements {
+        elements: Vec<Element>,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -405,6 +416,9 @@ impl Command {
                     element.id = doc.next_id("e");
                 } else if doc.element(&element.id).is_some() {
                     return Err(Error::Invalid(format!("요소 id 중복: {}", element.id)));
+                }
+                if let Content::Frame(fc) = &mut element.content {
+                    crate::tokens::sanitize_layout(doc, &mut fc.layout.tokens);
                 }
                 let s = slide_mut(doc, &slide_id)?;
                 if let Content::Frame(fc) = &mut element.content {
@@ -598,6 +612,7 @@ impl Command {
                 if let Content::Frame(fc) = &mut content {
                     let (si, _) = locate(doc, &element_id)?;
                     crate::layout::sanitize_children(doc.slide_at(si), &element_id, &mut fc.children);
+                    crate::tokens::sanitize_layout(doc, &mut fc.layout.tokens);
                 }
                 let el = element_mut(doc, &element_id)?;
                 if std::mem::discriminant(&el.content) != std::mem::discriminant(&content) {
@@ -701,6 +716,10 @@ impl Command {
                 let old = std::mem::replace(&mut doc.sections, sections);
                 SetSections { sections: old }
             }
+            SetTokens { tokens, renames } => set_tokens(doc, tokens, renames)?,
+            RestoreElements { elements } => RestoreElements {
+                elements: crate::tokens::replace_elements(doc, elements)?,
+            },
             SetStylesheet { stylesheet } => {
                 if stylesheet.len() > crate::model::STYLESHEET_MAX {
                     return Err(Error::Invalid("스타일시트가 너무 깁니다".into()));
@@ -858,6 +877,36 @@ fn slide_mut<'a>(doc: &'a mut Presentation, id: &str) -> Result<&'a mut Slide> {
 fn locate(doc: &Presentation, id: &str) -> Result<(usize, usize)> {
     doc.locate_element(id).ok_or_else(|| Error::NotFound(id.to_string()))
 }
+/// 토큰 목록 교체. 역커맨드: 옛 목록 + 바뀌기 전 요소들.
+fn set_tokens(doc: &mut Presentation, tokens: Vec<crate::model::DesignToken>, renames: Vec<(String, String)>) -> Result<Command> {
+    let tokens = crate::tokens::validate(tokens)?;
+    let kept = |name: &str, kind| tokens.iter().any(|t| t.name == name && t.kind == kind);
+    let mut map = std::collections::HashMap::new();
+    for old in &doc.tokens {
+        if kept(&old.name, old.kind) {
+            continue;
+        }
+        let renamed = renames
+            .iter()
+            .find(|(from, to)| *from == old.name && kept(to, old.kind))
+            .map(|(_, to)| to.clone());
+        map.insert(old.name.clone(), (renamed, old.value.clone()));
+    }
+    let before = crate::tokens::rewrite(doc, &map);
+    let old = std::mem::replace(&mut doc.tokens, tokens);
+    let undo = Command::SetTokens {
+        tokens: old,
+        renames: vec![],
+    };
+    Ok(if before.is_empty() {
+        undo
+    } else {
+        Command::Batch {
+            commands: vec![undo, Command::RestoreElements { elements: before }],
+        }
+    })
+}
+
 /// 인스턴스(맨 위 + 부품)의 연결 끊기(detach) 또는 재정의 지우기. 역커맨드는 SetComponent 묶음.
 fn instance_links(doc: &mut Presentation, element_id: &str, detach: bool) -> Result<Command> {
     let ids = crate::components::instance_nodes(doc, element_id);
@@ -964,6 +1013,12 @@ impl Editor {
     fn follow_up(&mut self, before: &crate::components::Snapshot, inverse: Command) -> Command {
         let mut done = vec![inverse];
         for cmd in crate::components::mark_overrides(&self.doc, before) {
+            if let Ok(inv) = cmd.apply(&mut self.doc) {
+                done.push(inv);
+            }
+        }
+        // 간격 토큰에 연결한 오토 레이아웃 숫자를 토큰 값에 맞춘다
+        for cmd in crate::tokens::resolve(&self.doc) {
             if let Ok(inv) = cmd.apply(&mut self.doc) {
                 done.push(inv);
             }

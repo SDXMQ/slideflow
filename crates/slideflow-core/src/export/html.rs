@@ -270,6 +270,16 @@ fn render_backdrop_elements(out: &mut String, doc: &Presentation, slide: &Slide,
 }
 
 fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dyn AssetResolver) {
+    let start = out.len();
+    render_slide_body(out, doc, slide, assets);
+    // SVG 속성은 CSS 변수를 못 읽으므로 디자인 토큰 값으로
+    if !doc.tokens.is_empty() {
+        let tail = out.split_off(start);
+        out.push_str(&crate::tokens::resolve_svg_attrs(doc, &tail));
+    }
+}
+
+fn render_slide_body(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dyn AssetResolver) {
     let layers = backdrops(doc, slide);
     let bg = slide
         .background
@@ -288,9 +298,10 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
     write_slide_extras(out, slide);
     let _ = write!(
         out,
-        " style=\"{}{}\">",
+        " style=\"{}{}{}\">",
         esc_attr(&background_css(bg)),
-        esc_attr(&theme_css(&doc.theme))
+        esc_attr(&theme_css(&doc.theme)),
+        esc_attr(&crate::tokens::slide_css(doc))
     );
     out.push('\n');
     render_memos(out, &slide.memos);
@@ -643,8 +654,21 @@ fn render_element_in(
 
 /// 오토 레이아웃 프레임의 CSS (layout.rs 계산과 같은 규칙).
 fn layout_css(css: &mut String, l: &AutoLayout) {
+    // 간격 토큰에 연결했으면 CSS 변수로 (값은 layout.rs 계산과 같다)
+    let len = |v: f32, token: &str| {
+        if token.is_empty() {
+            format!("{}px", num(v))
+        } else {
+            format!("var(--{token})")
+        }
+    };
     let [pt, pr, pb, pl] = l.padding;
-    let _ = write!(css, "padding:{}px {}px {}px {}px;", num(pt), num(pr), num(pb), num(pl));
+    if l.tokens.padding.is_empty() {
+        let _ = write!(css, "padding:{}px {}px {}px {}px;", num(pt), num(pr), num(pb), num(pl));
+    } else {
+        let _ = write!(css, "padding:var(--{});", l.tokens.padding);
+    }
+    let (gap, cross) = (len(l.gap, &l.tokens.gap), len(l.cross_gap, &l.tokens.cross_gap));
     let items = match l.align {
         LayoutAlign::Start => "flex-start",
         LayoutAlign::Center => "center",
@@ -660,14 +684,12 @@ fn layout_css(css: &mut String, l: &AutoLayout) {
                 LayoutJustify::SpaceBetween => "space-between",
             };
             // CSS gap 은 "행 간격 열 간격" 순서
-            let (rg, cg) = if row { (l.cross_gap, l.gap) } else { (l.gap, l.cross_gap) };
+            let (rg, cg) = if row { (&cross, &gap) } else { (&gap, &cross) };
             let _ = write!(
                 css,
-                "display:flex;flex-direction:{};flex-wrap:{};gap:{}px {}px;justify-content:{justify};align-items:{items};align-content:flex-start;",
+                "display:flex;flex-direction:{};flex-wrap:{};gap:{rg} {cg};justify-content:{justify};align-items:{items};align-content:flex-start;",
                 if row { "row" } else { "column" },
                 if l.wrap { "wrap" } else { "nowrap" },
-                num(rg),
-                num(cg),
             );
         }
         LayoutMode::Grid => {
@@ -678,10 +700,8 @@ fn layout_css(css: &mut String, l: &AutoLayout) {
             };
             let _ = write!(
                 css,
-                "display:grid;grid-template-columns:repeat({},minmax(0,1fr));column-gap:{}px;row-gap:{}px;justify-items:{justify};align-items:{};align-content:start;",
+                "display:grid;grid-template-columns:repeat({},minmax(0,1fr));column-gap:{gap};row-gap:{cross};justify-items:{justify};align-items:{};align-content:start;",
                 l.columns.max(1),
-                num(l.gap),
-                num(l.cross_gap),
                 match l.align {
                     LayoutAlign::Start => "start",
                     LayoutAlign::Center => "center",
@@ -1283,6 +1303,7 @@ fn used_families(doc: &Presentation) -> BTreeSet<String> {
     let mut fams = BTreeSet::new();
     let mut chars = std::collections::HashSet::new();
     walk_text(&serde_json::to_value(&doc.slides).unwrap_or_default(), &mut fams, &mut chars);
+    fams.extend(crate::tokens::font_families(doc));
     fams.insert(doc.theme.fonts.heading.family.clone());
     fams.insert(doc.theme.fonts.body.family.clone());
     fams
@@ -1294,6 +1315,7 @@ fn push_font_faces(out: &mut String, doc: &Presentation, assets: &dyn AssetResol
     let mut used = BTreeSet::new();
     let mut chars = crate::fonts::base_chars();
     walk_text(&serde_json::to_value(&doc.slides).unwrap_or_default(), &mut used, &mut chars);
+    used.extend(crate::tokens::font_families(doc));
     chars.extend(doc.meta.title.chars());
     used.insert(doc.theme.fonts.heading.family.clone());
     used.insert(doc.theme.fonts.body.family.clone());
@@ -1339,7 +1361,7 @@ fn font_stack(f: &FontRef) -> String {
 /// 폰트 이름을 CSS 에 안전하게. 제네릭 패밀리는 그대로, 나머지는 따옴표.
 fn css_font_name(name: &str) -> String {
     const GENERIC: [&str; 6] = ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"];
-    if GENERIC.contains(&name) {
+    if GENERIC.contains(&name) || crate::tokens::var_name(name).is_some() {
         return name.to_string();
     }
     let clean: String = name

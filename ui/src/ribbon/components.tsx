@@ -9,6 +9,8 @@ import {
 import { createPortal } from "react-dom";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import { useIsAdvanced } from "../editor/mode.ts";
+import { useEditor } from "../editor/store.ts";
+import { resolveColor, tokensOf, tokenVar } from "../editor/tokens.ts";
 
 /**
  * 리본 공용 컴포넌트. 탭 파일은 이것들로 그룹/버튼을 조립한다.
@@ -408,8 +410,21 @@ export function ColorPalette({
   const sw = (c: string) => (
     <button key={c} type="button" className="swatch" style={{ background: c }} title={c} onClick={() => onPick(c)} />
   );
+  // 디자인 토큰 (고급 모드에서 만든 색 변수): 고르면 var(--이름) 이 들어가 토큰 값을 따라간다
+  const tokens = useEditor((s) => s.doc?.tokens);
+  const colorTokens = tokensOf({ tokens }, "color");
   return (
     <div className="palette">
+      {colorTokens.length > 0 && (
+        <>
+          <MenuHeader>토큰</MenuHeader>
+          <div className="swatches">
+            {colorTokens.map((t) => (
+              <button key={t.name} type="button" className="swatch" style={{ background: t.value }} title={`${t.name} (${t.value})`} onClick={() => onPick(tokenVar(t.name))} />
+            ))}
+          </div>
+        </>
+      )}
       {themeColors.length > 0 && (
         <>
           <MenuHeader>테마 색</MenuHeader>
@@ -452,8 +467,9 @@ export function ColorDropdown({
   disabled?: boolean;
   size?: "small" | "icon" | "large";
 }) {
+  const tokens = useEditor((s) => s.doc?.tokens);
   return (
-    <RibbonDropdown icon={icon} label={label} size={size} colorBar={color} disabled={disabled} split onClick={() => onPick(color)}>
+    <RibbonDropdown icon={icon} label={label} size={size} colorBar={resolveColor({ tokens }, color)} disabled={disabled} split onClick={() => onPick(color)}>
       {(close) => (
         <ColorPalette
           themeColors={themeColors}

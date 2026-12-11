@@ -105,7 +105,12 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
         store,
         used: RefCell::new(BTreeMap::new()),
     };
-    let markup = render_deck_markup(doc, &resolver);
+    let mut markup = render_deck_markup(doc, &resolver);
+    // 디자인 토큰은 슬라이드마다 두지 않고 :root 하나로
+    let tokens = crate::tokens::slide_css(doc);
+    if !tokens.is_empty() {
+        markup = markup.replace(&super::html::esc_attr(&tokens), "");
+    }
     let (markup, rules) = extract_styles(&markup);
     let fx_css = {
         let mut s = String::new();
@@ -139,6 +144,11 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
 
     let mut style = String::from("/* SlideFlow: 글꼴과 테마 */\n");
     style.push_str(&deck_css(doc, &resolver, &opts.system_fonts));
+    if !tokens.is_empty() {
+        style.push_str("\n/* 디자인 토큰 */\n:root{");
+        style.push_str(&tokens);
+        style.push_str("}\n");
+    }
     style.push_str("\n/* 슬라이드와 개체 (위치·크기·서식) */\n");
     style.push_str(&rules);
     if !doc.stylesheet.trim().is_empty() {

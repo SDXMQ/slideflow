@@ -15,6 +15,7 @@ pub mod master;
 pub mod model;
 pub mod objects;
 pub mod sample;
+pub mod tokens;
 
 pub use assets::{AssetStore, MemoryAssets};
 pub use command::{Command, Editor};

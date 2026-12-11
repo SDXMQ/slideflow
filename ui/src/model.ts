@@ -23,6 +23,23 @@ export interface Presentation {
   stylesheet?: string;
   /** 구역 (슬라이드 묶음). 없으면 구역 없음 */
   sections?: Section[];
+  /** 고급 모드: 디자인 토큰 (색·글꼴·간격 CSS 변수) */
+  tokens?: DesignToken[];
+}
+
+export type TokenKind = "color" | "font" | "spacing";
+/** 디자인 토큰. 색·글꼴은 요소 값에 `var(--이름)` 으로 쓰고, 간격은 오토 레이아웃에 이름으로 연결한다 */
+export interface DesignToken {
+  name: string;
+  kind: TokenKind;
+  /** 색: CSS 색, 글꼴: 글꼴 이름, 간격: px 숫자 */
+  value: string;
+}
+/** 오토 레이아웃 간격·여백에 연결한 간격 토큰 이름 */
+export interface LayoutTokens {
+  gap?: string;
+  crossGap?: string;
+  padding?: string;
 }
 
 /** 구역: first 슬라이드부터 다음 구역 앞까지 */
@@ -245,6 +262,7 @@ export interface AutoLayout {
   align: LayoutAlign;
   wrap?: boolean;
   columns: number;
+  tokens?: LayoutTokens;
 }
 export interface FrameContent {
   layout: AutoLayout;
@@ -684,6 +702,8 @@ export type Command =
   | { type: "insertInstance"; slideId: Id; mainId: Id; x: number; y: number }
   | { type: "detachInstance"; elementId: Id }
   | { type: "resetOverrides"; elementId: Id }
+  | { type: "setTokens"; tokens: DesignToken[]; renames?: [string, string][] }
+  | { type: "restoreElements"; elements: Element[] }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { useCurrentSlide, useSelectedElements } from "../editor/store.ts";
+import { useCurrentSlide, useEditor, useSelectedElements } from "../editor/store.ts";
+import { tokensOf } from "../editor/tokens.ts";
 import { insertFrame, isFrame, layoutTree, setFrameContent, setItemSizing, setLayout, unwrapFrame, wrapInFrame, type FrameElement } from "../editor/autolayout.ts";
-import type { AutoLayout, Element, LayoutAlign, LayoutJustify, LayoutMode, SizeMode } from "../model.ts";
+import type { AutoLayout, Element, LayoutAlign, LayoutJustify, LayoutMode, LayoutTokens, SizeMode } from "../model.ts";
 import { RibbonNumber } from "../ribbon/components.tsx";
 import type { PaneDef } from "./registry.ts";
 
@@ -55,9 +56,29 @@ const SIZES: [SizeMode, string][] = [
   ["fill", "채우기"],
 ];
 
+/** 간격 토큰 연결 (토큰이 있을 때만 보인다). 연결하면 숫자는 토큰 값을 따른다 */
+function TokenSelect({ l, slot, label, set }: { l: AutoLayout; slot: keyof LayoutTokens; label: string; set: (patch: Partial<AutoLayout>) => void }) {
+  const spacing = tokensOf(useEditor((s) => s.doc), "spacing");
+  if (!spacing.length) return null;
+  return (
+    <label className="web-field">
+      <span>{label} 토큰</span>
+      <select value={l.tokens?.[slot] ?? ""} onChange={(e) => set({ tokens: { ...l.tokens, [slot]: e.target.value || undefined } })}>
+        <option value="">직접 입력</option>
+        {spacing.map((t) => (
+          <option key={t.name} value={t.name}>
+            {t.name} ({t.value}px)
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function FrameSettings({ el }: { el: FrameElement }) {
   const l = el.content.layout;
   const set = (patch: Partial<AutoLayout>) => void setLayout(el, patch);
+  const bound = (slot: keyof LayoutTokens) => !!l.tokens?.[slot];
   const grid = l.mode === "grid";
   const pad = (i: number, v: number) => {
     const padding = [...l.padding] as AutoLayout["padding"];
@@ -74,9 +95,13 @@ function FrameSettings({ el }: { el: FrameElement }) {
         <>
           <Group title="간격">
             <div className="fmt-grid">
-              <RibbonNumber label={grid ? "열 간격" : "간격"} value={l.gap} min={0} max={10000} onCommit={(gap) => set({ gap })} />
-              {(grid || l.wrap) && <RibbonNumber label={grid ? "행 간격" : "줄 간격"} value={l.crossGap} min={0} max={10000} onCommit={(crossGap) => set({ crossGap })} />}
+              <RibbonNumber label={grid ? "열 간격" : "간격"} value={l.gap} min={0} max={10000} disabled={bound("gap")} onCommit={(gap) => set({ gap })} />
+              {(grid || l.wrap) && (
+                <RibbonNumber label={grid ? "행 간격" : "줄 간격"} value={l.crossGap} min={0} max={10000} disabled={bound("crossGap")} onCommit={(crossGap) => set({ crossGap })} />
+              )}
             </div>
+            <TokenSelect l={l} slot="gap" label={grid ? "열 간격" : "간격"} set={set} />
+            {(grid || l.wrap) && <TokenSelect l={l} slot="crossGap" label={grid ? "행 간격" : "줄 간격"} set={set} />}
             {grid ? (
               <RibbonNumber label="열 수" value={l.columns} min={1} max={24} onCommit={(columns) => set({ columns })} />
             ) : (
@@ -90,11 +115,12 @@ function FrameSettings({ el }: { el: FrameElement }) {
           </Group>
           <Group title="안쪽 여백">
             <div className="fmt-grid">
-              <RibbonNumber label="위" value={l.padding[0]} min={0} max={10000} onCommit={(v) => pad(0, v)} />
-              <RibbonNumber label="오른쪽" value={l.padding[1]} min={0} max={10000} onCommit={(v) => pad(1, v)} />
-              <RibbonNumber label="아래" value={l.padding[2]} min={0} max={10000} onCommit={(v) => pad(2, v)} />
-              <RibbonNumber label="왼쪽" value={l.padding[3]} min={0} max={10000} onCommit={(v) => pad(3, v)} />
+              <RibbonNumber label="위" value={l.padding[0]} min={0} max={10000} disabled={bound("padding")} onCommit={(v) => pad(0, v)} />
+              <RibbonNumber label="오른쪽" value={l.padding[1]} min={0} max={10000} disabled={bound("padding")} onCommit={(v) => pad(1, v)} />
+              <RibbonNumber label="아래" value={l.padding[2]} min={0} max={10000} disabled={bound("padding")} onCommit={(v) => pad(2, v)} />
+              <RibbonNumber label="왼쪽" value={l.padding[3]} min={0} max={10000} disabled={bound("padding")} onCommit={(v) => pad(3, v)} />
             </div>
+            <TokenSelect l={l} slot="padding" label="여백 (네 방향)" set={set} />
           </Group>
           <Group title={grid ? "칸 안 가로 정렬" : l.mode === "row" ? "가로 정렬 (주축)" : "세로 정렬 (주축)"}>
             <Choice value={l.justify} options={grid ? JUSTIFY.slice(0, 3) : JUSTIFY} onPick={(justify) => set({ justify })} />

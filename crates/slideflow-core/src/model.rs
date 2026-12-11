@@ -41,6 +41,9 @@ pub struct Presentation {
     /// 구역 (슬라이드 묶음). 비어 있으면 구역 없음.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<Section>,
+    /// 고급 모드: 디자인 토큰 (색·글꼴·간격 변수). 요소는 `var(--이름)` 으로 쓴다 (tokens.rs)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tokens: Vec<DesignToken>,
 }
 
 /// 구역: `first` 슬라이드부터 다음 구역이 시작하기 전까지를 한 묶음으로 본다.
@@ -688,6 +691,46 @@ pub struct AutoLayout {
     /// grid 열 수
     #[serde(default = "default_columns")]
     pub columns: u32,
+    /// 간격 토큰 연결 (값은 토큰에서 가져오고, 내보낼 때 `var(--이름)`)
+    #[serde(default, skip_serializing_if = "LayoutTokens::is_empty")]
+    pub tokens: LayoutTokens,
+}
+
+/// 오토 레이아웃 값에 연결한 간격 토큰 이름 (비면 연결 없음)
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutTokens {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub gap: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cross_gap: String,
+    /// 네 방향 안쪽 여백 모두
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub padding: String,
+}
+
+impl LayoutTokens {
+    pub fn is_empty(&self) -> bool {
+        self.gap.is_empty() && self.cross_gap.is_empty() && self.padding.is_empty()
+    }
+}
+
+/// 디자인 토큰: 이름(CSS 변수 이름, `--` 없이)과 값
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesignToken {
+    pub name: String,
+    pub kind: TokenKind,
+    /// 색: CSS 색 (#2563eb), 글꼴: 글꼴 이름, 간격: px 숫자
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TokenKind {
+    Color,
+    Font,
+    Spacing,
 }
 
 fn default_columns() -> u32 {
@@ -705,6 +748,7 @@ impl Default for AutoLayout {
             align: LayoutAlign::Start,
             wrap: false,
             columns: default_columns(),
+            tokens: LayoutTokens::default(),
         }
     }
 }
@@ -1961,6 +2005,7 @@ impl Presentation {
         let mut p = Self {
             stylesheet: String::new(),
             sections: Vec::new(),
+            tokens: vec![],
             meta: Meta {
                 title: title.into(),
                 schema_version: SCHEMA_VERSION,

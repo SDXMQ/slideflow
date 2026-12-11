@@ -189,6 +189,8 @@ export function fontOptions(): { value: string; label?: string }[] {
     seen.add(value);
     out.push({ value, label });
   };
+  // 디자인 토큰 글꼴: var(--이름) 이 들어가 토큰 값을 따라간다
+  for (const t of doc?.tokens ?? []) if (t.kind === "font") push(`var(--${t.name})`, `토큰 · ${t.value}`);
   if (doc) {
     push(doc.theme.fonts.heading.family, "테마 제목 글꼴");
     push(doc.theme.fonts.body.family, "테마 본문 글꼴");
