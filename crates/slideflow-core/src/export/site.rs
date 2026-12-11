@@ -19,7 +19,8 @@ use std::io::{Seek, Write};
 
 use super::effects;
 use super::html::{
-    AssetResolver, ExportOptions, RUNTIME_CSS, RUNTIME_JS, deck_css, push_head_meta, render_deck_markup, source_json, without_memos,
+    AssetResolver, ExportOptions, RUNTIME_CSS, RUNTIME_JS, TOOLS_CSS, TOOLS_JS, deck_css, push_head_meta, render_deck_markup, source_json,
+    without_memos,
 };
 use crate::assets::AssetStore;
 use crate::model::{Asset, Presentation};
@@ -123,7 +124,12 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
     html.push_str("<link rel=\"stylesheet\" href=\"css/style.css\">\n");
     html.push_str("</head>\n<body>\n");
     html.push_str(&markup);
+    let tools = opts.include_runtime && doc.show.tools && !TOOLS_JS.is_empty();
     if opts.include_runtime {
+        if tools {
+            // 도구는 런타임보다 먼저: 덱이 만들어질 때 붙는다
+            html.push_str("<script src=\"js/tools.js\"></script>\n");
+        }
         html.push_str("<script src=\"js/slideflow.js\"></script>\n");
         if !fx_js.is_empty() {
             html.push_str("<script src=\"js/effects.js\"></script>\n");
@@ -142,6 +148,9 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
     }
 
     let mut runtime_css = String::from(RUNTIME_CSS);
+    if tools {
+        runtime_css.push_str(TOOLS_CSS);
+    }
     runtime_css.push_str(&fx_css);
     runtime_css.push('\n');
 
@@ -164,6 +173,12 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
             path: "js/slideflow.js".into(),
             bytes: RUNTIME_JS.as_bytes().to_vec(),
         });
+        if tools {
+            files.push(SiteFile {
+                path: "js/tools.js".into(),
+                bytes: TOOLS_JS.as_bytes().to_vec(),
+            });
+        }
         if !fx_js.is_empty() {
             files.push(SiteFile {
                 path: "js/effects.js".into(),

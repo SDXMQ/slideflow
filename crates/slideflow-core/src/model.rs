@@ -290,6 +290,10 @@ fn default_true() -> bool {
     true
 }
 
+fn is_true(b: &bool) -> bool {
+    *b
+}
+
 impl Default for Transition {
     fn default() -> Self {
         Self {
@@ -990,7 +994,7 @@ impl AnimPreset {
 }
 
 /// 슬라이드 쇼 설정.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShowSettings {
     /// 마지막 슬라이드 다음에 처음으로 돌아가 Esc 를 누를 때까지 반복.
@@ -999,6 +1003,27 @@ pub struct ShowSettings {
     /// 화면비가 슬라이드와 다른 화면에서 보는 방식.
     #[serde(default, skip_serializing_if = "StageFit::is_letterbox")]
     pub fit: StageFit,
+    /// 발표 중 도구(레이저·펜·검은 화면·모든 슬라이드 보기)를 쇼와 내보낸 HTML 에 넣는다.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub tools: bool,
+    /// 펜 기본 색. 없으면 빨강.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pen_color: Option<Color>,
+    /// 레이저 포인터 색. 없으면 빨강.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laser_color: Option<Color>,
+}
+
+impl Default for ShowSettings {
+    fn default() -> Self {
+        Self {
+            loop_until_esc: false,
+            fit: StageFit::default(),
+            tools: true,
+            pen_color: None,
+            laser_color: None,
+        }
+    }
 }
 
 /// 화면비가 다른 화면에 슬라이드를 맞추는 방식.

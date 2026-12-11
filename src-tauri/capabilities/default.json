@@ -1,7 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "메인 창 기본 권한",
-  "windows": ["main"],
-  "permissions": ["core:default", "dialog:default"]
+  "description": "메인 창과 두 번째 모니터 쇼 창 기본 권한",
+  "windows": [
+    "main",
+    "show-audience"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-set-position",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-show",
+    "core:window:allow-close",
+    "core:window:allow-set-focus"
+  ]
 }

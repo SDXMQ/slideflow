@@ -43,6 +43,12 @@ export interface ShowSettings {
   loopUntilEsc: boolean;
   /** 화면비가 다른 화면에서 보는 방식 (없으면 letterbox) */
   fit?: StageFit;
+  /** 발표 중 도구(레이저·펜·검은 화면·모든 슬라이드 보기)를 쇼와 내보낸 HTML 에 넣는다 (없으면 켬) */
+  tools?: boolean;
+  /** 펜 기본 색 (없으면 빨강) */
+  penColor?: Color;
+  /** 레이저 포인터 색 (없으면 빨강) */
+  laserColor?: Color;
 }
 
 /** letterbox: 슬라이드 비율 그대로 검은 여백 / fill: 화면을 채우고 요소는 위치 기준대로 */
