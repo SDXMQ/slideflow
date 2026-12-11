@@ -35,7 +35,7 @@ import {
   insertIcon,
   insertMedia,
   insertPicture,
-  insertShape,
+  shapeTool,
   insertSymbol,
   insertTextBox,
   insertWordArt,
@@ -201,7 +201,8 @@ function InsertTab() {
                         title={s.name}
                         onClick={() => {
                           close();
-                          void insertShape(s.kind);
+                          // PowerPoint 처럼: 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기)
+                          editor().setTool(shapeTool(s.kind));
                         }}
                       >
                         <ShapePreview shape={s} />

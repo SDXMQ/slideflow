@@ -3166,3 +3166,17 @@ body.format-painter .canvas-viewport {
 .swatch-none.is-on {
   outline: 2px solid var(--accent);
 }
+
+/* ---------- 끌어서 도형 그리기 ---------- */
+.ins-draw-rect.is-ellipse {
+  border-radius: 50%;
+}
+.ins-draw-rect.is-line {
+  border: none;
+  border-top: 2px dashed var(--sel);
+  background: none;
+}
+.shape-quick-item.is-on {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
