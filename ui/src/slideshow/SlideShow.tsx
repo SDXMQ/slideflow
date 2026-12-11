@@ -10,6 +10,7 @@ import { openAudience, type AudienceLink, type AudienceMsg } from "./audience.ts
 import { usePreview, type PreviewRequest } from "./preview.ts";
 import { SlideFlow, stepLength, type Deck, type ToolEvent, type ToolInk } from "./runtime.ts";
 import { NOTES_MAX, NOTES_MIN, useShowPrefs } from "./showPrefs.ts";
+import { RehearsalBar, useRehearse } from "./Rehearsal.tsx";
 
 /**
  * 슬라이드 쇼: 코어가 만든 덱 마크업(render_show_deck)을 번들된 MIT 런타임으로 재생한다
@@ -48,6 +49,7 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
   const [second, setSecond] = useState(false);
   const [idle, setIdle] = useState(false);
   const presenter = presenterPref || second;
+  const rehearsing = useRehearse((s) => s.active);
 
   const slides = visibleSlides(doc);
   const { width, height } = doc.meta.size;
@@ -111,7 +113,7 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
         root.addEventListener("sf:tool", (e) => send({ type: "tool", ev: (e as CustomEvent<ToolEvent>).detail }));
         root.addEventListener("sf:end", () => setEnded(true));
         // 이 창은 에디터 안이라 발표자 보기 창(S) 대신 앱의 발표자 보기를 쓴다
-        const deck = SlideFlow.init(root, { keyboard: false, hash: false, tools: { speakerView: false } });
+        const deck = SlideFlow.init(root, { keyboard: false, hash: false, autoAdvance: !useRehearse.getState().active, tools: { speakerView: false } });
         deckRef.current = deck;
         // 시작 슬라이드: 숨긴 슬라이드면 그 뒤의 첫 보이는 슬라이드
         const vis = visibleSlides(doc);
@@ -211,6 +213,7 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
         </div>
       )}
       {error && <div className="ss-end">{error}</div>}
+      {rehearsing && <RehearsalBar slideId={slides[index]?.id} ended={ended} onNext={next} />}
     </div>
   );
 

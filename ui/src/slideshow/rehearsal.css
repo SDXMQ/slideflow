@@ -1,0 +1,54 @@
+/* 예행 연습 녹화 막대 (쇼 화면 왼쪽 위) */
+.rh-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(32, 32, 32, 0.92);
+  color: #fff;
+  font: 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  user-select: none;
+}
+.rh-bar button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.rh-bar button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+.rh-slide {
+  min-width: 52px;
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  text-align: center;
+}
+.rh-total {
+  min-width: 56px;
+  padding: 0 8px;
+  opacity: 0.8;
+  text-align: center;
+}
+.rh-paused {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(32, 32, 32, 0.92);
+}

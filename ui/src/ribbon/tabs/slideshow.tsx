@@ -1,6 +1,7 @@
 import { EyeOff, Maximize, MonitorPlay, MonitorSmartphone, PenTool, Play, RectangleHorizontal, Repeat, Settings2, SquarePlay } from "lucide-react";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
 import type { ShowSettings } from "../../model.ts";
+import { RehearseGroup } from "../../slideshow/Rehearsal.tsx";
 import { useShowPrefs } from "../../slideshow/showPrefs.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
@@ -36,6 +37,7 @@ function SlideShowTab() {
           onClick={() => editor().startShow("current")}
         />
       </RibbonGroup>
+      <RehearseGroup />
       <RibbonGroup label="설정" advanced>
         <RibbonDropdown size="large" icon={Settings2} label="쇼 설정" disabled={!doc}>
           {(close) => (
