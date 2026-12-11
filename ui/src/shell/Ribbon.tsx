@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
+import { isVisibleIn } from "../editor/mode.ts";
 import { useEditor } from "../editor/store.ts";
 import { ribbonTabs } from "../ribbon/registry.ts";
 
@@ -9,10 +10,11 @@ export function Ribbon() {
   const setActiveTab = useEditor((s) => s.setActiveTab);
   // 선택 상태로 보이는 상황별 탭을 다시 판단하도록 구독
   useEditor((s) => s.selection);
+  const mode = useEditor((s) => s.mode);
   const [collapsed, setCollapsed] = useState(false);
   const [backstage, setBackstage] = useState<string | null>(null);
 
-  const tabs = ribbonTabs.filter((t) => !t.visible || t.visible());
+  const tabs = ribbonTabs.filter((t) => isVisibleIn(mode, t.level) && (!t.visible || t.visible()));
   const current = tabs.find((t) => t.id === active && !t.backstage) ?? tabs.find((t) => !t.backstage);
   const bs = ribbonTabs.find((t) => t.id === backstage);
 

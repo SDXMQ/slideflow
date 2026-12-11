@@ -98,7 +98,6 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding-right: 120px;
 }
 .app-name {
   opacity: 0.8;
@@ -2852,4 +2851,185 @@ body.format-painter .canvas-viewport {
   padding: 8px;
   font-size: 12px;
   color: #6b7280;
+}
+
+/* 캔버스: 애니메이션 번호표 (애니메이션 탭·창을 열었을 때) */
+.at-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.at-tags {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  pointer-events: auto;
+}
+.at-tag {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 4px;
+  color: #fff;
+  font: 700 11px/18px system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.at-tag.is-entrance {
+  background: #10b981;
+}
+.at-tag.is-emphasis {
+  background: #f59e0b;
+}
+.at-tag.is-exit {
+  background: #ef4444;
+}
+.at-tag.is-move {
+  background: #6366f1;
+}
+.at-tag.is-active {
+  outline: 2px solid #111827;
+  outline-offset: 1px;
+}
+
+/* ---------- 쉬운 모드 / 고급 모드 (editor/mode.ts, shell/ModeSwitch.tsx) ---------- */
+.mode-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 6px;
+}
+.mode-switch-title {
+  background: rgb(255 255 255 / 0.16);
+}
+.mode-switch-ribbon {
+  background: var(--hover);
+  align-self: center;
+}
+.mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mode-switch-title .mode-opt:hover:not(.is-active) {
+  background: rgb(255 255 255 / 0.14);
+}
+.mode-switch-title .mode-opt.is-active {
+  background: #fff;
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.mode-switch-ribbon .mode-opt:hover:not(.is-active) {
+  background: var(--pressed);
+}
+.mode-switch-ribbon .mode-opt.is-active {
+  background: var(--popover-bg);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.mode-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.mode-switch-title .mode-opt:focus-visible {
+  outline-color: #fff;
+}
+.fmt-hidden-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.rb-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 170px;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+/* ---------- 레이어 창 (panes/layers.tsx) ---------- */
+.layers-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.layers-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.layers-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+}
+.layers-row:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.layers-row.is-selected {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.35);
+}
+.layers-row.is-over {
+  border-top-color: #2563eb;
+}
+.layers-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layers-badge {
+  display: inline-flex;
+  color: #6b7280;
+}
+.layers-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #4b5563;
+  cursor: pointer;
+}
+.layers-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.08);
+}
+.layers-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
 }

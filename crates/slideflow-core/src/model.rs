@@ -362,6 +362,66 @@ pub struct Element {
     /// 처음에는 숨겨 두고 인터랙션으로 보여 준다 (편집 화면에는 보인다)
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub start_hidden: bool,
+    /// 화면 채우기(`StageFit::Fill`)로 볼 때 화면 가장자리에 붙일 기준.
+    /// None 이면 절대 위치: 슬라이드 크기의 가운데 영역 안에서 그대로 놓인다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<Anchor>,
+}
+
+/// 상대 위치 기준. 화면비가 슬라이드와 다를 때 늘어난 여백을 어느 쪽에 둘지 정한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Anchor {
+    #[serde(default)]
+    pub x: AnchorX,
+    #[serde(default)]
+    pub y: AnchorY,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnchorX {
+    /// 왼쪽 가장자리에서 같은 거리
+    Left,
+    /// 가운데 기준 (절대 위치와 같음)
+    #[default]
+    Center,
+    /// 오른쪽 가장자리에서 같은 거리
+    Right,
+    /// 왼쪽은 그대로, 너비를 늘려 오른쪽도 가장자리에서 같은 거리
+    Stretch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnchorY {
+    Top,
+    #[default]
+    Middle,
+    Bottom,
+    Stretch,
+}
+
+impl AnchorX {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AnchorX::Left => "left",
+            AnchorX::Center => "center",
+            AnchorX::Right => "right",
+            AnchorX::Stretch => "stretch",
+        }
+    }
+}
+
+impl AnchorY {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AnchorY::Top => "top",
+            AnchorY::Middle => "middle",
+            AnchorY::Bottom => "bottom",
+            AnchorY::Stretch => "stretch",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -411,6 +471,15 @@ pub enum InteractionAction {
 }
 
 impl InteractionAction {
+    /// 이 동작이 가리키는 요소 id 들 (슬라이드 이동 대상은 제외).
+    pub fn targets_mut(&mut self) -> Vec<&mut Id> {
+        match self {
+            Self::Show { targets } | Self::Hide { targets } | Self::Toggle { targets } => targets.iter_mut().collect(),
+            Self::Play { target, .. } => vec![target],
+            _ => vec![],
+        }
+    }
+
     pub fn is_valid(&self) -> bool {
         match self {
             Self::Show { targets } | Self::Hide { targets } | Self::Toggle { targets } => targets.len() <= 200,
@@ -785,6 +854,26 @@ pub struct ShowSettings {
     /// 마지막 슬라이드 다음에 처음으로 돌아가 Esc 를 누를 때까지 반복.
     #[serde(default)]
     pub loop_until_esc: bool,
+    /// 화면비가 슬라이드와 다른 화면에서 보는 방식.
+    #[serde(default, skip_serializing_if = "StageFit::is_letterbox")]
+    pub fit: StageFit,
+}
+
+/// 화면비가 다른 화면에 슬라이드를 맞추는 방식.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StageFit {
+    /// 슬라이드 비율 그대로, 남는 곳은 검은 여백 (기본)
+    #[default]
+    Letterbox,
+    /// 배경을 화면 끝까지 넓히고, 요소는 위치 기준(`Element::anchor`)에 따라 가장자리로 옮긴다
+    Fill,
+}
+
+impl StageFit {
+    pub fn is_letterbox(&self) -> bool {
+        *self == StageFit::Letterbox
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -963,6 +1052,9 @@ pub struct Paragraph {
     pub align: TextAlign,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list: Option<ListKind>,
+    /// 줄 간격 (글자 크기의 배수, 예: 1.5). None 이면 기본값.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_height: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1001,6 +1093,12 @@ pub struct Run {
     pub font: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
+    /// 글꼴 굵기 100~900. 있으면 `bold` 보다 우선한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<u16>,
+    /// 자간 (em, 예: 0.05 = 글자 크기의 5%). 음수면 좁게.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter_spacing: Option<f32>,
 }
 
 impl Run {
@@ -1080,7 +1178,45 @@ impl Presentation {
     pub fn from_json(json: &str) -> crate::Result<Self> {
         let value: serde_json::Value = serde_json::from_str(json)?;
         let value = migrate(value)?;
-        Ok(serde_json::from_value(value)?)
+        let mut doc: Self = serde_json::from_value(value)?;
+        doc.repair();
+        Ok(doc)
+    }
+
+    /// 손으로 쓴 JSON·다른 도구·옛 버전에서 온 문서를 렌더러가 믿을 수 있게 고친다.
+    /// - id 카운터를 문서 안 가장 큰 번호 이상으로 (새 id 가 기존 id 와 겹치지 않게)
+    /// - 차트 계열 값 수를 항목 수에 맞추고, 유한하지 않은 값은 빈 값으로
+    pub fn repair(&mut self) {
+        let mut max = self.meta.id_counter;
+        let mut see = |id: &str| {
+            let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());
+            if let Ok(n) = digits.parse::<u64>() {
+                max = max.max(n);
+            }
+        };
+        for a in &self.assets {
+            see(&a.id);
+        }
+        for s in &self.slides {
+            see(&s.id);
+            s.elements.iter().for_each(|e| see(&e.id));
+            s.memos.iter().for_each(|m| see(&m.id));
+        }
+        self.meta.id_counter = max;
+
+        for el in self.slides.iter_mut().flat_map(|s| s.elements.iter_mut()) {
+            if let Content::Chart(c) = &mut el.content {
+                let n = c.categories.len();
+                for series in &mut c.series {
+                    series.values.resize(n, None);
+                    for v in &mut series.values {
+                        if v.is_some_and(|x| !x.is_finite()) {
+                            *v = None;
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

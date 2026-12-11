@@ -139,5 +139,5 @@ function InteractionPane() {
   );
 }
 
-const pane: PaneDef = { id: "interaction", title: "인터랙션", Component: InteractionPane, width: 340 };
+const pane: PaneDef = { id: "interaction", title: "인터랙션", Component: InteractionPane, width: 340, level: "advanced" };
 export default pane;

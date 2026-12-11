@@ -31,6 +31,19 @@ export interface DocFont {
 export interface ShowSettings {
   /** 마지막 다음에 처음으로, Esc 까지 반복 */
   loopUntilEsc: boolean;
+  /** 화면비가 다른 화면에서 보는 방식 (없으면 letterbox) */
+  fit?: StageFit;
+}
+
+/** letterbox: 슬라이드 비율 그대로 검은 여백 / fill: 화면을 채우고 요소는 위치 기준대로 */
+export type StageFit = "letterbox" | "fill";
+
+export type AnchorX = "left" | "center" | "right" | "stretch";
+export type AnchorY = "top" | "middle" | "bottom" | "stretch";
+/** 화면 채우기로 볼 때 붙일 가장자리. 없으면 절대 위치 (가운데 영역) */
+export interface Anchor {
+  x: AnchorX;
+  y: AnchorY;
 }
 
 export interface Meta {
@@ -138,6 +151,8 @@ export interface Element {
   interactions?: Interaction[];
   /** 처음에 숨겨 두고 인터랙션으로 보인다 */
   startHidden?: boolean;
+  /** 화면 채우기 위치 기준 */
+  anchor?: Anchor | null;
 }
 
 export type InteractionTrigger = "click" | "hover";
@@ -456,6 +471,8 @@ export interface Paragraph {
   runs: Run[];
   align: TextAlign;
   list?: "bullet" | "ordered";
+  /** 줄 간격 (글자 크기의 배수) */
+  lineHeight?: number;
 }
 
 export interface Run {
@@ -468,6 +485,10 @@ export interface Run {
   size?: number;
   font?: string;
   link?: string;
+  /** 글꼴 굵기 100~900 (있으면 bold 보다 우선) */
+  weight?: number;
+  /** 자간 (em) */
+  letterSpacing?: number;
 }
 
 /** 코어 Command (crates/slideflow-core/src/command.rs). 자주 쓰는 것만 타입을 좁혀 둔다. */
@@ -502,6 +523,7 @@ export type Command =
   | { type: "setContent"; elementId: Id; content: Content }
   | { type: "setFonts"; fonts: DocFont[] }
   | { type: "setInteractions"; elementId: Id; interactions: Interaction[]; startHidden: boolean }
+  | { type: "setAnchor"; elementId: Id; anchor: Anchor | null }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

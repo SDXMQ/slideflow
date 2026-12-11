@@ -11,6 +11,7 @@ import {
   ChevronsUp,
   Eye,
   ListOrdered,
+  ScanEye,
   SlidersHorizontal,
   Sparkle,
   type LucideIcon,
@@ -37,6 +38,7 @@ import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, Ribb
 import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { insertQuiz, insertTabs } from "../../interaction/interact.ts";
+import { Advanced } from "../../editor/mode.ts";
 
 /** 방향 접미사별 이름. 런타임에서 slide-out-x 는 slide-in-x 를 거꾸로 재생한다 */
 const DIRS: { suffix: string; in: string; out: string; inIcon: LucideIcon; outIcon: LucideIcon }[] = [
@@ -100,6 +102,7 @@ function AnimationsTab() {
   const info = a ? presetInfo(a.preset) : null;
   const hasSel = selection.length > 0;
   const anyAnim = !!slide?.elements.some((e) => e.animations.length);
+  const selAnim = !!slide?.elements.some((e) => selection.includes(e.id) && e.animations.length);
 
   const items: GalleryItem[] = [null, ...PRESETS];
   const family = info?.family;
@@ -107,7 +110,15 @@ function AnimationsTab() {
   return (
     <>
       <RibbonGroup label="미리 보기">
-        <RibbonButton size="large" icon={Eye} label="미리 보기" disabled={!anyAnim} onClick={previewAnimations} />
+        <RibbonButton size="large" icon={Eye} label="미리 보기" disabled={!anyAnim} onClick={() => previewAnimations()} />
+        <RibbonButton
+          size="large"
+          icon={ScanEye}
+          label="선택 개체만"
+          title="선택한 개체의 애니메이션만 재생합니다 (다른 개체는 제자리에 가만히 있음)"
+          disabled={!selAnim}
+          onClick={() => previewAnimations(undefined, editor().selection)}
+        />
       </RibbonGroup>
       <RibbonGroup label="애니메이션">
         <RibbonGallery
@@ -118,46 +129,48 @@ function AnimationsTab() {
           onPick={(it) => pickPreset(it ? it.preset : null)}
           render={cell}
         />
-        <RibbonDropdown size="large" icon={SlidersHorizontal} label="효과 옵션" disabled={!a}>
-          {(close) => (
-            <>
-              {family && (
-                <>
-                  <MenuHeader>방향</MenuHeader>
-                  {DIRS.map((d) => {
-                    const preset = `${family}-${d.suffix}` as AnimPreset;
-                    return (
-                      <MenuItem
-                        key={d.suffix}
-                        icon={family === "slide-in" ? d.inIcon : d.outIcon}
-                        label={family === "slide-in" ? d.in : d.out}
-                        checked={a?.preset === preset}
-                        onClick={() => {
-                          updateAnim({ preset });
-                          close();
-                        }}
-                      />
-                    );
-                  })}
-                </>
-              )}
-              <MenuHeader>속도 변화</MenuHeader>
-              {EASINGS.map((e) => (
-                <MenuItem
-                  key={e.value}
-                  label={e.label}
-                  checked={a?.easing === e.value}
-                  onClick={() => {
-                    updateAnim({ easing: e.value });
-                    close();
-                  }}
-                />
-              ))}
-            </>
-          )}
-        </RibbonDropdown>
+        <Advanced>
+          <RibbonDropdown size="large" icon={SlidersHorizontal} label="효과 옵션" disabled={!a}>
+            {(close) => (
+              <>
+                {family && (
+                  <>
+                    <MenuHeader>방향</MenuHeader>
+                    {DIRS.map((d) => {
+                      const preset = `${family}-${d.suffix}` as AnimPreset;
+                      return (
+                        <MenuItem
+                          key={d.suffix}
+                          icon={family === "slide-in" ? d.inIcon : d.outIcon}
+                          label={family === "slide-in" ? d.in : d.out}
+                          checked={a?.preset === preset}
+                          onClick={() => {
+                            updateAnim({ preset });
+                            close();
+                          }}
+                        />
+                      );
+                    })}
+                  </>
+                )}
+                <MenuHeader>속도 변화</MenuHeader>
+                {EASINGS.map((e) => (
+                  <MenuItem
+                    key={e.value}
+                    label={e.label}
+                    checked={a?.easing === e.value}
+                    onClick={() => {
+                      updateAnim({ easing: e.value });
+                      close();
+                    }}
+                  />
+                ))}
+              </>
+            )}
+          </RibbonDropdown>
+        </Advanced>
       </RibbonGroup>
-      <RibbonGroup label="고급 애니메이션">
+      <RibbonGroup label="고급 애니메이션" advanced>
         <RibbonDropdown size="large" icon={Sparkle} label="애니메이션 추가" disabled={!hasSel}>
           {(close) => (
             <PresetMenu
@@ -176,7 +189,7 @@ function AnimationsTab() {
           onClick={() => editor().toggleRightPane("animation")}
         />
       </RibbonGroup>
-      <RibbonGroup label="타이밍">
+      <RibbonGroup label="타이밍" advanced>
         <RibbonStack>
           <RibbonRow>
             <span className="sfx-label">시작:</span>
@@ -215,7 +228,7 @@ function AnimationsTab() {
           <RibbonButton icon={ChevronsDown} label="뒤로 이동" disabled={!a} onClick={() => moveTarget(1)} />
         </RibbonStack>
       </RibbonGroup>
-      <RibbonGroup label="인터랙션">
+      <RibbonGroup label="인터랙션" advanced>
         <RibbonButton
           size="large"
           icon={MousePointerClick}
@@ -229,9 +242,11 @@ function AnimationsTab() {
           <RibbonButton icon={CircleHelp} label="퀴즈 넣기" onClick={() => void insertQuiz()} />
         </RibbonStack>
       </RibbonGroup>
-      <ElementMotionGroup />
-      <TextEffectGroup />
-      <KeyframeGroup />
+      <Advanced>
+        <ElementMotionGroup />
+        <TextEffectGroup />
+        <KeyframeGroup />
+      </Advanced>
     </>
   );
 }

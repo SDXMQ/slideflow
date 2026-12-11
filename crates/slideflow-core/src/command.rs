@@ -150,6 +150,11 @@ pub enum Command {
         interactions: Vec<crate::model::Interaction>,
         start_hidden: bool,
     },
+    /// 화면 채우기로 볼 때의 위치 기준. None 이면 절대 위치.
+    SetAnchor {
+        element_id: Id,
+        anchor: Option<crate::model::Anchor>,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -172,6 +177,10 @@ impl Command {
     /// 커맨드를 적용하고 역 커맨드를 반환. 실패하면 문서는 변경되지 않는다.
     pub fn apply(self, doc: &mut Presentation) -> Result<Command> {
         use Command::*;
+        // 무한대·NaN 이 문서에 들어가면 저장한 파일을 다시 열 수 없다 (JSON 에서 null 이 됨).
+        if crate::finite::has_non_finite(&self) {
+            return Err(Error::Invalid("숫자 값이 너무 크거나 올바르지 않음".into()));
+        }
         Ok(match self {
             InsertSlide { index, mut slide } => {
                 if slide.id.is_empty() {
@@ -179,9 +188,33 @@ impl Command {
                 } else if doc.slide(&slide.id).is_some() {
                     return Err(Error::Invalid(format!("슬라이드 id 중복: {}", slide.id)));
                 }
+                // 이미 문서에 있거나 슬라이드 안에서 겹치는 요소 id 는 새로 짓고,
+                // 그 요소를 가리키는 그룹·인터랙션 대상도 같이 바꾼다 (슬라이드 복제·붙여넣기).
+                let mut renamed: std::collections::HashMap<Id, Id> = Default::default();
+                let mut seen: std::collections::HashSet<Id> = Default::default();
                 for el in &mut slide.elements {
-                    if el.id.is_empty() || doc.element(&el.id).is_some() {
-                        el.id = doc.next_id("e");
+                    if el.id.is_empty() || doc.element(&el.id).is_some() || seen.contains(&el.id) {
+                        let new_id = doc.next_id("e");
+                        if !el.id.is_empty() && !seen.contains(&el.id) {
+                            renamed.insert(el.id.clone(), new_id.clone());
+                        }
+                        el.id = new_id;
+                    }
+                    seen.insert(el.id.clone());
+                }
+                if !renamed.is_empty() {
+                    let map = |id: &mut Id| {
+                        if let Some(n) = renamed.get(id.as_str()) {
+                            *id = n.clone();
+                        }
+                    };
+                    for g in &mut slide.groups {
+                        g.iter_mut().for_each(map);
+                    }
+                    for el in &mut slide.elements {
+                        for it in &mut el.interactions {
+                            it.action.targets_mut().into_iter().for_each(map);
+                        }
                     }
                 }
                 let index = index.unwrap_or(doc.slides.len()).min(doc.slides.len());
@@ -262,6 +295,8 @@ impl Command {
                     let el = doc.element_mut(&id).expect("검증됨");
                     old.push((id, std::mem::replace(&mut el.frame, f)));
                 }
+                // 같은 id 가 두 번 오면 첫 값이 진짜 이전 값이다. 역순으로 두어 되돌릴 때 마지막에 적용되게 한다.
+                old.reverse();
                 SetFrames { frames: old }
             }
             SetZIndex { element_id, index } => {
@@ -444,6 +479,11 @@ impl Command {
                     interactions: old,
                     start_hidden: old_hidden,
                 }
+            }
+            SetAnchor { element_id, anchor } => {
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.anchor, anchor);
+                SetAnchor { element_id, anchor: old }
             }
         })
     }

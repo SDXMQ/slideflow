@@ -10,7 +10,12 @@ fn text(paragraphs: Vec<Paragraph>, v: VerticalAlign) -> Content {
 }
 
 fn para(runs: Vec<Run>, align: TextAlign) -> Paragraph {
-    Paragraph { runs, align, list: None }
+    Paragraph {
+        runs,
+        align,
+        list: None,
+        line_height: None,
+    }
 }
 
 fn styled(t: &str, size: f32, color: &str, bold: bool) -> Run {
@@ -85,6 +90,7 @@ pub fn demo() -> Presentation {
                 content: Content::Shape { shape: ShapeKind::Ellipse },
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
             Element {
                 id: ids[1].clone(),
@@ -112,6 +118,7 @@ pub fn demo() -> Presentation {
                 content: Content::Shape { shape: ShapeKind::Rect },
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
             Element {
                 id: ids[2].clone(),
@@ -134,6 +141,7 @@ pub fn demo() -> Presentation {
                 ),
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
             Element {
                 id: ids[3].clone(),
@@ -159,6 +167,7 @@ pub fn demo() -> Presentation {
                 ),
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
         ];
     }
@@ -190,6 +199,7 @@ pub fn demo() -> Presentation {
             ),
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         },
         Element {
             id: ids[5].clone(),
@@ -225,12 +235,14 @@ pub fn demo() -> Presentation {
                     runs: vec![styled(t, 48.0, "#334155", false)],
                     align: TextAlign::Left,
                     list: Some(ListKind::Bullet),
+                    line_height: None,
                 })
                 .collect(),
                 VerticalAlign::Middle,
             ),
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         },
     ];
     p.slides.push(slide2);

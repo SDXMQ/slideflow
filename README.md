@@ -6,7 +6,7 @@
 
 **슬라이드를 만들고, HTML 파일 하나로 내보내 브라우저에서 바로 발표하세요.**
 
-[English](README.en.md) · [데모 보기](https://sdxmq.github.io/slideflow/demo/) · [설치 파일 받기](https://github.com/SDXMQ/slideflow/releases)
+[English](README.en.md) · [소개 페이지](https://sdxmq.github.io/slideflow/) · [데모 보기](https://sdxmq.github.io/slideflow/demo/) · [설치 파일 받기](https://github.com/SDXMQ/slideflow/releases)
 
 <img src="docs/media/demo-cover.png" width="420" alt="SlideFlow 로 내보낸 데모 덱 표지"> <img src="docs/media/demo-cards.png" width="420" alt="글래스 카드와 애니메이션이 있는 데모 슬라이드">
 
@@ -49,6 +49,8 @@ cd slideflow
 cargo run -p slideflow-cli -- new deck.sflow --sample   # 데모 문서 만들기
 cargo run -p slideflow-cli -- export deck.sflow          # deck.html 로 내보내기
 ```
+
+AI 에이전트(Claude 등)가 발표 자료를 직접 만들고 고칠 수 있는 MCP 서버(`slideflow-mcp`)도 있습니다. 연결 방법은 [docs/MCP.md](docs/MCP.md)를 보세요.
 
 ## 라이선스
 

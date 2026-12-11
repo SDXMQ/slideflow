@@ -1,12 +1,14 @@
 import { BookOpen, Grid3x3, LayoutGrid, Magnet, Maximize, NotebookPen, PanelRight, RectangleHorizontal, Ruler, ZoomIn } from "lucide-react";
+import { Advanced, isVisibleIn } from "../../editor/mode.ts";
 import { useEditor, type ViewMode } from "../../editor/store.ts";
+import { ModeSwitch } from "../../shell/ModeSwitch.tsx";
 import { panes } from "../../panes/registry.ts";
 import { MenuItem, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
 const ZOOMS = [0.25, 0.33, 0.5, 0.66, 0.75, 1, 1.5, 2, 3, 4];
 
-/** 보기 탭: 프레젠테이션 보기 전환, 표시(눈금자·눈금선·안내선·노트), 확대/축소, 작업 창 */
+/** 보기 탭: 화면 모드(쉬운/고급), 프레젠테이션 보기 전환, 표시(눈금자·눈금선·안내선·노트), 확대/축소, 작업 창 */
 function ViewTab() {
   const view = useEditor((s) => s.view);
   const setView = useEditor((s) => s.setView);
@@ -20,7 +22,8 @@ function ViewTab() {
   const setZoom = useEditor((s) => s.setZoom);
   const rightPane = useEditor((s) => s.rightPane);
   const toggleRightPane = useEditor((s) => s.toggleRightPane);
-  const paneList = Object.values(panes);
+  const mode = useEditor((s) => s.mode);
+  const paneList = Object.values(panes).filter((p) => isVisibleIn(mode, p.level));
 
   const viewBtn = (mode: ViewMode, icon: typeof BookOpen, label: string) => (
     <RibbonButton size="large" icon={icon} label={label} active={view === mode} onClick={() => setView(mode)} />
@@ -28,6 +31,13 @@ function ViewTab() {
 
   return (
     <>
+      <RibbonGroup label="화면 모드">
+        <RibbonStack>
+          <ModeSwitch variant="ribbon" />
+          <span className="rb-hint">{mode === "easy" ? "자주 쓰는 기능만 보입니다" : "모든 기능과 세부 속성이 보입니다"}</span>
+        </RibbonStack>
+      </RibbonGroup>
+
       <RibbonGroup label="프레젠테이션 보기">
         {viewBtn("normal", RectangleHorizontal, "기본")}
         {viewBtn("sorter", LayoutGrid, "여러 슬라이드")}
@@ -36,8 +46,10 @@ function ViewTab() {
 
       <RibbonGroup label="표시">
         <RibbonStack>
-          <RibbonButton icon={Ruler} label="눈금자" active={showRuler} onClick={() => toggle("showRuler")} />
-          <RibbonButton icon={Grid3x3} label="눈금선" active={showGrid} onClick={() => toggle("showGrid")} />
+          <Advanced>
+            <RibbonButton icon={Ruler} label="눈금자" active={showRuler} onClick={() => toggle("showRuler")} />
+            <RibbonButton icon={Grid3x3} label="눈금선" active={showGrid} onClick={() => toggle("showGrid")} />
+          </Advanced>
           <RibbonButton icon={Magnet} label="스마트 안내선" active={showGuides} onClick={() => toggle("showGuides")} title="이동할 때 다른 개체·슬라이드 가장자리에 맞춥니다 (Alt: 일시 해제)" />
         </RibbonStack>
         <RibbonStack>

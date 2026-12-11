@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { hasBackend } from "../ipc.ts";
+import { flushPendingEdits } from "./pending.ts";
 import { editor, useEditor } from "./store.ts";
 
 /** 파일 동작 (저장/열기/내보내기). 경로는 파일 대화상자로 고르고, 읽기·쓰기는 코어가 한다. */
@@ -12,6 +13,12 @@ export interface FileInfo {
 
 const SFLOW = { name: "SlideFlow 프레젠테이션", extensions: ["sflow"] };
 const HTML = { name: "HTML 프레젠테이션", extensions: ["html", "htm"] };
+
+/** 열린 텍스트·노트 편집을 커밋하고, 보낸 명령이 모두 반영될 때까지 기다린다 (저장·내보내기 전에) */
+export async function settle() {
+  await flushPendingEdits();
+  await editor().whenIdle();
+}
 
 function setInfo(info: FileInfo) {
   useEditor.setState({ fileInfo: info });
@@ -27,6 +34,7 @@ export async function applyLoaded(info: FileInfo) {
 
 /** 저장되지 않은 변경이 있으면 버릴지 묻는다. 계속해도 되면 true */
 async function confirmDiscard(): Promise<boolean> {
+  await settle();
   if (!editor().status.dirty) return true;
   return ask("저장하지 않은 변경 사항이 있습니다. 버리고 계속할까요?", { title: "SlideFlow", kind: "warning", okLabel: "버리기", cancelLabel: "취소" });
 }
@@ -58,6 +66,7 @@ export async function openDocumentAt(path: string) {
 /** 저장 (경로가 없으면 다른 이름으로 저장). 성공하면 true */
 export async function saveDocument(): Promise<boolean> {
   if (!hasBackend) return false;
+  await settle();
   try {
     setInfo(await invoke<FileInfo>("save_document", { path: null }));
     await editor().refresh();
@@ -71,6 +80,7 @@ export async function saveDocument(): Promise<boolean> {
 
 export async function saveDocumentAs(): Promise<boolean> {
   if (!hasBackend) return false;
+  await settle();
   const title = editor().doc?.meta.title ?? "프레젠테이션";
   const path = await save({ defaultPath: `${title}.sflow`, filters: [SFLOW] });
   if (!path) return false;
@@ -87,6 +97,7 @@ export async function saveDocumentAs(): Promise<boolean> {
 /** imageQuality: WebP 재압축 품질 (1~100), null 이면 원본 이미지 그대로 */
 export async function exportHtml(imageQuality: number | null = 85): Promise<string | null> {
   if (!hasBackend) return null;
+  await settle();
   const title = editor().doc?.meta.title ?? "프레젠테이션";
   const path = await save({ defaultPath: `${title}.html`, filters: [HTML] });
   if (!path) return null;

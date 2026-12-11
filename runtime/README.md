@@ -52,6 +52,14 @@ core의 HTML 내보내기는 이 두 파일을 **이 경로 그대로** 읽어 �
 | `.sf-slide` | `data-advance-after="ms"` | 슬라이드 진입(전환·자동 단계 포함) 뒤, 그리고 각 클릭 단계가 끝난 뒤 ms 가 지나면 자동으로 `next()` |
 | `.sf-el` | `data-anims='[…]'` | 요소 하나에 애니메이션 여러 개: `[{"preset","trigger","delay","duration","easing","order"}]`. 있으면 단일 `data-anim*` 보다 우선 |
 
+### 계약 확장 (v0.0.3, 선택)
+
+| 위치 | 속성 | 의미 |
+|---|---|---|
+| `.sf-deck` | `data-fit="fill"` | 화면비가 슬라이드와 달라도 검은 여백 없이 화면을 채운다. 배율은 그대로 두고 스테이지를 화면 비율로 넓힌 뒤, 넓어진 만큼(스테이지 px)을 덱의 `--sf-dx` `--sf-dy` 에 넣는다. `units` 배율 모드에서는 레터박스로 보인다 |
+| `.sf-el` | `data-ax="left\|center\|right\|stretch"` `data-ay="top\|middle\|bottom\|stretch"` | 채우기 때의 위치 기준. 없으면 `center`/`middle`: 가운데 영역 안 절대 위치. `left`·`top` 은 그대로, `right`·`bottom` 은 넓어진 만큼, `center`·`middle` 은 절반 옮긴다 |
+| `.sf-el` | `style="--sf-ew:Npx; --sf-eh:Npx"` | `stretch` 일 때 원래 너비·높이. 여기에 넓어진 만큼을 더한다 |
+
 애니메이션 순서: core 는 슬라이드 안 모든 애니메이션을 (`Animation.order`, 요소 z 순서, 요소 안 인덱스) 로 정렬한 **순번**을
 `data-anim-order`(단일 속성, 요소에서 가장 먼저 재생되는 애니메이션) 와 `data-anims[].order` 에 넣는다. 런타임은 순번으로
 요소를 가로질러 정렬한다. 요소의 대기 상태(`sf-pending`)는 그 요소의 첫 애니메이션이 등장일 때만 붙는다.

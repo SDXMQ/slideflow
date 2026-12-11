@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { registerPendingEdit } from "../editor/pending.ts";
 import { EditorContent, useEditor as useTiptap, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
@@ -6,6 +7,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { editor } from "../editor/store.ts";
 import type { Element, Run, TextContent } from "../model.ts";
 import { fromDoc, setActiveRichText, toDoc } from "./richText.ts";
+import { SfTypography } from "./typography.ts";
 
 /**
  * 텍스트 편집 모드 (DESIGN §10): 편집 중인 박스에만 Tiptap 을 붙인다.
@@ -45,6 +47,7 @@ export function TextEditor({ element }: { element: Element }) {
       Color,
       FontSize,
       FontFamily,
+      SfTypography,
       TextAlign.configure({ types: ["paragraph"], alignments: ["left", "center", "right", "justify"] }),
     ],
     content: toDoc(content),
@@ -79,17 +82,24 @@ export function TextEditor({ element }: { element: Element }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tiptap]);
 
-  // 끝날 때(언마운트) 바뀌었으면 1회 커밋
-  useEffect(
-    () => () => {
-      if (!latest.current) return;
-      const next = fromDoc(latest.current, vAlignRef.current, fallback);
-      if (JSON.stringify(next) === originalJson.current) return;
-      void editor().apply({ type: "setTextContent", elementId: element.id, content: next });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  // 바뀌었으면 1회 커밋. 끝날 때(언마운트)와, 저장·쇼 시작·닫기 전(flushPendingEdits)에 부른다.
+  const commit = () => {
+    if (!latest.current) return;
+    const next = fromDoc(latest.current, vAlignRef.current, fallback);
+    const json = JSON.stringify(next);
+    if (json === originalJson.current) return;
+    originalJson.current = json;
+    return editor().apply({ type: "setTextContent", elementId: element.id, content: next });
+  };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  useEffect(() => {
+    const unregister = registerPendingEdit(() => commitRef.current());
+    return () => {
+      unregister();
+      void commitRef.current();
+    };
+  }, []);
 
   // 편집 영역·리본·팝업 밖을 누르면 편집 종료
   useEffect(() => {
@@ -133,7 +143,8 @@ export function TextEditor({ element }: { element: Element }) {
       style={style}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
-        e.stopPropagation();
+        // 저장(Ctrl+S)·쇼(F5)는 전역 단축키로 보낸다. 나머지 키는 편집기 몫이다.
+        if (!passToGlobal(e)) e.stopPropagation();
         if (e.key === "Escape") {
           e.preventDefault();
           editor().setEditingText(null);
@@ -143,4 +154,10 @@ export function TextEditor({ element }: { element: Element }) {
       <EditorContent editor={tiptap} />
     </div>
   );
+}
+
+/** 텍스트 편집 중에도 전역 단축키로 보내는 키 (editor/shortcuts.ts 가 먼저 편집 내용을 커밋한다) */
+export function passToGlobal(e: { key: string; ctrlKey: boolean; metaKey: boolean }): boolean {
+  const k = e.key.toLowerCase();
+  return e.key === "F5" || ((e.ctrlKey || e.metaKey) && (k === "s" || k === "o" || k === "n"));
 }

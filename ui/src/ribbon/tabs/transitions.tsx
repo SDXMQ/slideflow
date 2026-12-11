@@ -26,6 +26,7 @@ import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, Ribb
 import { MorphTransitionGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { RibbonCheck } from "../sfxControls.tsx";
+import { Advanced } from "../../editor/mode.ts";
 
 /** 전환 갤러리 (런타임 전환 이름과 1:1) */
 export const TRANSITIONS: { kind: TransitionKind; label: string; icon: LucideIcon; directional?: boolean }[] = [
@@ -110,7 +111,7 @@ function TransitionsTab() {
           )}
         </RibbonDropdown>
       </RibbonGroup>
-      <RibbonGroup label="타이밍">
+      <RibbonGroup label="타이밍" advanced>
         <RibbonStack>
           <RibbonRow>
             <span className="sfx-label">소리:</span>
@@ -160,7 +161,9 @@ function TransitionsTab() {
           </RibbonRow>
         </RibbonStack>
       </RibbonGroup>
-      <MorphTransitionGroup />
+      <Advanced>
+        <MorphTransitionGroup />
+      </Advanced>
     </>
   );
 }

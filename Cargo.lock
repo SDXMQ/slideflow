@@ -3418,7 +3418,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "slideflow-app"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3430,7 +3430,7 @@ dependencies = [
 
 [[package]]
 name = "slideflow-cli"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3440,7 +3440,7 @@ dependencies = [
 
 [[package]]
 name = "slideflow-core"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "fontcull",
@@ -3452,6 +3452,16 @@ dependencies = [
  "ttf2woff2",
  "webp",
  "zip",
+]
+
+[[package]]
+name = "slideflow-mcp"
+version = "1.0.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "slideflow-core",
 ]
 
 [[package]]

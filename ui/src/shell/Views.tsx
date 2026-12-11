@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { moveSlide } from "../editor/actions.ts";
 import { editor, useEditor } from "../editor/store.ts";
@@ -84,7 +84,14 @@ export function ReadingView() {
 /** 오른쪽 작업 창 호스트 (panes/ 에 등록된 창) */
 export function RightPaneHost() {
   const id = useEditor((s) => s.rightPane);
+  const mode = useEditor((s) => s.mode);
   const pane = id ? panes[id] : undefined;
+  // 쉬운 모드로 바꾸면 고급 전용 작업 창은 닫는다. (모드를 바꾼 순간에만: 쉬운 모드에서
+  // 개체를 눌러 여는 경우는 그대로 둔다)
+  useEffect(() => {
+    const cur = editor().rightPane;
+    if (mode === "easy" && cur && panes[cur]?.level === "advanced") editor().toggleRightPane(cur);
+  }, [mode]);
   if (!pane) return null;
   return (
     <aside className="right-pane" style={{ width: pane.width ?? 300 }}>

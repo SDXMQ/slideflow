@@ -39,6 +39,14 @@
  *   .sf-el:    data-anims='[{"preset","trigger","delay","duration","easing","order"}, …]'
  *              요소 하나에 애니메이션 여러 개. 있으면 data-anim* 단일 속성보다 우선.
  *              order 는 슬라이드 전체 순번 (요소를 가로질러 정렬).
+ *
+ * 계약 확장 (v0.0.3, 생략 가능):
+ *   .sf-deck:  data-fit="fill"                  화면비가 달라도 검은 여백 없이 화면을 채운다.
+ *              스테이지를 화면 비율로 넓히고 넓어진 만큼을 --sf-dx/--sf-dy(px)로 알린다.
+ *              (units 배율 모드에서는 지원하지 않고 레터박스로 보인다)
+ *   .sf-el:    data-ax="left|center|right|stretch" data-ay="top|middle|bottom|stretch"
+ *              채우기 때의 위치 기준. 없으면 center/middle (가운데 영역 안의 절대 위치).
+ *              stretch 는 --sf-ew/--sf-eh(원래 너비·높이 px)에 늘어난 만큼을 더한다.
  */
 (function (global) {
   'use strict';
@@ -447,6 +455,8 @@
         hash: root.getAttribute('data-hash') !== 'false',
         debug: root.hasAttribute('data-debug'),
         loop: root.getAttribute('data-loop') === 'true',
+        // 'letterbox' | 'fill'
+        fit: root.getAttribute('data-fit') === 'fill' ? 'fill' : 'letterbox',
         // data-advance-after 자동 넘김과 전환 소리 (에디터 미리보기는 끌 수 있다)
         autoAdvance: true,
         sound: true
@@ -474,6 +484,10 @@
     var running = [];       // 현재 단계의 Animation 객체
     var transitionAnims = [];
     var autoTimer = 0;
+    // 전환이 끝나면 재생할 자동 단계. 그 전에 넘기면 즉시 끝 상태로 보낸다.
+    var pendingAuto = null;
+    // 진행 중인 전환의 정리 함수. 다음 전환 전에 동기로 불러, 늦게 온 이벤트가 새 전환을 건드리지 않게 한다.
+    var transitionCleanup = null;
     var advanceTimer = 0;
     var cleanups = [];
     var scale = 1;
@@ -504,6 +518,18 @@
       var s = Math.min(cw / W, ch / H);
       var ox = (cw - W * s) / 2;
       var oy = (ch - H * s) / 2;
+      // 화면 채우기: 배율은 그대로 두고 스테이지를 화면 비율로 넓힌다.
+      var fill = opts.fit === 'fill' && opts.scaleMode !== 'units';
+      var dx = fill ? cw / s - W : 0;
+      var dy = fill ? ch / s - H : 0;
+      if (fill) {
+        ox = 0;
+        oy = 0;
+      }
+      stage.style.width = fill ? W + dx + 'px' : '';
+      stage.style.height = fill ? H + dy + 'px' : '';
+      root.style.setProperty('--sf-dx', dx + 'px');
+      root.style.setProperty('--sf-dy', dy + 'px');
       if (opts.snap) {
         var dpr = global.devicePixelRatio || 1;
         ox = Math.round(ox * dpr) / dpr;
@@ -527,7 +553,7 @@
       } else {
         stage.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + s + ')';
       }
-      emit('layout', { scale: s, offsetX: ox, offsetY: oy });
+      emit('layout', { scale: s, offsetX: ox, offsetY: oy, extraX: dx, extraY: dy });
     }
 
     /* ── 요소 상태 ── */
@@ -538,7 +564,8 @@
           // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
           if (seen.indexOf(it.el) >= 0) return;
           seen.push(it.el);
-          it.el.getAnimations().forEach(function (a) { a.cancel(); });
+          // 런타임이 만든 애니메이션만 취소한다 (효과 모듈·CSS 상시 모션은 그대로)
+          it.el.getAnimations().forEach(function (a) { if (a.sfRuntime) a.cancel(); });
           it.el.classList.remove('sf-gone');
           it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
         });
@@ -553,6 +580,11 @@
 
     function stopRunning() {
       clearTimeout(autoTimer);
+      if (pendingAuto) {
+        var p = pendingAuto;
+        pendingAuto = null;
+        playStep(p, true);
+      }
       clearTimeout(advanceTimer);
       running.forEach(finishNow);
       running = [];
@@ -582,6 +614,7 @@
           // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감
           fill: it.def.kind === 'emphasis' ? 'none' : 'both'
         });
+        anim.sfRuntime = true;
         if (it.def.kind === 'exit') {
           anim.sfExitEl = el;
           // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 무시
@@ -612,11 +645,14 @@
 
     /* ── 전환 ── */
     function finishTransition() {
-      transitionAnims.forEach(function (a) { a.finish(); });
+      var anims = transitionAnims;
       transitionAnims = [];
+      anims.forEach(function (a) { a.finish(); });
+      if (transitionCleanup) transitionCleanup(true);
     }
 
-    function runTransition(from, to, backward) {
+    /** 전환 재생. 재생하면 길이(ms), 아니면 0. afterLeave 는 떠나는 슬라이드가 안 보이게 된 뒤 부른다. */
+    function runTransition(from, to, backward, afterLeave) {
       var kind = to.getAttribute('data-transition') || 'none';
       var dur = num(to.getAttribute('data-transition-duration'), 500);
       var easing = to.getAttribute('data-transition-easing') || 'cubic-bezier(.4,0,.2,1)';
@@ -634,14 +670,20 @@
       var b = outKf ? from.animate(outKf, timing) : null;
       if (a) transitionAnims.push(a);
       if (b) transitionAnims.push(b);
-      var done = function () {
+      // finish·cancel 이벤트는 비동기다. 그 사이 다음 전환이 시작됐으면 (정리 함수가 바뀌었으면) 무시한다.
+      var done = function (finished) {
+        if (transitionCleanup !== done) return;
+        transitionCleanup = null;
         from.classList.remove('sf-leaving');
         from.style.zIndex = '';
         to.style.zIndex = '';
+        // 취소는 3D·모프 효과가 전환을 넘겨받은 경우라 떠나는 슬라이드가 아직 보인다. 되돌리지 않는다.
+        if (finished && afterLeave) afterLeave();
       };
+      transitionCleanup = done;
       var main = a || b;
-      main.addEventListener('finish', done);
-      main.addEventListener('cancel', done);
+      main.addEventListener('finish', function () { done(true); });
+      main.addEventListener('cancel', function () { done(false); });
       return dur;
     }
 
@@ -663,12 +705,16 @@
       var from = index >= 0 ? slides[index] : null;
       var to = slides[i];
       var backward = i < index;
-      if (from && from !== to) resetSlide(index);
+      // 떠나는 슬라이드는 전환이 끝나 안 보이게 된 뒤 처음 상태로 되돌린다.
+      // 전환 중에 되돌리면 등장 요소가 사라지고 퇴장한 요소가 다시 보인다.
+      var fromIndex = index;
+      var resetFrom = from && from !== to ? function () { if (slides[fromIndex] !== slides[index]) resetSlide(fromIndex); } : null;
       if (from) from.classList.remove('sf-current');
       to.classList.add('sf-current');
       index = i;
 
-      var transDur = o.instant ? 0 : runTransition(from !== to ? from : null, to, backward);
+      var transDur = o.instant ? 0 : runTransition(from !== to ? from : null, to, backward, resetFrom);
+      if (!transDur && resetFrom) resetFrom();
       if (!o.instant && opts.sound && from && from !== to) playSound(to.getAttribute('data-transition-sound'));
 
       var autoLen = 0;
@@ -685,7 +731,11 @@
             stepsDone = 1;
             var step = steps[i][0];
             autoLen = stepLength(step);
-            autoTimer = setTimeout(function () { playStep(step, false); }, transDur);
+            pendingAuto = step;
+            autoTimer = setTimeout(function () {
+              pendingAuto = null;
+              playStep(step, false);
+            }, transDur);
           }
         }
       }
@@ -701,8 +751,10 @@
     /** 다음 클릭 단계 재생, 남은 단계가 없으면 다음 슬라이드. 재생 중이면 끝까지 건너뛴다. */
     this.next = function () {
       if (transitionAnims.length) finishTransition();
-      if (isRunning()) {
+      // 재생 중이거나 곧 재생될 단계가 있으면 끝 상태로 건너뛰고, 자동 넘김은 다시 건다.
+      if (isRunning() || pendingAuto) {
         stopRunning();
+        scheduleAdvance(0);
         return;
       }
       var list = steps[index];
@@ -765,6 +817,12 @@
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
         var t = e.target;
         if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        // 한 페이지에 덱이 여럿이면 초점이 이 덱 안에 있을 때만 반응한다.
+        var doc = global.document;
+        var focused = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null;
+        if (focused ? !root.contains(focused) && focused.closest && focused.closest('.sf-deck') : doc.querySelectorAll('.sf-deck').length > 1) return;
+        // 초점이 링크·버튼·미디어에 있으면 Enter·Space 는 그 요소의 몫이다.
+        if ((e.key === 'Enter' || e.key === ' ') && t && t !== root && t.closest && t.closest('a[href],button,summary,video,audio,iframe,[role="button"],[role="link"]')) return;
         switch (e.key) {
           case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter':
             self.next(); break;
@@ -908,9 +966,11 @@
   function syncMedia(e) {
     var root = e.target;
     if (!root || !root.querySelectorAll || !e.detail) return;
-    toArray(root.querySelectorAll('.sf-slide')).forEach(function (slide, i) {
+    // detail.index 는 숨긴 슬라이드를 뺀 번호라 전체 목록과 다르다. 현재 표시(sf-current)로 찾는다.
+    toArray(root.querySelectorAll('.sf-slide')).forEach(function (slide) {
+      var current = slide.classList.contains('sf-current');
       toArray(slide.querySelectorAll('video, audio')).forEach(function (m) {
-        if (i !== e.detail.index) {
+        if (!current) {
           if (!m.paused) m.pause();
         } else if (m.hasAttribute('data-sf-autoplay') && m.paused) {
           try { m.currentTime = 0; } catch (err) { /* 메타데이터 전 */ }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Circle, Clock, Copy, LayoutGrid, List, MousePointerClick, Play, Trash2, Link2 } from "lucide-react";
+import { Circle, Clock, Copy, LayoutGrid, List, MousePointerClick, Play, ScanEye, Trash2, Link2 } from "lucide-react";
 import { useAnimRec } from "../animation/record.ts";
 import { StackTable } from "../animation/StackTable.tsx";
 import { duplicateSlide } from "../editor/actions.ts";
@@ -16,7 +16,7 @@ import {
   useAnimSel,
   type SeqItem,
 } from "../animation/sequence.ts";
-import { editor, useCurrentSlide } from "../editor/store.ts";
+import { editor, useCurrentSlide, useEditor } from "../editor/store.ts";
 import type { AnimTrigger } from "../model.ts";
 import { RibbonNumber, RibbonSelect } from "../ribbon/components.tsx";
 import { previewAnimations } from "../slideshow/preview.ts";
@@ -38,6 +38,8 @@ function AnimationPane() {
   const [drop, setDrop] = useState<number | null>(null);
   const isSel = (it: SeqItem) => sel?.elementId === it.elementId && sel.index === it.index;
   const cur = seq.find(isSel);
+  const selection = useEditor((s) => s.selection);
+  const selHasAnim = seq.some((it) => selection.includes(it.elementId));
 
   const choose = (it: SeqItem) => {
     useAnimSel.getState().setSel({ elementId: it.elementId, index: it.index });
@@ -49,6 +51,15 @@ function AnimationPane() {
       <div className="anim-pane-bar">
         <button type="button" className="anim-play" disabled={!seq.length} onClick={() => previewAnimations()}>
           <Play size={14} /> 모두 재생
+        </button>
+        <button
+          type="button"
+          className="anim-play"
+          title="캔버스에서 선택한 개체의 애니메이션만 재생합니다"
+          disabled={!selHasAnim}
+          onClick={() => previewAnimations(undefined, selection)}
+        >
+          <ScanEye size={14} /> 선택만
         </button>
         <button
           type="button"

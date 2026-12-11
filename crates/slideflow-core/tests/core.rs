@@ -30,6 +30,7 @@ fn text_el(t: &str) -> Element {
         }),
         interactions: vec![],
         start_hidden: false,
+        anchor: None,
     }
 }
 
@@ -69,7 +70,7 @@ fn newer_schema_is_rejected() {
 fn insert_move_undo_redo() {
     let doc = Presentation::new("t");
     let slide_id = doc.slides[0].id.clone();
-    let mut ed = Editor::new(doc.clone());
+    let mut ed = Editor::new(doc);
 
     ed.apply(Command::InsertElement {
         slide_id: slide_id.clone(),
@@ -349,6 +350,7 @@ fn html_roundtrip_restores_document_and_assets() {
             },
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         },
     }
     .apply(&mut doc)
@@ -531,7 +533,10 @@ fn new_commands_have_inverses() {
             hidden: true,
         },
         Command::SetShowSettings {
-            show: ShowSettings { loop_until_esc: true },
+            show: ShowSettings {
+                loop_until_esc: true,
+                ..Default::default()
+            },
         },
         Command::SetSlideSize {
             size: Size { width: 1440, height: 1080 },
@@ -822,6 +827,7 @@ fn set_content_replaces_table_and_rejects_kind_change() {
         content: Content::Table(TableContent::new(2, 2)),
         interactions: vec![],
         start_hidden: false,
+        anchor: None,
     };
     ed.apply(Command::InsertElement {
         slide_id,
@@ -893,6 +899,7 @@ fn model3d_export_carries_model_once_and_roundtrips() {
             content: content.clone(),
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         });
     }
     let out = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());
@@ -957,4 +964,83 @@ fn imported_font_is_embedded_as_subset_only_when_used() {
     assert!(ed.doc().fonts.is_empty());
     assert!(ed.undo());
     assert_eq!(ed.doc().fonts.len(), 1);
+}
+
+#[test]
+fn typography_exports_weight_spacing_and_line_height() {
+    let mut doc = Presentation::new("t");
+    let mut el = text_el("가나다");
+    if let Content::Text(t) = &mut el.content {
+        let p = &mut t.paragraphs[0];
+        p.line_height = Some(1.6);
+        p.runs[0].bold = true;
+        p.runs[0].weight = Some(300);
+        p.runs[0].letter_spacing = Some(-0.02);
+    }
+    el.id = "e9".into();
+    doc.slides[0].elements.push(el);
+    let html = html::render_deck_markup(&doc, &NoAssets);
+    assert!(html.contains("line-height:1.6"), "{html}");
+    assert!(html.contains("font-weight:300;"));
+    assert!(!html.contains("font-weight:700"), "굵기가 굵게보다 우선");
+    assert!(html.contains("letter-spacing:-0.02em"));
+
+    // 새 필드는 기본값이면 JSON 에 쓰지 않는다 (예전 파일과 같은 모양)
+    let plain = Presentation::new("t").to_json().unwrap();
+    assert!(!plain.contains("lineHeight") && !plain.contains("letterSpacing"));
+    let back = Presentation::from_json(&doc.to_json().unwrap()).unwrap();
+    // 손으로 넣은 e9 때문에 불러올 때 id 카운터가 9 로 올라간다.
+    doc.repair();
+    assert_eq!(back, doc);
+}
+
+#[test]
+fn anchor_and_fill_export_and_undo() {
+    let doc = Presentation::new("t");
+    let sid = doc.slides[0].id.clone();
+    let mut ed = Editor::new(doc);
+    ed.apply(Command::InsertElement {
+        slide_id: sid.clone(),
+        index: None,
+        element: text_el("머리말"),
+    })
+    .unwrap();
+    let id = ed.doc().slides[0].elements[0].id.clone();
+
+    // 기본: 위치 기준 없음, 쇼는 레터박스 → 내보내기에 흔적 없음, JSON 에도 없음
+    let html0 = html::render_deck_markup(ed.doc(), &NoAssets);
+    assert!(!html0.contains("data-fit") && !html0.contains("data-ax"));
+    let json0 = ed.doc().to_json().unwrap();
+    assert!(!json0.contains("\"anchor\"") && !json0.contains("\"fit\""));
+
+    let anchor = Anchor {
+        x: AnchorX::Stretch,
+        y: AnchorY::Top,
+    };
+    ed.apply(Command::SetAnchor {
+        element_id: id.clone(),
+        anchor: Some(anchor),
+    })
+    .unwrap();
+    ed.apply(Command::SetShowSettings {
+        show: ShowSettings {
+            fit: StageFit::Fill,
+            ..Default::default()
+        },
+    })
+    .unwrap();
+    let html1 = html::render_deck_markup(ed.doc(), &NoAssets);
+    assert!(html1.contains("data-fit=\"fill\""));
+    assert!(html1.contains("data-ax=\"stretch\" data-ay=\"top\""));
+    assert!(html1.contains("--sf-ew:300px"));
+
+    // JSON 왕복
+    let back = Presentation::from_json(&ed.doc().to_json().unwrap()).unwrap();
+    assert_eq!(back.slides[0].elements[0].anchor, Some(anchor));
+    assert_eq!(back.show.fit, StageFit::Fill);
+
+    ed.undo();
+    ed.undo();
+    assert_eq!(ed.doc().slides[0].elements[0].anchor, None);
+    assert_eq!(ed.doc().show.fit, StageFit::Letterbox);
 }

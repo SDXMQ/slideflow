@@ -140,6 +140,9 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
     if doc.show.loop_until_esc {
         out.push_str(" data-loop=\"true\"");
     }
+    if doc.show.fit == StageFit::Fill {
+        out.push_str(" data-fit=\"fill\"");
+    }
     out.push_str(">\n");
     for slide in &doc.slides {
         render_slide(&mut out, doc, slide, assets);
@@ -317,11 +320,23 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
     if el.start_hidden {
         classes.push("sf-int-hidden");
     }
+    // 화면 채우기 위치 기준 (런타임이 data-fit="fill" 일 때만 쓴다)
+    let mut anchor_attrs = String::new();
+    if let Some(a) = el.anchor {
+        let _ = write!(anchor_attrs, " data-ax=\"{}\" data-ay=\"{}\"", a.x.as_str(), a.y.as_str());
+        if a.x == AnchorX::Stretch {
+            let _ = write!(css, "--sf-ew:{}px;", num(el.frame.w));
+        }
+        if a.y == AnchorY::Stretch {
+            let _ = write!(css, "--sf-eh:{}px;", num(el.frame.h));
+        }
+    }
     let _ = write!(
         out,
-        "<div class=\"{}\" data-el-id=\"{}\" style=\"{}\"",
+        "<div class=\"{}\" data-el-id=\"{}\"{} style=\"{}\"",
         classes.join(" "),
         esc_attr(&el.id),
+        anchor_attrs,
         esc_attr(&css)
     );
     out.push_str(&fx_attrs);
@@ -459,7 +474,11 @@ fn render_text(out: &mut String, t: &TextContent) {
             open_list = p.list;
         }
         let tag = if p.list.is_some() { "li" } else { "p" };
-        let _ = write!(out, "<{tag} style=\"text-align:{}\">", align_css(p.align));
+        let _ = write!(out, "<{tag} style=\"text-align:{}", align_css(p.align));
+        if let Some(lh) = p.line_height.filter(|v| v.is_finite() && *v > 0.0) {
+            let _ = write!(out, ";line-height:{}", num(lh.clamp(0.5, 5.0)));
+        }
+        out.push_str("\">");
         if p.runs.iter().all(|r| r.text.is_empty()) {
             out.push_str("<br>");
         }
@@ -485,8 +504,12 @@ fn render_run(out: &mut String, r: &Run) {
         return;
     }
     let mut css = String::new();
-    if r.bold {
-        css.push_str("font-weight:700;");
+    match r.weight {
+        Some(w) => {
+            let _ = write!(css, "font-weight:{};", w.clamp(100, 900));
+        }
+        None if r.bold => css.push_str("font-weight:700;"),
+        None => {}
     }
     if r.italic {
         css.push_str("font-style:italic;");
@@ -502,6 +525,9 @@ fn render_run(out: &mut String, r: &Run) {
     }
     if let Some(f) = &r.font {
         let _ = write!(css, "font-family:{};", css_font_name(f));
+    }
+    if let Some(ls) = r.letter_spacing.filter(|v| v.is_finite() && *v != 0.0) {
+        let _ = write!(css, "letter-spacing:{}em;", num(ls.clamp(-0.5, 2.0)));
     }
     let text = esc_text(&r.text).replace('\n', "<br>");
     let inner = if css.is_empty() {
@@ -1245,6 +1271,7 @@ mod tests {
             content,
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         });
         doc
     }

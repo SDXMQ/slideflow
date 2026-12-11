@@ -32,6 +32,20 @@ pub fn import(html: &str) -> Result<(Presentation, MemoryAssets)> {
             assets.insert(asset.path.clone(), bytes);
         }
     }
+    // 쓰이지 않던 에셋은 내보낸 HTML 에 바이트가 없다. 목록에 남겨 두면 `.sflow` 저장이
+    // MissingAsset 으로 실패하므로 버린다 (쓰이는데 바이트가 없는 것은 그대로 두어 오류로 알린다).
+    let unused: Vec<String> = {
+        let mut probe = doc.clone();
+        probe.assets.clear();
+        let body = probe.to_json()?;
+        doc.assets
+            .iter()
+            .filter(|a| a.kind != AssetKind::Font && assets.get(&a.path).is_none())
+            .filter(|a| !body.contains(&format!("\"{}\"", a.id)))
+            .map(|a| a.id.clone())
+            .collect()
+    };
+    doc.assets.retain(|a| !unused.contains(&a.id));
     // 가져온 글꼴 파일은 서브셋으로만 들어 있어 원본을 되찾을 수 없다.
     // 이름은 남기고 PC 글꼴로 바꿔, 이 PC 에 같은 글꼴이 있으면 그대로 쓰게 한다.
     let lost: Vec<String> = doc
