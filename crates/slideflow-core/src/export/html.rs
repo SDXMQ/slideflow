@@ -439,6 +439,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         let _ = write!(out, " data-anims=\"{}\"", esc_attr(&format!("[{}]", list.join(","))));
     }
     out.push('>');
+    render_fill_image(out, doc, el, assets);
     match &el.content {
         Content::Text(t) => render_text(out, t),
         Content::Shape { shape } => render_shape_extra(out, *shape, &el.style, &el.frame, shape_d.as_deref()),
@@ -833,6 +834,27 @@ fn frame_css(f: &Frame) -> String {
     s
 }
 
+/// 그림 채우기: 도형·텍스트 상자 뒤에 깔리는 `<img>`. 도형은 clip-path, 둥근 모서리는 `border-radius:inherit`
+/// 로 같이 잘린다. 뒤따르는 내용은 런타임 CSS 가 위로 올린다.
+fn render_fill_image(out: &mut String, doc: &Presentation, el: &Element, assets: &dyn AssetResolver) {
+    let Fill::Image { asset_id, fit } = &el.style.fill else {
+        return;
+    };
+    let fillable = matches!(&el.content, Content::Text(_)) || matches!(&el.content, Content::Shape { shape } if *shape != ShapeKind::Line);
+    if !fillable {
+        return;
+    }
+    if let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u))) {
+        let _ = write!(
+            out,
+            "<img class=\"sf-fill-img\" alt=\"\" data-asset-id=\"{}\" src=\"{}\" style=\"object-fit:{}\">",
+            esc_attr(&asset.id),
+            esc_attr(&url),
+            fit.css()
+        );
+    }
+}
+
 fn style_css(css: &mut String, st: &Style, content: &Content) {
     match &st.fill {
         _ if matches!(content, Content::Shape { shape: ShapeKind::Line }) => {}
@@ -843,6 +865,8 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
         Fill::LinearGradient { angle, stops } => {
             let _ = write!(css, "background:{};", linear_gradient(*angle, stops));
         }
+        // 그림 채우기는 요소 첫 자식 <img class="sf-fill-img"> 로 그린다 (render_fill_image).
+        Fill::Image { .. } => {}
     }
     let svg_outline =
         matches!(content, Content::Shape { shape } if !matches!(shape, ShapeKind::Rect | ShapeKind::Ellipse | ShapeKind::RoundRect));
@@ -1309,6 +1333,7 @@ mod tests {
         let mut doc = Presentation::new("t");
         let sid = doc.slides[0].id.clone();
         doc.slide_mut(&sid).unwrap().elements.push(Element {
+            lock_aspect: false,
             web: Default::default(),
             id: "e1".into(),
             frame: Frame {

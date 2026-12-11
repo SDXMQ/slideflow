@@ -114,6 +114,16 @@ export async function insertPicture() {
   });
 }
 
+/** 그림 파일을 골라 에셋으로만 등록 (그림 채우기 등). 취소·실패면 null */
+export async function pickImageAsset(): Promise<Asset | null> {
+  const file = await pickFile("image/*");
+  if (!file) return null;
+  return guarded(async () => {
+    const size = await mediaSize(file, "image");
+    return addAsset(file, "image", size ?? undefined);
+  });
+}
+
 /** 비디오/오디오: 파일 선택 → 에셋 등록 → 미디어 요소 */
 export async function insertMedia(kind: "video" | "audio") {
   const file = await pickFile(kind === "video" ? "video/*" : "audio/*");

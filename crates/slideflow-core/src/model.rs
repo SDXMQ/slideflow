@@ -369,6 +369,9 @@ pub struct Element {
     /// None 이면 절대 위치: 슬라이드 크기의 가운데 영역 안에서 그대로 놓인다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anchor: Option<Anchor>,
+    /// 가로세로 비율 고정: 크기를 바꿀 때 비율을 지킨다 (편집 화면 동작만 바꾼다).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lock_aspect: bool,
     /// 고급 모드: HTML id·클래스·요소 CSS. 내보낸 웹에 그대로 쓰인다.
     #[serde(default, skip_serializing_if = "WebProps::is_empty")]
     pub web: WebProps,
@@ -625,6 +628,35 @@ pub enum Fill {
         angle: f32,
         stops: Vec<GradientStop>,
     },
+    /// 그림 채우기 (도형·텍스트 상자). 도형 모양대로 잘린다.
+    Image {
+        asset_id: Id,
+        #[serde(default)]
+        fit: ImageFit,
+    },
+}
+
+/// 그림 채우기 맞춤 방식 (CSS `object-fit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ImageFit {
+    /// 잘라서 꽉 채우기 (`cover`)
+    #[default]
+    Cover,
+    /// 전체가 보이게 맞추기 (`contain`)
+    Contain,
+    /// 비율 무시하고 늘이기 (`fill`)
+    Stretch,
+}
+
+impl ImageFit {
+    pub fn css(self) -> &'static str {
+        match self {
+            ImageFit::Cover => "cover",
+            ImageFit::Contain => "contain",
+            ImageFit::Stretch => "fill",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

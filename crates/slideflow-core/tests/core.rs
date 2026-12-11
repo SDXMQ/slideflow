@@ -10,6 +10,7 @@ use slideflow_core::{Command, Editor, Error, MemoryAssets, Presentation, sample}
 
 fn text_el(t: &str) -> Element {
     Element {
+        lock_aspect: false,
         web: Default::default(),
         id: String::new(),
         frame: Frame {
@@ -334,6 +335,7 @@ fn html_roundtrip_restores_document_and_assets() {
         slide_id: sid,
         index: None,
         element: Element {
+            lock_aspect: false,
             web: Default::default(),
             id: String::new(),
             frame: Frame {
@@ -815,6 +817,7 @@ fn set_content_replaces_table_and_rejects_kind_change() {
     let mut ed = Editor::new(sample::demo());
     let slide_id = ed.doc().slides[0].id.clone();
     let el = Element {
+        lock_aspect: false,
         web: Default::default(),
         id: String::new(),
         frame: Frame {
@@ -888,6 +891,7 @@ fn model3d_export_carries_model_once_and_roundtrips() {
     });
     for slide in 0..2 {
         doc.slides[slide].elements.push(Element {
+            lock_aspect: false,
             web: Default::default(),
             id: format!("m{slide}"),
             frame: Frame {
