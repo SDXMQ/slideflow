@@ -7,7 +7,6 @@ import { backgroundCss, ensureFontLinks, FONT_PAIRS, fontStack, PALETTES, THEMES
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup } from "../components.tsx";
 import { AmbientBackgroundGroup, ThreeDGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
-import { FrontendOnly } from "../../editor/mode.ts";
 
 // 문서 테마 글꼴(CDN)을 항상 불러 둔다 — 캔버스·썸네일·쇼가 같은 글꼴로 보이도록.
 // 탭 모듈은 앱 시작 시 즉시 로드되므로(import.meta.glob eager) 여기서 구독한다.
@@ -176,9 +175,7 @@ function DesignTab() {
         <HideMasterButton />
       </RibbonGroup>
       <AmbientBackgroundGroup />
-      <FrontendOnly>
-        <ThreeDGroup />
-      </FrontendOnly>
+      <ThreeDGroup />
     </>
   );
 }

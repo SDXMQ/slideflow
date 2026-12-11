@@ -73,8 +73,8 @@ function setAnchors(next: (a: Anchor) => Anchor) {
   });
 }
 
-/** 프레젠테이션 모드에서도 쓰는 효과 (PowerPoint 에 같은 기능이 있는 것: 네온·텍스트 효과·반사·이동 경로·모핑 짝) */
-const PRESENTATION_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection", "motionPath", "morphKey"];
+/** 프레젠테이션 모드에서도 쓰는 효과 (PowerPoint 에 같은 기능이 있는 것: 네온·텍스트 효과·반사·이동 경로·모핑 짝·3D 회전·3D 서식) */
+const PRESENTATION_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection", "motionPath", "morphKey", "tilt", "extrude"];
 
 /**
  * 프레젠테이션 모드에서는 보이지 않는 프론트엔드 전용 설정이 이 개체에 들어 있는지 (있으면 서식 창에 안내를 띄운다).
