@@ -3,6 +3,7 @@ import { ChevronUp, ChevronDown } from "lucide-react";
 import { isVisibleIn } from "../editor/mode.ts";
 import { useEditor } from "../editor/store.ts";
 import { ribbonTabs } from "../ribbon/registry.ts";
+import { closeBackstage, openBackstage, useBackstage } from "./backstage.ts";
 
 /** 탭 바 + 리본 본문. 탭 목록은 ribbon/tabs/*.tsx 에서 자동 등록 */
 export function Ribbon() {
@@ -12,7 +13,8 @@ export function Ribbon() {
   useEditor((s) => s.selection);
   const mode = useEditor((s) => s.mode);
   const [collapsed, setCollapsed] = useState(false);
-  const [backstage, setBackstage] = useState<string | null>(null);
+  const backstage = useBackstage((s) => s.open);
+  const setBackstage = (id: string | null) => (id ? openBackstage(id) : closeBackstage());
 
   const tabs = ribbonTabs.filter((t) => isVisibleIn(mode, t.level) && (!t.visible || t.visible()));
   const current = tabs.find((t) => t.id === active && !t.backstage) ?? tabs.find((t) => !t.backstage);

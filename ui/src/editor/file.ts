@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { hasBackend } from "../ipc.ts";
+import type { Element, Theme } from "../model.ts";
 import { flushPendingEdits } from "./pending.ts";
 import { editor, useEditor } from "./store.ts";
 
@@ -43,23 +44,58 @@ export async function loadFileInfo() {
   if (hasBackend) setInfo(await invoke<FileInfo>("file_info"));
 }
 
-export async function newDocument() {
-  if (!hasBackend || !(await confirmDiscard())) return;
-  await applyLoaded(await invoke<FileInfo>("new_document"));
-}
-
-export async function openDocument() {
-  if (!hasBackend || !(await confirmDiscard())) return;
-  const path = await open({ multiple: false, directory: false, filters: [{ name: "SlideFlow 파일", extensions: ["sflow", "html", "htm"] }, SFLOW, HTML] });
-  if (typeof path === "string") await openDocumentAt(path);
-}
-
-/** 경로의 문서를 연다 (대화상자 없이: 파일 연결·복구 등) */
-export async function openDocumentAt(path: string) {
+/** 새 문서. 서식 파일이면 테마와 첫 슬라이드 요소를 함께 넘긴다. 만들었으면 true */
+export async function newDocument(template?: { theme?: Theme; elements?: Element[] }): Promise<boolean> {
+  if (!hasBackend || !(await confirmDiscard())) return false;
   try {
-    await applyLoaded(await invoke<FileInfo>("open_document", { path }));
+    await applyLoaded(await invoke<FileInfo>("new_document", { theme: template?.theme ?? null, elements: template?.elements ?? null }));
+    return true;
   } catch (e) {
     editor().setError(String(e));
+    return false;
+  }
+}
+
+/** 문서 닫기 = 저장 여부를 묻고 빈 문서로 */
+export const closeDocument = () => newDocument();
+
+// ---------- 최근 항목 (시작 화면) ----------
+
+export interface RecentFile {
+  path: string;
+  name: string;
+  folder: string;
+  openedAt: number;
+  modified: number | null;
+  exists: boolean;
+  pinned: boolean;
+}
+
+export const recentFiles = () => (hasBackend ? invoke<RecentFile[]>("recent_files") : Promise.resolve([]));
+export const setRecentPinned = (path: string, pinned: boolean) => invoke("set_recent_pinned", { path, pinned });
+export const removeRecent = (path: string) => invoke("remove_recent", { path });
+
+/** 열기 대화상자. 열었으면 true */
+export async function openDocument(): Promise<boolean> {
+  if (!hasBackend || !(await confirmDiscard())) return false;
+  const path = await open({ multiple: false, directory: false, filters: [{ name: "SlideFlow 파일", extensions: ["sflow", "html", "htm"] }, SFLOW, HTML] });
+  return typeof path === "string" && openDocumentAt(path);
+}
+
+/** 최근 항목에서 열기 (저장 여부를 먼저 묻는다) */
+export async function openRecent(path: string): Promise<boolean> {
+  if (!hasBackend || !(await confirmDiscard())) return false;
+  return openDocumentAt(path);
+}
+
+/** 경로의 문서를 연다 (대화상자 없이: 파일 연결·복구 등). 열었으면 true */
+export async function openDocumentAt(path: string): Promise<boolean> {
+  try {
+    await applyLoaded(await invoke<FileInfo>("open_document", { path }));
+    return true;
+  } catch (e) {
+    editor().setError(String(e));
+    return false;
   }
 }
 

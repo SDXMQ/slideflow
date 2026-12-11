@@ -1,14 +1,34 @@
 import { useState } from "react";
-import { ArrowLeft, FileCode, FilePlus, FolderOpen, Info, Save, SaveAll, type LucideIcon } from "lucide-react";
-import { exportHtml, newDocument, openDocument, saveDocument, saveDocumentAs } from "../../editor/file.ts";
-import { useEditor } from "../../editor/store.ts";
+import {
+  ArrowLeft,
+  ArrowRight,
+  FileCode,
+  FilePlus,
+  FolderOpen,
+  FolderSearch,
+  FolderX,
+  House,
+  Info,
+  Save,
+  SaveAll,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
+import { closeDocument, exportHtml, openDocument, saveDocument, saveDocumentAs } from "../../editor/file.ts";
+import { editor, useEditor } from "../../editor/store.ts";
+import { setBackstagePage, setShowStartScreen, showStartScreen, useBackstage } from "../../shell/backstage.ts";
+import { RecentPanel, TemplateRow } from "../../shell/StartHome.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
-type Page = "info" | "export";
-
-/** 파일 (백스테이지): 새로 만들기 / 열기 / 저장 / 다른 이름으로 저장 / 내보내기 / 정보 */
+/**
+ * 파일 (백스테이지) = 시작 화면.
+ * 홈(새로 만들기 서식 + 최근 항목) / 새로 만들기 / 열기 / 정보 / 저장 / 다른 이름으로 저장 / 내보내기 / 닫기 / 옵션
+ */
 function FileTab({ onClose }: { onClose: () => void }) {
-  const [page, setPage] = useState<Page>("info");
+  const page = useBackstage((s) => s.page);
+  const setPage = setBackstagePage;
+  const mode = useEditor((s) => s.mode);
+  const [startScreen, setStartScreen] = useState(showStartScreen);
   const [exported, setExported] = useState<string | null>(null);
   const [quality, setQuality] = useState("85");
   const doc = useEditor((s) => s.doc);
@@ -36,15 +56,81 @@ function FileTab({ onClose }: { onClose: () => void }) {
         <button type="button" className="bs-back" title="돌아가기 (Esc)" onClick={onClose}>
           <ArrowLeft size={20} />
         </button>
-        {item(FilePlus, "새로 만들기", run(newDocument))}
-        {item(FolderOpen, "열기", run(openDocument))}
+        {item(House, "홈", () => setPage("home"), page === "home")}
+        {item(FilePlus, "새로 만들기", () => setPage("new"), page === "new")}
+        {item(FolderOpen, "열기", () => setPage("open"), page === "open")}
         <div className="bs-sep" />
         {item(Info, "정보", () => setPage("info"), page === "info")}
         {item(Save, "저장", run(saveDocument))}
         {item(SaveAll, "다른 이름으로 저장", run(saveDocumentAs))}
         {item(FileCode, "내보내기", () => setPage("export"), page === "export")}
+        {item(FolderX, "닫기", async () => {
+          if (await closeDocument()) setPage("home");
+        })}
+        <span className="bs-spacer" />
+        {item(Settings, "옵션", () => setPage("options"), page === "options")}
       </nav>
       <section className="bs-content" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+        {page === "home" && (
+          <>
+            <div className="sh-section-head">
+              <h1>새로 만들기</h1>
+              <button type="button" className="sh-more" onClick={() => setPage("new")}>
+                서식 더 보기 <ArrowRight size={16} />
+              </button>
+            </div>
+            <TemplateRow limit={7} onDone={onClose} />
+            <RecentPanel onDone={onClose} />
+          </>
+        )}
+        {page === "new" && (
+          <>
+            <h1>새로 만들기</h1>
+            <TemplateRow onDone={onClose} />
+          </>
+        )}
+        {page === "open" && (
+          <>
+            <h1>열기</h1>
+            <button type="button" className="sh-browse" onClick={run(openDocument)}>
+              <FolderSearch size={28} strokeWidth={1.4} />
+              <span>
+                <b>찾아보기</b>
+                <small>이 PC에서 .sflow 또는 SlideFlow로 내보낸 .html 파일 열기</small>
+              </span>
+            </button>
+            <RecentPanel onDone={onClose} />
+          </>
+        )}
+        {page === "options" && (
+          <>
+            <h1>옵션</h1>
+            <div className="bs-card sh-options">
+              <div>
+                <h2>편집 화면</h2>
+                <label className="bs-field">
+                  모드
+                  <select value={mode} onChange={(e) => editor().setMode(e.target.value as typeof mode)}>
+                    <option value="easy">쉬운 모드 (자주 쓰는 기능만)</option>
+                    <option value="advanced">고급 모드 (모든 기능)</option>
+                  </select>
+                </label>
+                <h2>시작</h2>
+                <label className="sh-check">
+                  <input
+                    type="checkbox"
+                    checked={startScreen}
+                    onChange={(e) => {
+                      setShowStartScreen(e.target.checked);
+                      setStartScreen(e.target.checked);
+                    }}
+                  />
+                  앱을 켤 때 시작 화면 보기
+                </label>
+              </div>
+            </div>
+          </>
+        )}
         {page === "info" && (
           <>
             <h1>정보</h1>

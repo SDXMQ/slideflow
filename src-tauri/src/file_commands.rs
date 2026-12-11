@@ -10,7 +10,8 @@ use slideflow_core::export::html::{DataUriResolver, ExportOptions, render_deck};
 use slideflow_core::export::images::OptimizedImages;
 use slideflow_core::format::sflow;
 use slideflow_core::import::html as html_import;
-use slideflow_core::{MemoryAssets, Presentation};
+use slideflow_core::model::{Element, Theme};
+use slideflow_core::{Command, MemoryAssets, Presentation};
 use tauri::State;
 
 use crate::AppState;
@@ -53,21 +54,31 @@ pub fn file_info(state: State<'_, AppState>) -> IpcResult<FileInfo> {
     info(&state)
 }
 
+/// 새 문서. 서식 파일(시작 화면 "새로 만들기")이면 테마와 첫 슬라이드 요소를 받는다.
+/// 요소는 명령과 같은 검사를 거쳐 들어가고, 실행 취소 기록 없이 시작한다.
 #[tauri::command]
-pub fn new_document(state: State<'_, AppState>) -> IpcResult<FileInfo> {
-    replace(
-        &state,
-        Presentation::new("제목 없는 프레젠테이션"),
-        MemoryAssets::default(),
-        None,
-        false,
-    )?;
+pub fn new_document(state: State<'_, AppState>, theme: Option<Theme>, elements: Option<Vec<Element>>) -> IpcResult<FileInfo> {
+    let mut doc = Presentation::new("제목 없는 프레젠테이션");
+    if let Some(theme) = theme {
+        Command::SetTheme { theme }.apply(&mut doc).map_err(|e| e.to_string())?;
+    }
+    let slide_id = doc.slides[0].id.clone();
+    for element in elements.unwrap_or_default() {
+        Command::InsertElement {
+            slide_id: slide_id.clone(),
+            index: None,
+            element,
+        }
+        .apply(&mut doc)
+        .map_err(|e| e.to_string())?;
+    }
+    replace(&state, doc, MemoryAssets::default(), None, false)?;
     info(&state)
 }
 
 /// `.sflow` 또는 SlideFlow 가 내보낸 `.html` 열기.
 #[tauri::command]
-pub fn open_document(state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
+pub fn open_document(app: tauri::AppHandle, state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
     let p = PathBuf::from(&path);
     let is_html = matches!(ext(&p).as_deref(), Some("html" | "htm"));
     if is_html {
@@ -78,8 +89,9 @@ pub fn open_document(state: State<'_, AppState>, path: String) -> IpcResult<File
     } else {
         let f = File::open(&p).map_err(|e| format!("파일을 열 수 없음: {e}"))?;
         let (doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
-        replace(&state, doc, assets, Some(p), false)?;
+        replace(&state, doc, assets, Some(p.clone()), false)?;
     }
+    crate::recent::touch(&app, &p);
     info(&state)
 }
 
@@ -103,6 +115,7 @@ pub fn save_document(app: tauri::AppHandle, state: State<'_, AppState>, path: Op
         std::fs::rename(&tmp, &target).map_err(|e| format!("저장 실패: {e}"))?;
         ed.mark_saved();
     }
+    crate::recent::touch(&app, &target);
     {
         let mut file = lock(&state.file)?;
         file.path = Some(target);

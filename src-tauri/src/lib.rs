@@ -4,6 +4,7 @@
 mod commands;
 mod file_commands;
 mod fonts;
+mod recent;
 mod session;
 
 use std::path::PathBuf;
@@ -87,6 +88,9 @@ pub fn run() {
             commands::render_show_deck,
             commands::shape_geom,
             commands::shape_catalog,
+            recent::recent_files,
+            recent::set_recent_pinned,
+            recent::remove_recent,
             session::autosave,
             session::recovery_info,
             session::restore_recovery,

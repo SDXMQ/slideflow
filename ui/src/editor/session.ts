@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { hasBackend } from "../ipc.ts";
 import { openDocumentAt, saveDocument, settle, type FileInfo, applyLoaded } from "./file.ts";
+import { openBackstage, showStartScreen } from "../shell/backstage.ts";
 import { editor } from "./store.ts";
 
 /**
@@ -31,7 +32,11 @@ export function startSession(): () => void {
       return;
     }
     const rec = await invoke<RecoveryInfo | null>("recovery_info").catch(() => null);
-    if (!rec) return;
+    // 연 파일도 복구본도 없으면 시작 화면 (옵션에서 끌 수 있다)
+    if (!rec) {
+      if (showStartScreen()) openBackstage("file", "home");
+      return;
+    }
     const when = new Date(rec.savedAt).toLocaleString();
     const ok = await ask(`지난번에 저장하지 않고 끝난 "${rec.title}" 문서가 있습니다 (${when} 자동 저장). 복구할까요?`, {
       title: "SlideFlow 복구",
@@ -40,7 +45,10 @@ export function startSession(): () => void {
       cancelLabel: "버리기",
     });
     if (ok) await applyLoaded(await invoke<FileInfo>("restore_recovery"));
-    else await invoke("clear_recovery");
+    else {
+      await invoke("clear_recovery");
+      if (showStartScreen()) openBackstage("file", "home");
+    }
   })();
 
   return attach();
