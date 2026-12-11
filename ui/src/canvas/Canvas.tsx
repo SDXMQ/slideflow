@@ -12,7 +12,7 @@ import {
 } from "../editor/actions.ts";
 import { ContextMenu, type ContextMenuState } from "../shell/ContextMenu.tsx";
 import { editor, useEditor } from "../editor/store.ts";
-import type { Frame, Id } from "../model.ts";
+import { findSlide, type Frame, type Id } from "../model.ts";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage/constants.ts";
 import { fitStage } from "../stage/fit.ts";
 import { boundsOf, HANDLES, resizeFrame, rotationFromPointer, roundFrame, snapBox, type Handle } from "./geometry.ts";
@@ -50,7 +50,7 @@ export function Canvas() {
   const showGuides = useEditor((s) => s.showGuides);
   const showRuler = useEditor((s) => s.showRuler);
 
-  const slide = doc?.slides.find((s) => s.id === slideId);
+  const slide = findSlide(doc, slideId);
   const stageW = doc?.meta.size.width ?? STAGE_WIDTH;
   const stageH = doc?.meta.size.height ?? STAGE_HEIGHT;
 
@@ -129,7 +129,7 @@ export function Canvas() {
       if (contentRef.current !== root) return;
       SlideFlow.fitText(root);
       const s = editor();
-      const els = s.doc?.slides.find((x) => x.id === s.currentSlideId)?.elements ?? [];
+      const els = findSlide(s.doc, s.currentSlideId)?.elements ?? [];
       const frames: [Id, Frame][] = [];
       for (const node of root.querySelectorAll<HTMLElement>('.sf-el[data-autofit="resize"]')) {
         const id = node.dataset.elId;

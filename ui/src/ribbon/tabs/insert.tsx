@@ -27,7 +27,7 @@ import type { RibbonTabDef } from "../registry.ts";
 import { TablePicker } from "../insert/TablePicker.tsx";
 import { insertModel3d } from "../../editor/model3d.ts";
 import { CHART_KINDS, DIAGRAM_LAYOUTS, EQUATION_PRESETS, insertChart, insertDiagram, insertEquation, insertTable } from "../../editor/objects.ts";
-import { LAYOUTS, buildLayout } from "../../editor/layouts.ts";
+import { layoutChoices, slideFor } from "../../editor/layouts.ts";
 import { addSlide } from "../../editor/actions.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
 import {
@@ -42,7 +42,6 @@ import {
   normalizeLink,
   setMediaOptions,
   setSelectedLink,
-  stageSize,
 } from "../../editor/insert.ts";
 import { ShapeGallery } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
@@ -59,7 +58,7 @@ const SYMBOLS: { label: string; chars: string }[] = [
 ];
 
 /** 레이아웃 미리보기 (홈 탭과 같은 LAYOUTS) */
-function LayoutThumb({ boxes }: { boxes: (typeof LAYOUTS)[number]["boxes"] }) {
+function LayoutThumb({ boxes }: { boxes: ReturnType<typeof layoutChoices>[number]["boxes"] }) {
   return (
     <span className="ins-layout-thumb">
       {boxes.map((b, i) => (
@@ -145,18 +144,18 @@ function InsertTab() {
           label="새 슬라이드"
           split
           disabled={!hasDoc}
-          onClick={() => addSlide(buildLayout("title-content", stageSize()))}
+          onClick={() => addSlide(slideFor(editor().doc))}
         >
           {(close) => (
             <div className="ins-layout-grid">
-              {LAYOUTS.map((l) => (
+              {layoutChoices(editor().doc).map((l) => (
                 <button
                   key={l.id}
                   type="button"
                   className="ins-layout-item"
                   onClick={() => {
                     close();
-                    void addSlide(buildLayout(l.id, stageSize()));
+                    void addSlide(slideFor(editor().doc, l.id));
                   }}
                 >
                   <LayoutThumb boxes={l.boxes} />

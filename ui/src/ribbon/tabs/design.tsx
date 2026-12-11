@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Maximize2, Minimize2, PaintBucket, Palette, RectangleHorizontal, Type } from "lucide-react";
+import { EyeOff, Maximize2, Minimize2, PaintBucket, Palette, RectangleHorizontal, Type } from "lucide-react";
 import { batch } from "../../editor/actions.ts";
-import { editor, useEditor } from "../../editor/store.ts";
+import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
 import type { Command, Presentation, Theme } from "../../model.ts";
 import { backgroundCss, ensureFontLinks, FONT_PAIRS, fontStack, PALETTES, THEMES } from "../../design/themes.ts";
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup } from "../components.tsx";
@@ -173,12 +173,29 @@ function DesignTab() {
           disabled={!doc}
           onClick={() => editor().toggleRightPane("background")}
         />
+        <HideMasterButton />
       </RibbonGroup>
       <AmbientBackgroundGroup />
       <Advanced>
         <ThreeDGroup />
       </Advanced>
     </>
+  );
+}
+
+/** 배경 그래픽 숨기기: 마스터·레이아웃의 개체(로고 등)를 이 슬라이드에서 그리지 않는다 */
+function HideMasterButton() {
+  const slide = useCurrentSlide();
+  const hasMaster = useEditor((s) => !!s.doc?.layouts?.length);
+  return (
+    <RibbonButton
+      icon={EyeOff}
+      label="배경 그래픽 숨기기"
+      title="슬라이드 마스터와 레이아웃의 개체를 이 슬라이드에서 숨깁니다"
+      disabled={!slide || !hasMaster}
+      active={!!slide?.hideMaster}
+      onClick={() => slide && editor().apply({ type: "setSlideLayout", slideId: slide.id, layout: slide.layout ?? null, hideMaster: !slide.hideMaster })}
+    />
   );
 }
 

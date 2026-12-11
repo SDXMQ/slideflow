@@ -17,6 +17,14 @@ export interface Presentation {
   show: ShowSettings;
   /** 문서 글꼴 (웹 글꼴·가져온 파일·PC 글꼴) */
   fonts?: DocFont[];
+  /** 슬라이드 마스터(맨 앞)와 레이아웃들 */
+  layouts?: Slide[];
+}
+
+/** 슬라이드 또는 레이아웃(마스터 포함) */
+export function findSlide(doc: Presentation | null | undefined, id: Id | null | undefined): Slide | undefined {
+  if (!doc || !id) return undefined;
+  return doc.slides.find((s) => s.id === id) ?? doc.layouts?.find((s) => s.id === id);
 }
 
 export type FontSource = "web" | "file" | "system";
@@ -93,6 +101,12 @@ export interface Slide {
   ambient?: AmbientEffect;
   /** 요소 그룹 (함께 선택·이동·크기 조절). 비어 있으면 생략됨 */
   groups?: Id[][];
+  /** 따르는 레이아웃 id */
+  layout?: Id;
+  /** 배경 그래픽 숨기기 */
+  hideMaster?: boolean;
+  /** 레이아웃 이름 (레이아웃·마스터) */
+  name?: string;
 }
 
 export interface Memo {
@@ -153,6 +167,14 @@ export interface Element {
   startHidden?: boolean;
   /** 화면 채우기 위치 기준 */
   anchor?: Anchor | null;
+  /** 개체 틀 (레이아웃의 같은 종류·번호와 이어짐) */
+  placeholder?: Placeholder;
+}
+
+export type PlaceholderKind = "title" | "subtitle" | "body" | "picture";
+export interface Placeholder {
+  kind: PlaceholderKind;
+  index: number;
 }
 
 export type InteractionTrigger = "click" | "hover";
@@ -532,6 +554,12 @@ export type Command =
   | { type: "setFonts"; fonts: DocFont[] }
   | { type: "setInteractions"; elementId: Id; interactions: Interaction[]; startHidden: boolean }
   | { type: "setAnchor"; elementId: Id; anchor: Anchor | null }
+  | { type: "initMaster" }
+  | { type: "insertLayout"; index?: number; layout: Slide }
+  | { type: "deleteLayout"; layoutId: Id }
+  | { type: "renameLayout"; layoutId: Id; name: string }
+  | { type: "setSlideLayout"; slideId: Id; layout?: Id | null; hideMaster: boolean }
+  | { type: "applyLayout"; slideId: Id; layoutId: Id }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

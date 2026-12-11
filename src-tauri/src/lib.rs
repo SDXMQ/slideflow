@@ -37,7 +37,11 @@ impl AppState {
     fn new() -> Self {
         Self {
             // 첫 실행 시 데모 덱을 연다. 파일 열기는 M1b에서 추가.
-            editor: Mutex::new(Editor::new(sample::demo())),
+            editor: Mutex::new(Editor::new({
+                let mut doc = sample::demo();
+                doc.ensure_master();
+                doc
+            })),
             assets: Mutex::new(MemoryAssets::default()),
             file: Mutex::new(FileState {
                 startup: session::startup_arg(),

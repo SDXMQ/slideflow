@@ -31,6 +31,7 @@ fn text_el(t: &str) -> Element {
         interactions: vec![],
         start_hidden: false,
         anchor: None,
+        placeholder: None,
     }
 }
 
@@ -351,6 +352,7 @@ fn html_roundtrip_restores_document_and_assets() {
             interactions: vec![],
             start_hidden: false,
             anchor: None,
+            placeholder: None,
         },
     }
     .apply(&mut doc)
@@ -828,6 +830,7 @@ fn set_content_replaces_table_and_rejects_kind_change() {
         interactions: vec![],
         start_hidden: false,
         anchor: None,
+        placeholder: None,
     };
     ed.apply(Command::InsertElement {
         slide_id,
@@ -905,6 +908,7 @@ fn model3d_export_carries_model_once_and_roundtrips() {
             interactions: vec![],
             start_hidden: false,
             anchor: None,
+            placeholder: None,
         });
     }
     let out = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());
@@ -1078,4 +1082,136 @@ fn amend_joins_previous_undo_step() {
     assert!(!ed.can_undo());
     assert!(ed.redo());
     assert_eq!(frame(&ed), taller);
+}
+
+// ---------- 슬라이드 마스터·레이아웃 ----------
+
+fn master_doc() -> (Editor, Id, Id) {
+    let mut doc = Presentation::new("m");
+    doc.ensure_master();
+    let layout = doc.layouts[2].id.clone(); // 제목 및 내용
+    let slide = doc.slide_from_layout(&layout).unwrap();
+    let mut ed = Editor::new(doc);
+    ed.apply(Command::InsertSlide { index: None, slide }).unwrap();
+    let sid = ed.doc().slides[1].id.clone();
+    (ed, layout, sid)
+}
+
+#[test]
+fn layout_placeholder_moves_follow_unless_slide_moved_it() {
+    let (mut ed, layout, sid) = master_doc();
+    let title_ph = ed.doc().slide(&layout).unwrap().elements[0].clone();
+    let slide_title = ed.doc().slide(&sid).unwrap().elements[0].id.clone();
+    let mut moved = title_ph.frame;
+    moved.y += 40.0;
+    ed.apply(Command::SetFrames {
+        frames: vec![(title_ph.id.clone(), moved)],
+    })
+    .unwrap();
+    assert_eq!(ed.doc().element(&slide_title).unwrap().frame, moved);
+    // 슬라이드에서 직접 옮기면 더는 따라가지 않는다
+    let mut own = moved;
+    own.x += 5.0;
+    ed.apply(Command::SetFrames {
+        frames: vec![(slide_title.clone(), own)],
+    })
+    .unwrap();
+    let mut again = moved;
+    again.y += 40.0;
+    ed.apply(Command::SetFrames {
+        frames: vec![(title_ph.id.clone(), again)],
+    })
+    .unwrap();
+    assert_eq!(ed.doc().element(&slide_title).unwrap().frame, own);
+    // 되돌리기
+    ed.undo();
+    ed.undo();
+    ed.undo();
+    assert_eq!(ed.doc().element(&slide_title).unwrap().frame, title_ph.frame);
+}
+
+#[test]
+fn master_graphics_render_behind_slides_and_can_be_hidden() {
+    let (mut ed, layout, sid) = master_doc();
+    let master = ed.doc().layouts[0].id.clone();
+    let mut logo = text_el("로고");
+    logo.id = "logo".into();
+    ed.apply(Command::InsertElement {
+        slide_id: master.clone(),
+        index: None,
+        element: logo,
+    })
+    .unwrap();
+    ed.apply(Command::SetSlideBackground {
+        slide_id: layout.clone(),
+        background: Some(Background::Solid { color: "#123456".into() }),
+    })
+    .unwrap();
+    let html = html::render_slide_fragment(ed.doc(), &sid, &NoAssets).unwrap();
+    assert!(html.contains("data-el-id=\"logo\""));
+    assert!(html.contains("#123456"));
+    // 레이아웃 개체 틀은 슬라이드에 그리지 않는다 (슬라이드에 복사본이 있다)
+    let ph = &ed.doc().slide(&layout).unwrap().elements[0].id;
+    assert!(!html.contains(&format!("data-el-id=\"{ph}\"")));
+    ed.apply(Command::SetSlideLayout {
+        slide_id: sid.clone(),
+        layout: Some(layout.clone()),
+        hide_master: true,
+    })
+    .unwrap();
+    let html = html::render_slide_fragment(ed.doc(), &sid, &NoAssets).unwrap();
+    assert!(!html.contains("data-el-id=\"logo\""));
+    // 내보내기 전체 HTML 에는 레이아웃이 슬라이드로 나오지 않는다
+    let full = html::render_deck_markup(ed.doc(), &NoAssets);
+    assert_eq!(full.matches("class=\"sf-slide\"").count(), ed.doc().slides.len());
+}
+
+#[test]
+fn apply_layout_maps_placeholders_and_old_text_boxes() {
+    let (mut ed, _, sid) = master_doc();
+    let two = ed.doc().layouts[4].id.clone(); // 콘텐츠 2개
+    let before = ed.doc().slide(&sid).unwrap().clone();
+    ed.apply(Command::ApplyLayout {
+        slide_id: sid.clone(),
+        layout_id: two.clone(),
+    })
+    .unwrap();
+    let s = ed.doc().slide(&sid).unwrap();
+    assert_eq!(s.layout.as_deref(), Some(two.as_str()));
+    assert_eq!(s.elements.len(), 3);
+    assert_eq!(s.elements[0].id, before.elements[0].id);
+    assert!(!s.elements[2].id.is_empty());
+    ed.undo();
+    assert_eq!(ed.doc().slide(&sid).unwrap(), &before);
+    // 예전 문서: 표시 없는 텍스트 상자도 개체 틀이 된다
+    let mut plain = text_el("옛 제목");
+    plain.id = "old".into();
+    ed.apply(Command::InsertElement {
+        slide_id: ed.doc().slides[0].id.clone(),
+        index: None,
+        element: plain,
+    })
+    .unwrap();
+    let s0 = ed.doc().slides[0].id.clone();
+    ed.apply(Command::ApplyLayout {
+        slide_id: s0.clone(),
+        layout_id: two,
+    })
+    .unwrap();
+    let old = ed.doc().element("old").unwrap();
+    assert!(old.placeholder.is_some());
+    assert_eq!(ed.doc().slide(&s0).unwrap().elements.len(), 3);
+}
+
+#[test]
+fn delete_layout_unlinks_slides_and_undo_restores() {
+    let (mut ed, layout, sid) = master_doc();
+    let master = ed.doc().layouts[0].id.clone();
+    assert!(ed.apply(Command::DeleteLayout { layout_id: master }).is_err());
+    ed.apply(Command::DeleteLayout { layout_id: layout.clone() }).unwrap();
+    assert_eq!(ed.doc().slide(&sid).unwrap().layout, None);
+    assert!(ed.doc().slide(&layout).is_none());
+    ed.undo();
+    assert_eq!(ed.doc().slide(&sid).unwrap().layout.as_deref(), Some(layout.as_str()));
+    assert_eq!(ed.doc().layouts[2].id, layout);
 }

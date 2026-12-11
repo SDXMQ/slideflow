@@ -40,7 +40,9 @@ pub(crate) fn info(state: &AppState) -> IpcResult<FileInfo> {
     })
 }
 
-fn replace(state: &AppState, doc: Presentation, assets: MemoryAssets, path: Option<PathBuf>, from_html: bool) -> IpcResult<()> {
+fn replace(state: &AppState, mut doc: Presentation, assets: MemoryAssets, path: Option<PathBuf>, from_html: bool) -> IpcResult<()> {
+    // 마스터가 없는 예전 문서도 레이아웃을 쓸 수 있게 (저장 전에는 바뀐 것으로 치지 않는다)
+    doc.ensure_master();
     lock(&state.editor)?.replace_doc(doc);
     *lock(&state.assets)? = assets;
     let mut file = lock(&state.file)?;
@@ -71,6 +73,11 @@ pub fn new_document(state: State<'_, AppState>, theme: Option<Theme>, elements: 
         }
         .apply(&mut doc)
         .map_err(|e| e.to_string())?;
+    }
+    // 첫 슬라이드는 "제목 슬라이드" 레이아웃을 따른다 (넣은 텍스트 상자가 개체 틀이 된다)
+    doc.ensure_master();
+    if let Some(title) = doc.layouts.get(1).map(|l| l.id.clone()) {
+        doc.apply_layout(&slide_id, &title).map_err(|e| e.to_string())?;
     }
     replace(&state, doc, MemoryAssets::default(), None, false)?;
     info(&state)

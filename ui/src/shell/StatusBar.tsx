@@ -31,9 +31,7 @@ export function StatusBar() {
 
   return (
     <footer className="statusbar">
-      <span className="sb-text">
-        슬라이드 {n}/{m}
-      </span>
+      <span className="sb-text">{view === "master" ? "슬라이드 마스터" : `슬라이드 ${n}/${m}`}</span>
       <span className="sb-spacer" />
       <button type="button" className={`sb-btn sb-label${showNotes ? " is-active" : ""}`} onClick={() => toggle("showNotes")} title="슬라이드 노트">
         <NotebookPen size={14} /> 노트

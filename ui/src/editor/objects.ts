@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { clone, type ChartContent, type Content, type DiagramContent, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
+import { clone, findSlide, type ChartContent, type Content, type DiagramContent, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
 import { insertElement, newElement } from "./actions.ts";
 import { centered, stageSize } from "./insert.ts";
 import { editor, selectedElements, useEditor } from "./store.ts";
@@ -24,7 +24,7 @@ export function selectedObject<T extends Content["type"]>(type: T): (Element & {
 export function useSelectedObject<T extends Content["type"]>(type: T): (Element & { content: ContentOf<T> }) | null {
   return useEditor((s) => {
     if (s.selection.length !== 1) return null;
-    const slide = s.doc?.slides.find((x) => x.id === s.currentSlideId);
+    const slide = findSlide(s.doc, s.currentSlideId);
     const el = slide?.elements.find((e) => e.id === s.selection[0]);
     return el && el.content.type === type ? (el as Element & { content: ContentOf<T> }) : null;
   });

@@ -173,8 +173,54 @@ pub fn source_json(doc: &Presentation) -> String {
         .replace('<', "\\u003c")
 }
 
+/// 슬라이드 뒤에 깔리는 마스터·레이아웃 (배경 순서와 그릴 개체 순서).
+/// 레이아웃 자신을 그릴 때(마스터 보기)는 마스터만 뒤에 깔린다.
+fn backdrops<'a>(doc: &'a Presentation, slide: &Slide) -> Vec<&'a Slide> {
+    let Some(master) = doc.master() else { return vec![] };
+    if master.id == slide.id {
+        return vec![];
+    }
+    if doc.is_layout(&slide.id) {
+        return vec![master];
+    }
+    let layout = slide
+        .layout
+        .as_deref()
+        .and_then(|id| doc.layouts.iter().skip(1).find(|l| l.id == id));
+    match layout {
+        Some(l) => vec![master, l],
+        None => vec![master],
+    }
+}
+
+/// 마스터·레이아웃에서 슬라이드 뒤에 그리는 개체 (개체 틀 제외, 애니메이션 없이).
+fn render_backdrop_elements(out: &mut String, doc: &Presentation, slide: &Slide, layers: &[&Slide], assets: &dyn AssetResolver) {
+    if slide.hide_master {
+        return;
+    }
+    // 레이아웃이 배경 그래픽을 숨기면 마스터 개체는 빠진다
+    let skip_master = layers.len() == 2 && layers[1].hide_master;
+    for (i, layer) in layers.iter().enumerate() {
+        if i == 0 && skip_master {
+            continue;
+        }
+        for el in layer.elements.iter().filter(|e| e.placeholder.is_none()) {
+            let el = Element {
+                animations: vec![],
+                ..el.clone()
+            };
+            render_element(out, doc, &el, assets, &[]);
+        }
+    }
+}
+
 fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dyn AssetResolver) {
-    let bg = slide.background.as_ref().unwrap_or(&doc.theme.background);
+    let layers = backdrops(doc, slide);
+    let bg = slide
+        .background
+        .as_ref()
+        .or_else(|| layers.iter().rev().find_map(|l| l.background.as_ref()))
+        .unwrap_or(&doc.theme.background);
     let t = &slide.transition;
     let _ = write!(
         out,
@@ -204,6 +250,7 @@ fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dy
         );
     }
     super::effects::render_ambient(out, slide);
+    render_backdrop_elements(out, doc, slide, &layers, assets);
     let seq = anim_sequence(slide);
     for (ei, el) in slide.elements.iter().enumerate() {
         render_element(out, doc, el, assets, &seq[ei]);
@@ -1232,6 +1279,7 @@ mod tests {
             interactions: vec![],
             start_hidden: false,
             anchor: None,
+            placeholder: None,
         });
         doc
     }

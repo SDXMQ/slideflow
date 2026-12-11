@@ -16,6 +16,7 @@ import {
   Copy,
   Italic,
   LayoutTemplate,
+  ListRestart,
   Layers,
   List,
   ListOrdered,
@@ -58,7 +59,7 @@ import {
   updateSelectedText,
 } from "../../editor/actions.ts";
 import { registerFont } from "../../design/fonts.ts";
-import { buildLayout, LAYOUTS, type LayoutPreset } from "../../editor/layouts.ts";
+import { buildLayout, layoutChoices, slideFor, type LayoutPreset } from "../../editor/layouts.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
 import { clone, type Element, type Run, type Style, type TextAlign } from "../../model.ts";
 import {
@@ -136,9 +137,10 @@ function LayoutThumb({ layout }: { layout: LayoutPreset }) {
 }
 
 function LayoutMenu({ onPick }: { onPick: (id: string) => void }) {
+  const doc = useEditor((s) => s.doc);
   return (
     <div className="layout-grid">
-      {LAYOUTS.map((l) => (
+      {layoutChoices(doc).map((l) => (
         <button key={l.id} type="button" className="layout-item" onClick={() => onPick(l.id)}>
           <LayoutThumb layout={l} />
           <span>{l.name}</span>
@@ -154,6 +156,10 @@ async function applyLayout(id: string) {
   const doc = s.doc;
   const slide = doc?.slides.find((x) => x.id === s.currentSlideId);
   if (!doc || !slide) return;
+  if (doc.layouts?.some((l) => l.id === id)) {
+    await s.apply({ type: "applyLayout", slideId: slide.id, layoutId: id });
+    return;
+  }
   const target = buildLayout(id, doc.meta.size);
   const texts = slide.elements.filter((e) => e.content.type === "text");
   const frames: [string, Element["frame"]][] = [];
@@ -293,7 +299,7 @@ function HomeTab() {
           title="새 슬라이드 (Ctrl+M)"
           onClick={() => {
             const doc = editor().doc;
-            if (doc) addSlide(buildLayout("title-content", doc.meta.size));
+            if (doc) addSlide(slideFor(doc));
           }}
         >
           {(close) => (
@@ -303,7 +309,7 @@ function HomeTab() {
                 onPick={(id) => {
                   close();
                   const doc = editor().doc;
-                  if (doc) addSlide(buildLayout(id, doc.meta.size));
+                  if (doc) addSlide(slideFor(doc, id));
                 }}
               />
             </>
@@ -320,6 +326,16 @@ function HomeTab() {
               />
             )}
           </RibbonDropdown>
+          <RibbonButton
+            icon={ListRestart}
+            label="다시 설정"
+            title="개체 틀의 위치·크기·서식을 레이아웃대로 되돌립니다"
+            onClick={() => {
+              const s = editor();
+              const slide = s.doc?.slides.find((x) => x.id === s.currentSlideId);
+              if (slide?.layout) void applyLayout(slide.layout);
+            }}
+          />
         </RibbonStack>
       </RibbonGroup>
 

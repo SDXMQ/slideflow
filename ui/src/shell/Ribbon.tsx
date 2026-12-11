@@ -11,6 +11,7 @@ export function Ribbon() {
   const setActiveTab = useEditor((s) => s.setActiveTab);
   // 선택 상태로 보이는 상황별 탭을 다시 판단하도록 구독
   useEditor((s) => s.selection);
+  useEditor((s) => s.view);
   const mode = useEditor((s) => s.mode);
   const [collapsed, setCollapsed] = useState(false);
   const backstage = useBackstage((s) => s.open);

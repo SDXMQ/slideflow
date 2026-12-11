@@ -9,6 +9,7 @@ pub mod fonts;
 pub mod format;
 pub mod import;
 pub mod latex;
+pub mod master;
 pub mod model;
 pub mod objects;
 pub mod sample;

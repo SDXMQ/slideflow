@@ -1,4 +1,4 @@
-import { BookOpen, Grid3x3, LayoutGrid, Magnet, Maximize, NotebookPen, PanelRight, RectangleHorizontal, Ruler, ZoomIn } from "lucide-react";
+import { BookOpen, Grid3x3, PanelsTopLeft, LayoutGrid, Magnet, Maximize, NotebookPen, PanelRight, RectangleHorizontal, Ruler, ZoomIn } from "lucide-react";
 import { Advanced, isVisibleIn } from "../../editor/mode.ts";
 import { useEditor, type ViewMode } from "../../editor/store.ts";
 import { ModeSwitch } from "../../shell/ModeSwitch.tsx";
@@ -42,6 +42,10 @@ function ViewTab() {
         {viewBtn("normal", RectangleHorizontal, "기본")}
         {viewBtn("sorter", LayoutGrid, "여러 슬라이드")}
         {viewBtn("reading", BookOpen, "읽기용 보기")}
+      </RibbonGroup>
+
+      <RibbonGroup label="마스터 보기">
+        {viewBtn("master", PanelsTopLeft, "슬라이드 마스터")}
       </RibbonGroup>
 
       <RibbonGroup label="표시">

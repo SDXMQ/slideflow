@@ -33,6 +33,7 @@ fn ink_el(points: Vec<[f32; 2]>, highlighter: bool) -> Element {
         interactions: vec![],
         start_hidden: false,
         anchor: None,
+        placeholder: None,
     }
 }
 

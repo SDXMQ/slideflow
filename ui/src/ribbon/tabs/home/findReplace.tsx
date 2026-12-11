@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { batch } from "../../../editor/actions.ts";
 import { editor } from "../../../editor/store.ts";
-import { clone, type Command, type Element, type TextContent } from "../../../model.ts";
+import { clone, findSlide, type Command, type Element, type TextContent } from "../../../model.ts";
 import { Popover, RibbonButton } from "../../components.tsx";
 
 /**
@@ -58,7 +58,7 @@ export function FindReplace({ mode, icon }: { mode: "find" | "replace"; icon: Lu
 
   const replaceOne = async () => {
     const s = editor();
-    const el = s.doc?.slides.find((x) => x.id === s.currentSlideId)?.elements.find((e) => e.id === s.selection[0]);
+    const el = findSlide(s.doc, s.currentSlideId)?.elements.find((e) => e.id === s.selection[0]);
     const content = el && contentOf(el);
     if (el && content && matches(textOf(el))) {
       let done = false;

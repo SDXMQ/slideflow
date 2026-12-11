@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
 import { newDocument, openDocument, saveDocument } from "./file.ts";
-import { editor } from "./store.ts";
+import { currentSlide, editor } from "./store.ts";
 
 /**
  * 전역 단축키 (DESIGN §10). 입력 칸·텍스트 편집 중에는 무시한다.
@@ -74,7 +74,7 @@ export function useGlobalShortcuts() {
       if (e.key === "Delete" || e.key === "Backspace") return run(deleteSelection);
       if (e.key === "Escape") return run(() => s.setSelection([]));
       if (e.key === "Enter" && s.selection.length === 1) {
-        const el = s.doc?.slides.find((x) => x.id === s.currentSlideId)?.elements.find((x) => x.id === s.selection[0]);
+        const el = currentSlide(s)?.elements.find((x) => x.id === s.selection[0]);
         if (el?.content.type === "text") return run(() => s.setEditingText(el.id));
       }
       const step = e.shiftKey ? 10 : 1;

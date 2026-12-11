@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, hasBackend, type EditorStatus } from "../ipc.ts";
-import type { Command, Element, Id, Presentation, Slide } from "../model.ts";
+import { findSlide, type Command, type Element, type Id, type Presentation, type Slide } from "../model.ts";
 import { loadMode, saveMode, type UiMode } from "./modePrefs.ts";
 import { flushPendingEdits } from "./pending.ts";
 
@@ -12,7 +12,7 @@ import { flushPendingEdits } from "./pending.ts";
  * 자세한 사용법: docs/UI-API.md
  */
 
-export type ViewMode = "normal" | "sorter" | "reading";
+export type ViewMode = "normal" | "sorter" | "reading" | "master";
 
 export interface EditorState {
   doc: Presentation | null;
@@ -23,6 +23,8 @@ export interface EditorState {
   error: string | null;
 
   currentSlideId: Id | null;
+  /** 마스터 보기에 들어가기 전 슬라이드 (나올 때 돌아간다) */
+  lastSlideId: Id | null;
   /** 선택된 요소 id (현재 슬라이드 기준) */
   selection: Id[];
   /** 텍스트 편집 중인 요소 id */
@@ -96,6 +98,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   runtimeCss: "",
   error: null,
   currentSlideId: null,
+  lastSlideId: null,
   selection: [],
   editingTextId: null,
   activeTab: "home",
@@ -173,7 +176,24 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setActiveTab: (id) => set({ activeTab: id }),
   setTool: (tool) => set({ tool, editingTextId: null }),
   toggleRightPane: (id) => set((s) => ({ rightPane: s.rightPane === id ? null : id })),
-  setView: (view) => set({ view }),
+  setView: (view) =>
+    set((s) => {
+      if (view === s.view) return {};
+      const reset = { selection: [], editingTextId: null };
+      if (view === "master") {
+        const layouts = s.doc?.layouts ?? [];
+        if (!layouts.length) return {};
+        // 현재 슬라이드의 레이아웃을 연다
+        const own = findSlide(s.doc, s.currentSlideId)?.layout;
+        const cur = layouts.find((l) => l.id === own)?.id ?? layouts[0].id;
+        return { view, lastSlideId: s.currentSlideId, currentSlideId: cur, activeTab: "master", ...reset };
+      }
+      if (s.view === "master") {
+        const back = s.doc?.slides.find((x) => x.id === s.lastSlideId)?.id ?? s.doc?.slides[0]?.id ?? null;
+        return { view, currentSlideId: back, activeTab: s.activeTab === "master" ? "home" : s.activeTab, ...reset };
+      }
+      return { view };
+    }),
   setMode: (mode) => {
     saveMode(mode);
     // 그리기 탭(펜·지우개)은 고급 전용이라, 쉬운 모드로 바꾸면 선택 도구로 돌아간다
@@ -199,7 +219,7 @@ export const editor = () => useEditor.getState();
 
 /** 현재 슬라이드 */
 export function currentSlide(s: EditorState = editor()): Slide | undefined {
-  return s.doc?.slides.find((sl) => sl.id === s.currentSlideId);
+  return findSlide(s.doc, s.currentSlideId);
 }
 
 /** 선택된 요소 객체들 (현재 슬라이드의 z-order 순) */
@@ -218,7 +238,7 @@ export function useSelectedElements(): Element[] {
   const doc = useEditor((s) => s.doc);
   const sel = useEditor((s) => s.selection);
   const cur = useEditor((s) => s.currentSlideId);
-  const slide = doc?.slides.find((x) => x.id === cur);
+  const slide = findSlide(doc, cur);
   if (!slide) return [];
   const set = new Set(sel);
   return slide.elements.filter((e) => set.has(e.id));
@@ -239,18 +259,22 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
 async function loadState(): Promise<void> {
   try {
     const [doc, status] = await Promise.all([api.getDocument(), api.status()]);
-    const htmlList = await Promise.all(doc.slides.map((s) => api.renderSlide(s.id)));
+    const all = [...doc.slides, ...(doc.layouts ?? [])];
+    const htmlList = await Promise.all(all.map((s) => api.renderSlide(s.id)));
     const slideHtml: Record<Id, string> = {};
-    doc.slides.forEach((s, i) => (slideHtml[s.id] = htmlList[i]));
+    all.forEach((s, i) => (slideHtml[s.id] = htmlList[i]));
 
-    const { currentSlideId, selection } = useEditor.getState();
+    const { currentSlideId, selection, view } = useEditor.getState();
     let cur = currentSlideId;
-    if (!cur || !doc.slides.some((s) => s.id === cur)) {
+    if (view === "master") {
+      // 마스터 보기: 지워진 레이아웃이면 마스터로
+      if (!cur || !doc.layouts?.some((s) => s.id === cur)) cur = doc.layouts?.[0]?.id ?? null;
+    } else if (!cur || !doc.slides.some((s) => s.id === cur)) {
       // 지워진 슬라이드였다면 같은 위치(없으면 마지막) 슬라이드로
       const oldIdx = useEditor.getState().doc?.slides.findIndex((s) => s.id === cur) ?? 0;
       cur = doc.slides[Math.min(Math.max(oldIdx, 0), doc.slides.length - 1)]?.id ?? null;
     }
-    const slide = doc.slides.find((s) => s.id === cur);
+    const slide = findSlide(doc, cur);
     const alive = new Set(slide?.elements.map((e) => e.id));
     useEditor.setState({
       doc,

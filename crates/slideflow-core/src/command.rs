@@ -78,6 +78,41 @@ pub enum Command {
         content: TextContent,
     },
 
+    /// 슬라이드 마스터와 기본 레이아웃을 만든다 (이미 있으면 그대로).
+    InitMaster,
+    /// 레이아웃 목록 통째로 교체 (InitMaster 의 역).
+    SetLayouts {
+        layouts: Vec<Slide>,
+    },
+    /// 레이아웃 삽입 (`index` None 이면 맨 뒤, 0 은 마스터 자리라 1 이상). id 가 비어 있으면 새로 짓는다.
+    InsertLayout {
+        index: Option<usize>,
+        layout: Slide,
+    },
+    /// 레이아웃 삭제 (마스터는 못 지움). 그 레이아웃을 쓰던 슬라이드는 레이아웃 없음이 된다.
+    DeleteLayout {
+        layout_id: Id,
+    },
+    RenameLayout {
+        layout_id: Id,
+        name: String,
+    },
+    /// 슬라이드가 따르는 레이아웃과 배경 그래픽 숨기기 (레이아웃에도 숨기기를 쓸 수 있다).
+    SetSlideLayout {
+        slide_id: Id,
+        layout: Option<Id>,
+        hide_master: bool,
+    },
+    /// 레이아웃 적용·다시 설정: 개체 틀을 레이아웃 자리·서식으로, 없는 개체 틀은 더한다.
+    ApplyLayout {
+        slide_id: Id,
+        layout_id: Id,
+    },
+    /// 슬라이드(또는 레이아웃)를 통째로 되돌린다 (ApplyLayout 의 역).
+    RestoreSlide {
+        slide: Slide,
+    },
+
     /// 여러 커맨드를 Undo 1단계로 묶음.
     Batch {
         commands: Vec<Command>,
@@ -190,37 +225,102 @@ impl Command {
                 }
                 // 이미 문서에 있거나 슬라이드 안에서 겹치는 요소 id 는 새로 짓고,
                 // 그 요소를 가리키는 그룹·인터랙션 대상도 같이 바꾼다 (슬라이드 복제·붙여넣기).
-                let mut renamed: std::collections::HashMap<Id, Id> = Default::default();
-                let mut seen: std::collections::HashSet<Id> = Default::default();
-                for el in &mut slide.elements {
-                    if el.id.is_empty() || doc.element(&el.id).is_some() || seen.contains(&el.id) {
-                        let new_id = doc.next_id("e");
-                        if !el.id.is_empty() && !seen.contains(&el.id) {
-                            renamed.insert(el.id.clone(), new_id.clone());
-                        }
-                        el.id = new_id;
-                    }
-                    seen.insert(el.id.clone());
-                }
-                if !renamed.is_empty() {
-                    let map = |id: &mut Id| {
-                        if let Some(n) = renamed.get(id.as_str()) {
-                            *id = n.clone();
-                        }
-                    };
-                    for g in &mut slide.groups {
-                        g.iter_mut().for_each(map);
-                    }
-                    for el in &mut slide.elements {
-                        for it in &mut el.interactions {
-                            it.action.targets_mut().into_iter().for_each(map);
-                        }
-                    }
-                }
+                assign_element_ids(doc, &mut slide);
                 let index = index.unwrap_or(doc.slides.len()).min(doc.slides.len());
                 let slide_id = slide.id.clone();
                 doc.slides.insert(index, slide);
                 DeleteSlide { slide_id }
+            }
+            InitMaster => {
+                if !doc.layouts.is_empty() {
+                    return Ok(Batch { commands: vec![] });
+                }
+                doc.ensure_master();
+                SetLayouts { layouts: vec![] }
+            }
+            SetLayouts { layouts } => SetLayouts {
+                layouts: std::mem::replace(&mut doc.layouts, layouts),
+            },
+            InsertLayout { index, mut layout } => {
+                if doc.layouts.is_empty() {
+                    return Err(Error::Invalid("마스터가 없음".into()));
+                }
+                if layout.id.is_empty() || doc.slide(&layout.id).is_some() {
+                    layout.id = doc.next_id("l");
+                }
+                assign_element_ids(doc, &mut layout);
+                let n = doc.layouts.len();
+                let index = index.unwrap_or(n).clamp(1, n);
+                let layout_id = layout.id.clone();
+                doc.layouts.insert(index, layout);
+                DeleteLayout { layout_id }
+            }
+            DeleteLayout { layout_id } => {
+                let index = doc
+                    .layouts
+                    .iter()
+                    .position(|l| l.id == layout_id)
+                    .ok_or_else(|| Error::NotFound(layout_id.clone()))?;
+                if index == 0 {
+                    return Err(Error::Invalid("마스터는 삭제할 수 없음".into()));
+                }
+                let layout = doc.layouts.remove(index);
+                let mut inverse = vec![InsertLayout {
+                    index: Some(index),
+                    layout,
+                }];
+                for s in doc.slides.iter_mut().filter(|s| s.layout.as_deref() == Some(layout_id.as_str())) {
+                    s.layout = None;
+                    inverse.push(SetSlideLayout {
+                        slide_id: s.id.clone(),
+                        layout: Some(layout_id.clone()),
+                        hide_master: s.hide_master,
+                    });
+                }
+                Batch { commands: inverse }
+            }
+            RenameLayout { layout_id, name } => {
+                let l = doc
+                    .layouts
+                    .iter_mut()
+                    .find(|l| l.id == layout_id)
+                    .ok_or_else(|| Error::NotFound(layout_id.clone()))?;
+                let name = name.trim().to_string();
+                let old = std::mem::replace(&mut l.name, (!name.is_empty()).then_some(name));
+                RenameLayout {
+                    layout_id,
+                    name: old.unwrap_or_default(),
+                }
+            }
+            SetSlideLayout {
+                slide_id,
+                layout,
+                hide_master,
+            } => {
+                if let Some(l) = &layout
+                    && !doc.is_layout(l)
+                {
+                    return Err(Error::NotFound(l.clone()));
+                }
+                let s = slide_mut(doc, &slide_id)?;
+                let old_layout = std::mem::replace(&mut s.layout, layout);
+                let old_hide = std::mem::replace(&mut s.hide_master, hide_master);
+                SetSlideLayout {
+                    slide_id,
+                    layout: old_layout,
+                    hide_master: old_hide,
+                }
+            }
+            ApplyLayout { slide_id, layout_id } => {
+                let before = doc.slide(&slide_id).cloned().ok_or_else(|| Error::NotFound(slide_id.clone()))?;
+                doc.apply_layout(&slide_id, &layout_id)?;
+                RestoreSlide { slide: before }
+            }
+            RestoreSlide { slide } => {
+                let s = slide_mut(doc, &slide.id)?;
+                RestoreSlide {
+                    slide: std::mem::replace(s, slide),
+                }
             }
             DeleteSlide { slide_id } => {
                 let index = slide_index(doc, &slide_id)?;
@@ -271,7 +371,7 @@ impl Command {
             }
             DeleteElement { element_id } => {
                 let (si, ei) = locate(doc, &element_id)?;
-                let slide = &mut doc.slides[si];
+                let slide = doc.slide_at_mut(si);
                 let element = slide.elements.remove(ei);
                 InsertElement {
                     slide_id: slide.id.clone(),
@@ -293,7 +393,10 @@ impl Command {
                     f.h = f.h.max(1.0);
                     f.rotation = f.rotation.rem_euclid(360.0);
                     let el = doc.element_mut(&id).expect("검증됨");
-                    old.push((id, std::mem::replace(&mut el.frame, f)));
+                    let prev = std::mem::replace(&mut el.frame, f);
+                    // 레이아웃 개체 틀이면 손대지 않은 슬라이드 개체 틀도 따라 옮긴다
+                    crate::master::follow_layout(doc, &id, |e| e.frame == prev, |e| e.frame = f);
+                    old.push((id, prev));
                 }
                 // 같은 id 가 두 번 오면 첫 값이 진짜 이전 값이다. 역순으로 두어 되돌릴 때 마지막에 적용되게 한다.
                 old.reverse();
@@ -301,7 +404,7 @@ impl Command {
             }
             SetZIndex { element_id, index } => {
                 let (si, ei) = locate(doc, &element_id)?;
-                let els = &mut doc.slides[si].elements;
+                let els = &mut doc.slide_at_mut(si).elements;
                 let to = index.min(els.len() - 1);
                 let el = els.remove(ei);
                 els.insert(to, el);
@@ -309,7 +412,8 @@ impl Command {
             }
             SetStyle { element_id, style } => {
                 let el = element_mut(doc, &element_id)?;
-                let old = std::mem::replace(&mut el.style, style);
+                let old = std::mem::replace(&mut el.style, style.clone());
+                crate::master::follow_layout(doc, &element_id, |e| e.style == old, |e| e.style = style.clone());
                 SetStyle { element_id, style: old }
             }
             SetEffects { element_id, effects } => {
@@ -505,7 +609,7 @@ fn set_slide_size(doc: &mut Presentation, size: Size, resize: ResizeMode) -> Res
         return Ok(Command::Batch { commands: inverse });
     }
     let mut old_frames = vec![];
-    for slide in &mut doc.slides {
+    for slide in doc.slides.iter_mut().chain(doc.layouts.iter_mut()) {
         for el in &mut slide.elements {
             let f = el.frame;
             let mut nf = f;
@@ -566,6 +670,38 @@ pub(crate) fn validate_content(content: &Content) -> Result<()> {
 /// 요소가 슬라이드보다 작으면 안쪽으로 당기고, 크면 가운데 정렬.
 fn clamp_axis(pos: f32, len: f32, max: f32) -> f32 {
     if len >= max { (max - len) / 2.0 } else { pos.clamp(0.0, max - len) }
+}
+
+/// 비었거나 이미 문서에 있거나 슬라이드 안에서 겹치는 요소 id 는 새로 짓고,
+/// 그 요소를 가리키는 그룹·인터랙션 대상도 같이 바꾼다 (슬라이드 복제·붙여넣기·레이아웃 삽입).
+fn assign_element_ids(doc: &mut Presentation, slide: &mut Slide) {
+    let mut renamed: std::collections::HashMap<Id, Id> = Default::default();
+    let mut seen: std::collections::HashSet<Id> = Default::default();
+    for el in &mut slide.elements {
+        if el.id.is_empty() || doc.element(&el.id).is_some() || seen.contains(&el.id) {
+            let new_id = doc.next_id("e");
+            if !el.id.is_empty() && !seen.contains(&el.id) {
+                renamed.insert(el.id.clone(), new_id.clone());
+            }
+            el.id = new_id;
+        }
+        seen.insert(el.id.clone());
+    }
+    if !renamed.is_empty() {
+        let map = |id: &mut Id| {
+            if let Some(n) = renamed.get(id.as_str()) {
+                *id = n.clone();
+            }
+        };
+        for g in &mut slide.groups {
+            g.iter_mut().for_each(map);
+        }
+        for el in &mut slide.elements {
+            for it in &mut el.interactions {
+                it.action.targets_mut().into_iter().for_each(map);
+            }
+        }
+    }
 }
 
 fn slide_index(doc: &Presentation, id: &str) -> Result<usize> {

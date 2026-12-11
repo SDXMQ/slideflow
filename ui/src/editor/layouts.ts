@@ -1,4 +1,4 @@
-import { defaultStyle, emptySlide, type Element, type Frame, type Slide } from "../model.ts";
+import { clone, defaultStyle, emptySlide, type Element, type Frame, type PlaceholderKind, type Presentation, type Slide } from "../model.ts";
 
 /**
  * 새 슬라이드 레이아웃 프리셋 (홈·삽입 탭 공용). 진짜 마스터가 아니라
@@ -74,4 +74,70 @@ export function buildLayout(id: string, stage = { width: 1920, height: 1080 }): 
     };
   });
   return slide;
+}
+
+/** 문서의 레이아웃 목록 (마스터 제외). 마스터가 없는 문서면 기본 프리셋 */
+export function layoutChoices(doc: Presentation | null | undefined): LayoutPreset[] {
+  const list = doc?.layouts?.slice(1) ?? [];
+  if (!doc || list.length === 0) return LAYOUTS;
+  const { width, height } = doc.meta.size;
+  return list.map((l) => ({
+    id: l.id,
+    name: l.name ?? "레이아웃",
+    boxes: l.elements.flatMap((e) =>
+      e.placeholder
+        ? [
+            {
+              x: e.frame.x / width,
+              y: e.frame.y / height,
+              w: e.frame.w / width,
+              h: e.frame.h / height,
+              kind: e.placeholder.kind === "picture" ? ("body" as const) : e.placeholder.kind,
+            },
+          ]
+        : [],
+    ),
+  }));
+}
+
+/** 레이아웃을 따르는 새 슬라이드 (id 비움). id 가 없으면 "제목 및 내용" */
+export function slideFor(doc: Presentation | null | undefined, id?: string): Slide {
+  const list = doc?.layouts?.slice(1) ?? [];
+  const l = id === undefined ? (list.find((x) => x.name === "제목 및 내용") ?? list[0]) : list.find((x) => x.id === id);
+  if (!l) return buildLayout(id ?? "title-content", doc?.meta.size);
+  const slide = emptySlide();
+  slide.layout = l.id;
+  slide.elements = l.elements.filter((e) => e.placeholder).map((e) => ({ ...clone(e), id: "" }));
+  return slide;
+}
+
+const PH_NAME: Record<PlaceholderKind, string> = { title: "제목", subtitle: "부제목", body: "텍스트", picture: "그림" };
+export const placeholderName = (k: PlaceholderKind) => PH_NAME[k];
+
+/** 레이아웃에 넣을 개체 틀 (가운데, 같은 종류의 다음 번호) */
+export function placeholderElement(kind: PlaceholderKind, layout: Slide, stage = { width: 1920, height: 1080 }): Element {
+  const index = Math.max(-1, ...layout.elements.filter((e) => e.placeholder?.kind === kind).map((e) => e.placeholder!.index)) + 1;
+  const w = stage.width * (kind === "title" ? 0.88 : 0.5);
+  const h = stage.height * (kind === "body" || kind === "picture" ? 0.45 : 0.15);
+  const frame: Frame = { x: (stage.width - w) / 2, y: (stage.height - h) / 2, w, h, rotation: 0 };
+  const size = kind === "title" ? 72 : kind === "subtitle" ? 40 : 36;
+  return {
+    id: "",
+    frame,
+    style: kind === "picture" ? { ...defaultStyle(), border: { color: "#9aa0a6", width: 2, style: "dashed" } } : defaultStyle(),
+    effects: [],
+    animations: [],
+    placeholder: { kind, index },
+    content: {
+      type: "text",
+      verticalAlign: kind === "body" ? "top" : "middle",
+      paragraphs: [
+        {
+          align: kind === "body" ? "left" : "center",
+          list: kind === "body" ? "bullet" : undefined,
+          runs: [{ text: kind === "picture" ? "그림" : PLACEHOLDER[kind], size, bold: kind === "title" || undefined }],
+        },
+      ],
+    },
+  };
 }

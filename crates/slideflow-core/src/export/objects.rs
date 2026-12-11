@@ -134,7 +134,7 @@ pub(crate) fn render_model3d(out: &mut String, doc: &Presentation, m: &Model3dCo
 pub(crate) fn push_model_sources(out: &mut String, doc: &Presentation, assets: &dyn AssetResolver) {
     let mut seen: Vec<&str> = vec![];
     let mut buf = String::new();
-    for el in doc.slides.iter().flat_map(|s| &s.elements) {
+    for el in doc.all_slides().flat_map(|s| &s.elements) {
         let Content::Model3d(m) = &el.content else { continue };
         if seen.contains(&m.asset_id.as_str()) {
             continue;

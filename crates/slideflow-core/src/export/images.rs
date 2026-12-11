@@ -70,7 +70,7 @@ fn display_boxes(doc: &Presentation) -> BTreeMap<Id, (f32, f32)> {
     if let Background::Image { asset_id } = &doc.theme.background {
         add(asset_id, stage.0, stage.1);
     }
-    for s in &doc.slides {
+    for s in doc.all_slides() {
         if let Some(Background::Image { asset_id }) = &s.background {
             add(asset_id, stage.0, stage.1);
         }
@@ -157,6 +157,7 @@ mod tests {
             interactions: vec![],
             start_hidden: false,
             anchor: None,
+            placeholder: None,
         });
 
         let r = OptimizedImages::new(&doc, &store, 85.0);

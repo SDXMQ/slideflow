@@ -9,6 +9,7 @@ import { api, hasBackend } from "./ipc.ts";
 import { NotesPane } from "./shell/NotesPane.tsx";
 import { Ribbon } from "./shell/Ribbon.tsx";
 import { SlidePanel } from "./shell/SlidePanel.tsx";
+import { MasterPanel } from "./shell/MasterPanel.tsx";
 import { StatusBar } from "./shell/StatusBar.tsx";
 import { TitleBar } from "./shell/TitleBar.tsx";
 import { ReadingView, RightPaneHost, SorterView } from "./shell/Views.tsx";
@@ -49,17 +50,18 @@ export function App() {
       <Ribbon />
       <div className="main">
         {view === "normal" && <SlidePanel />}
+        {view === "master" && <MasterPanel />}
         <section className="center">
-          {view === "normal" && (
+          {(view === "normal" || view === "master") && (
             <>
               <Canvas />
-              {showNotes && <NotesPane />}
+              {showNotes && view === "normal" && <NotesPane />}
             </>
           )}
           {view === "sorter" && <SorterView />}
           {view === "reading" && <ReadingView />}
         </section>
-        {view === "normal" && <RightPaneHost />}
+        {(view === "normal" || view === "master") && <RightPaneHost />}
       </div>
       <StatusBar />
       {error && (

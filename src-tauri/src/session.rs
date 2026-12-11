@@ -81,7 +81,8 @@ pub fn restore_recovery(app: AppHandle, state: State<'_, AppState>) -> IpcResult
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok());
     let f = File::open(dir.join("recovery.sflow")).map_err(|e| format!("복구본을 열 수 없음: {e}"))?;
-    let (doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
+    let (mut doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
+    doc.ensure_master();
     {
         let mut ed = lock(&state.editor)?;
         ed.replace_doc(doc);

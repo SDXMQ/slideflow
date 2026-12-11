@@ -26,6 +26,7 @@ fn el(content: Content) -> Element {
         interactions: vec![],
         start_hidden: false,
         anchor: None,
+        placeholder: None,
     }
 }
 

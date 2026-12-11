@@ -1204,7 +1204,8 @@ fn set_animation(session: &mut Session, args: &Value) -> ToolResult<String> {
     let replace = opt_bool(args, "replace")?.unwrap_or(false);
     // 슬라이드의 마지막 순서 다음에
     let (si, _) = doc.locate_element(&el.id).expect("확인됨");
-    let next_order = doc.slides[si]
+    let next_order = doc
+        .slide_at(si)
         .elements
         .iter()
         .filter(|e| !(replace && e.id == el.id))

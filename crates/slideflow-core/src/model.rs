@@ -31,6 +31,10 @@ pub struct Presentation {
     /// 문서가 쓰는 글꼴 목록 (웹 글꼴·가져온 글꼴 파일·PC 글꼴). 테마 글꼴은 테마에 있다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fonts: Vec<DocFont>,
+    /// 슬라이드 마스터(맨 앞)와 레이아웃들. 모양이 슬라이드와 같아 편집 명령이 그대로 통한다.
+    /// 비어 있으면 마스터 없이 테마만 쓴다 (예전 문서).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layouts: Vec<Slide>,
 }
 
 /// 문서 글꼴 하나.
@@ -219,6 +223,15 @@ pub struct Slide {
     /// 요소 그룹 (요소 id 목록들). 그룹은 함께 선택·이동·크기 조절된다. 렌더링에는 영향 없음.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Vec<Id>>,
+    /// 이 슬라이드가 따르는 레이아웃 (`Presentation::layouts` 의 id).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<Id>,
+    /// 배경 그래픽 숨기기: 마스터(와 레이아웃)의 개체를 그리지 않는다.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_master: bool,
+    /// 레이아웃 이름 (레이아웃·마스터에서만 쓴다)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// 슬라이드 메모 (검토용 코멘트).
@@ -366,6 +379,28 @@ pub struct Element {
     /// None 이면 절대 위치: 슬라이드 크기의 가운데 영역 안에서 그대로 놓인다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anchor: Option<Anchor>,
+    /// 개체 틀: 레이아웃의 같은 종류·번호 개체 틀과 이어진다 (위치·서식을 따라감).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<Placeholder>,
+}
+
+/// 개체 틀 표시.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Placeholder {
+    pub kind: PlaceholderKind,
+    /// 같은 종류가 여럿일 때 순서 (콘텐츠 2개 등)
+    #[serde(default)]
+    pub index: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlaceholderKind {
+    Title,
+    Subtitle,
+    Body,
+    Picture,
 }
 
 /// 상대 위치 기준. 화면비가 슬라이드와 다를 때 늘어난 여백을 어느 쪽에 둘지 정한다.
@@ -1370,6 +1405,7 @@ impl Presentation {
             footer: None,
             show: ShowSettings::default(),
             fonts: vec![],
+            layouts: vec![],
         };
         let id = p.next_id("s");
         p.slides.push(Slide::new(id));
@@ -1382,32 +1418,65 @@ impl Presentation {
         format!("{prefix}{}", self.meta.id_counter)
     }
 
+    /// 슬라이드 또는 레이아웃(마스터 포함).
     pub fn slide(&self, id: &str) -> Option<&Slide> {
-        self.slides.iter().find(|s| s.id == id)
+        self.all_slides().find(|s| s.id == id)
     }
 
     pub fn slide_mut(&mut self, id: &str) -> Option<&mut Slide> {
-        self.slides.iter_mut().find(|s| s.id == id)
+        self.slides.iter_mut().chain(self.layouts.iter_mut()).find(|s| s.id == id)
+    }
+
+    /// 슬라이드 다음에 레이아웃(마스터 포함)까지.
+    pub fn all_slides(&self) -> impl Iterator<Item = &Slide> {
+        self.slides.iter().chain(self.layouts.iter())
+    }
+
+    /// `all_slides` 순서의 i 번째.
+    pub fn slide_at(&self, i: usize) -> &Slide {
+        if i < self.slides.len() {
+            &self.slides[i]
+        } else {
+            &self.layouts[i - self.slides.len()]
+        }
+    }
+
+    pub fn slide_at_mut(&mut self, i: usize) -> &mut Slide {
+        let n = self.slides.len();
+        if i < n { &mut self.slides[i] } else { &mut self.layouts[i - n] }
+    }
+
+    /// 슬라이드 마스터 (레이아웃 목록 맨 앞)
+    pub fn master(&self) -> Option<&Slide> {
+        self.layouts.first()
+    }
+
+    /// 레이아웃(마스터 제외)인지
+    pub fn is_layout(&self, id: &str) -> bool {
+        self.layouts.iter().skip(1).any(|l| l.id == id)
+    }
+
+    pub fn is_master(&self, id: &str) -> bool {
+        self.master().is_some_and(|m| m.id == id)
     }
 
     pub fn slide_index(&self, id: &str) -> Option<usize> {
         self.slides.iter().position(|s| s.id == id)
     }
 
-    /// 요소가 속한 (슬라이드 인덱스, 요소 인덱스).
+    /// 요소가 속한 (`all_slides` 순서의 슬라이드 인덱스, 요소 인덱스). 레이아웃 요소도 찾는다.
     pub fn locate_element(&self, el_id: &str) -> Option<(usize, usize)> {
-        self.slides
-            .iter()
+        self.all_slides()
             .enumerate()
             .find_map(|(si, s)| s.elements.iter().position(|e| e.id == el_id).map(|ei| (si, ei)))
     }
 
     pub fn element(&self, el_id: &str) -> Option<&Element> {
-        self.locate_element(el_id).map(|(s, e)| &self.slides[s].elements[e])
+        self.locate_element(el_id).map(|(s, e)| &self.slide_at(s).elements[e])
     }
 
     pub fn element_mut(&mut self, el_id: &str) -> Option<&mut Element> {
-        self.locate_element(el_id).map(move |(s, e)| &mut self.slides[s].elements[e])
+        self.locate_element(el_id).map(move |(s, e)| &mut self.slide_at_mut(s).elements[e])
     }
 
     pub fn asset(&self, id: &str) -> Option<&Asset> {
@@ -1441,7 +1510,7 @@ impl Presentation {
         for a in &self.assets {
             see(&a.id);
         }
-        for s in &self.slides {
+        for s in self.slides.iter().chain(self.layouts.iter()) {
             see(&s.id);
             s.elements.iter().for_each(|e| see(&e.id));
             s.memos.iter().for_each(|m| see(&m.id));
@@ -1477,6 +1546,9 @@ impl Slide {
             hidden: false,
             ambient: None,
             groups: vec![],
+            layout: None,
+            hide_master: false,
+            name: None,
         }
     }
 }

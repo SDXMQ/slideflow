@@ -14,7 +14,8 @@ const PASTE_OFFSET = 24;
 export async function addSlide(slide: Slide = emptySlide()): Promise<Id | null> {
   const s = editor();
   const doc = s.doc;
-  if (!doc) return null;
+  // 마스터 보기에서는 슬라이드를 더하지 않는다 (레이아웃 삽입은 슬라이드 마스터 탭)
+  if (!doc || s.view === "master") return null;
   const idx = doc.slides.findIndex((x) => x.id === s.currentSlideId);
   const before = new Set(doc.slides.map((x) => x.id));
   const ok = await s.apply({ type: "insertSlide", index: idx + 1, slide: { ...clone(slide), id: "" } });
