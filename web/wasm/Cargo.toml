@@ -1,0 +1,18 @@
+[package]
+name = "slideflow-wasm"
+description = "SlideFlow 웹 데모용 코어 바인딩 (Tauri IPC 대신 브라우저에서 slideflow-core 를 직접 부른다)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+# libwebp(C) 는 wasm 으로 빌드하기 어려워 끈다 (core 가 순수 Rust 인코더로 대신함)
+slideflow-core = { path = "../../crates/slideflow-core", default-features = false }
+wasm-bindgen = "0.2"

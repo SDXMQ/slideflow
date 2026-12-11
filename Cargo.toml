@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "src-tauri"]
+members = ["crates/*", "src-tauri", "web/wasm"]
 
 [workspace.package]
 version = "1.0.0"
@@ -13,3 +13,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 slideflow-core = { path = "crates/slideflow-core" }
+
+# 웹 데모 wasm (web/scripts/build-wasm.mjs). 내려받는 크기를 줄인다.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

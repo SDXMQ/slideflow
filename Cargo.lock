@@ -3456,12 +3456,22 @@ dependencies = [
 
 [[package]]
 name = "slideflow-mcp"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "image",
  "serde",
  "serde_json",
  "slideflow-core",
+]
+
+[[package]]
+name = "slideflow-wasm"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "slideflow-core",
+ "wasm-bindgen",
 ]
 
 [[package]]

@@ -1,0 +1,80 @@
+name: Pages
+
+# 웹 데모(web/)를 빌드해 GitHub Pages 에 올린다.
+# PR 에서는 빌드만 확인하고, main 에 들어갔을 때만 배포한다.
+# 처음 한 번: 저장소 Settings → Pages → Build and deployment → Source 를 "GitHub Actions" 로.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - web/**
+      - ui/**
+      - runtime/**
+      - samples/**
+      - crates/slideflow-core/**
+      - docs/demo/**
+      - docs/media/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm
+      - name: wasm-bindgen 버전 (Cargo.lock)
+        id: wb
+        run: echo "version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wb.outputs.version }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            ui/package-lock.json
+            web/package-lock.json
+      - name: UI 패키지 설치
+        working-directory: ui
+        run: npm ci
+      - name: 웹 패키지 설치
+        working-directory: web
+        run: npm ci
+      - name: 웹 데모 빌드 (wasm + 연기 시험 + 편집기 + 소개 페이지)
+        working-directory: web
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

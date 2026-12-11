@@ -14,9 +14,14 @@ thiserror.workspace = true
 base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
-webp = { version = "0.3", default-features = false }
+webp = { version = "0.3", default-features = false, optional = true }
 fontcull = { version = "2.0.1", default-features = false }
 ttf2woff2 = "0.14.1"
+
+[features]
+# 손실 WebP 인코더(libwebp, C). 웹(wasm) 빌드에서는 끄고 순수 Rust 인코더로 대신한다.
+default = ["webp"]
+webp = ["dep:webp"]
 
 [dev-dependencies]
 pretty_assertions = "1"
