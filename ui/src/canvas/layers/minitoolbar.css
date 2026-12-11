@@ -1,0 +1,39 @@
+/* 미니 도구 모음 (canvas/layers/minitoolbar.tsx). 앵커는 스테이지 좌표, 안쪽은 화면 px */
+.mini-toolbar-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.mini-toolbar {
+  position: absolute;
+  left: 0;
+  display: flex;
+  padding: 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--popover-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.mini-toolbar.is-above {
+  bottom: 0;
+}
+.mini-toolbar.is-below {
+  top: 0;
+}
+.mini-row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.mini-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: var(--border);
+}

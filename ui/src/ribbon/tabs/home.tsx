@@ -230,7 +230,7 @@ function stopFormatPainter() {
 }
 
 /** 서식 복사 버튼: 켜기 / (빠르게 두 번) 계속 켜 두기 / 끄기 */
-function toggleFormatPainter(src: Element | undefined, onDone: () => void) {
+export function toggleFormatPainter(src: Element | undefined, onDone: () => void) {
   if (painter && !painter.sticky && Date.now() - painterStartedAt < 400 && src) {
     startFormatPainter(src, onDone, true);
   } else if (painter) {
