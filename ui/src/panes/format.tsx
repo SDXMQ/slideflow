@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { frameOf, framesCommand } from "../editor/breakpoint.ts";
 import { Baseline, PaintBucket, Scaling, Sparkles, SquareDashed, TextCursorInput } from "lucide-react";
 import { boundsOf } from "../canvas/geometry.ts";
 import { applyToSelection, groupSelection, selectionHasGroup, ungroupSelection, updateSelectedRuns, updateSelectedText } from "../editor/actions.ts";
@@ -30,7 +31,7 @@ const svgShape = (el: Element) => el.content.type === "shape" && !CSS_SHAPES.has
 
 /** 선택 요소들의 frame 을 한 번에 커밋 */
 function setFrames(els: Element[], fn: (f: Frame) => Frame) {
-  return editor().apply({ type: "setFrames", frames: els.map((e) => [e.id, fn(e.frame)]) });
+  return editor().apply(framesCommand(els.map((e) => [e.id, fn(frameOf(e))])));
 }
 
 function setStyles(fn: (s: Style) => Style) {
@@ -536,7 +537,7 @@ function NeonFields({ neon }: { neon: Extract<Effect, { type: "neon" }> | undefi
 function SizeAndProps({ els, advanced }: { els: Element[]; advanced: boolean }) {
   const fit = useEditor((s) => s.doc?.show?.fit ?? "letterbox");
   const multi = els.length > 1;
-  const box = multi ? { ...boundsOf(els.map((e) => e.frame)), rotation: 0 } : els[0].frame;
+  const box = multi ? { ...boundsOf(els.map((e) => frameOf(e))), rotation: 0 } : frameOf(els[0]);
   const anchor = els[0].anchor ?? { x: "center", y: "middle" };
   const locked = els.every((e) => e.lockAspect);
   /** 잠긴 개체가 하나라도 있으면 위치·크기를 바꾸지 않는다 (PowerPoint 잠금) */

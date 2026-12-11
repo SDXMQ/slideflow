@@ -44,6 +44,60 @@ pub struct Presentation {
     /// 고급 모드: 디자인 토큰 (색·글꼴·간격 변수). 요소는 `var(--이름)` 으로 쓴다 (tokens.rs)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tokens: Vec<DesignToken>,
+    /// 고급 모드: 반응형 중단점 (태블릿·모바일). 비어 있으면 데스크톱만 (responsive.rs)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breakpoints: Vec<Breakpoint>,
+}
+
+/// 반응형 중단점 종류. 데스크톱은 기본 슬라이드 그대로라 따로 없다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BreakpointKind {
+    Tablet,
+    Mobile,
+}
+
+impl BreakpointKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BreakpointKind::Tablet => "tablet",
+            BreakpointKind::Mobile => "mobile",
+        }
+    }
+}
+
+/// 중단점: 화면 너비가 `max_width` px 이하이면 스테이지를 `width`×`height` 로 바꾸고 재정의를 적용한다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Breakpoint {
+    pub kind: BreakpointKind,
+    pub max_width: u32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// 중단점별 요소 재정의. 없는 값은 더 큰 중단점(태블릿) → 데스크톱 값을 따른다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResponsiveStyle {
+    pub breakpoint: BreakpointKind,
+    /// 위치·크기 (중단점 스테이지 좌표)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<Frame>,
+    /// 이 중단점에서 숨기기
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// 이 중단점에서만 더할 CSS 선언
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
+}
+
+impl Eq for ResponsiveStyle {}
+
+impl ResponsiveStyle {
+    pub fn is_empty(&self) -> bool {
+        self.frame.is_none() && !self.hidden && self.css.is_empty()
+    }
 }
 
 /// 구역: `first` 슬라이드부터 다음 구역이 시작하기 전까지를 한 묶음으로 본다.
@@ -553,11 +607,19 @@ pub struct WebProps {
     /// 재사용 컴포넌트 연결 (원본·인스턴스·인스턴스 안 부품). 바꾸는 건 SetComponent 만 (components.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component: Option<ComponentRef>,
+    /// 반응형 재정의 (중단점별). 바꾸는 건 SetResponsive·SetResponsiveFrames 만 (responsive.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub responsive: Vec<ResponsiveStyle>,
 }
 
 impl WebProps {
     pub fn is_empty(&self) -> bool {
-        self.html_id.is_empty() && self.classes.is_empty() && self.css.is_empty() && self.item.is_default() && self.component.is_none()
+        self.html_id.is_empty()
+            && self.classes.is_empty()
+            && self.css.is_empty()
+            && self.item.is_default()
+            && self.component.is_none()
+            && self.responsive.is_empty()
     }
 }
 
@@ -2006,6 +2068,7 @@ impl Presentation {
             stylesheet: String::new(),
             sections: Vec::new(),
             tokens: vec![],
+            breakpoints: vec![],
             meta: Meta {
                 title: title.into(),
                 schema_version: SCHEMA_VERSION,

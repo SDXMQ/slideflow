@@ -25,6 +25,24 @@ export interface Presentation {
   sections?: Section[];
   /** 고급 모드: 디자인 토큰 (색·글꼴·간격 CSS 변수) */
   tokens?: DesignToken[];
+  /** 고급 모드: 반응형 중단점 (태블릿 → 모바일 순) */
+  breakpoints?: Breakpoint[];
+}
+
+export type BreakpointKind = "tablet" | "mobile";
+/** 화면 너비가 maxWidth px 이하이면 스테이지를 width×height 로 바꾸고 재정의를 적용한다 */
+export interface Breakpoint {
+  kind: BreakpointKind;
+  maxWidth: number;
+  width: number;
+  height: number;
+}
+/** 중단점별 요소 재정의 (없는 값은 태블릿 → 데스크톱 값을 따른다) */
+export interface ResponsiveStyle {
+  breakpoint: BreakpointKind;
+  frame?: Frame;
+  hidden?: boolean;
+  css?: string;
 }
 
 export type TokenKind = "color" | "font" | "spacing";
@@ -234,6 +252,8 @@ export interface WebProps {
   item?: LayoutItem;
   /** 재사용 컴포넌트 연결 (바꾸는 건 setComponent 커맨드만) */
   component?: ComponentRef;
+  /** 반응형 재정의 (바꾸는 건 setResponsive·setResponsiveFrames 커맨드만) */
+  responsive?: ResponsiveStyle[];
 }
 
 /** 재사용 컴포넌트 (코어 components.rs). 원본을 고치면 인스턴스가 따라 바뀐다 */
@@ -704,6 +724,9 @@ export type Command =
   | { type: "resetOverrides"; elementId: Id }
   | { type: "setTokens"; tokens: DesignToken[]; renames?: [string, string][] }
   | { type: "restoreElements"; elements: Element[] }
+  | { type: "setBreakpoints"; breakpoints: Breakpoint[] }
+  | { type: "setResponsive"; elementId: Id; responsive: ResponsiveStyle[] }
+  | { type: "setResponsiveFrames"; breakpoint: BreakpointKind; frames: [Id, Frame][] }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

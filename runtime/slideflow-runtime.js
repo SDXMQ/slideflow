@@ -857,10 +857,37 @@
     var scale = 1;
 
     root.setAttribute('data-scale-mode', opts.scaleMode);
-    root.style.setProperty('--sf-w', opts.width + 'px');
-    root.style.setProperty('--sf-h', opts.height + 'px');
-    root.style.setProperty('--sf-w-n', String(opts.width));
-    root.style.setProperty('--sf-h-n', String(opts.height));
+    // 반응형 중단점 (data-breakpoints='[{"name","max","w","h"}]'): 화면 너비가 max 이하이면 스테이지 크기를 바꾼다.
+    // core 가 내보내는 @media (max-width) 규칙과 같은 조건.
+    var baseSize = { w: opts.width, h: opts.height };
+    var breakpoints = [];
+    try {
+      breakpoints = JSON.parse(root.getAttribute('data-breakpoints') || '[]') || [];
+    } catch (e) {
+      breakpoints = [];
+    }
+    var activeBp = null;
+    function stageSize() {
+      root.style.setProperty('--sf-w', opts.width + 'px');
+      root.style.setProperty('--sf-h', opts.height + 'px');
+      root.style.setProperty('--sf-w-n', String(opts.width));
+      root.style.setProperty('--sf-h-n', String(opts.height));
+    }
+    function pickBreakpoint() {
+      if (!breakpoints.length || !global.matchMedia) return;
+      var hit = null;
+      breakpoints.forEach(function (b) {
+        if (b && b.max > 0 && /^[a-z]+$/.test(b.name) && global.matchMedia('(max-width: ' + b.max + 'px)').matches && (!hit || b.max < hit.max)) hit = b;
+      });
+      if (hit === activeBp) return;
+      if (activeBp) root.classList.remove('sf-bp-' + activeBp.name);
+      activeBp = hit;
+      opts.width = hit ? num(hit.w, baseSize.w) : baseSize.w;
+      opts.height = hit ? num(hit.h, baseSize.h) : baseSize.h;
+      if (hit) root.classList.add('sf-bp-' + hit.name);
+      stageSize();
+    }
+    stageSize();
     if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '0');
 
     /* ── 이벤트 ── */
@@ -874,6 +901,7 @@
 
     /* ── 스케일링 ── */
     function layout() {
+      pickBreakpoint();
       var cw = root.clientWidth;
       var ch = root.clientHeight;
       if (!cw || !ch) return;

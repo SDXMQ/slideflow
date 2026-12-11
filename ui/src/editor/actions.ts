@@ -1,4 +1,5 @@
 import { clone, defaultStyle, emptySlide, type Command, type Element, type Frame, type Id, type Paragraph, type Run, type Slide, type TextContent } from "../model.ts";
+import { frameOf, framesCommand } from "./breakpoint.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 import { activeRichText, updateActiveRuns, updateActiveText } from "../canvas/richText.ts";
 import { remapForPaste, withDescendants } from "./autolayout.ts";
@@ -135,14 +136,14 @@ export async function nudgeSelection(dx: number, dy: number) {
   const els = selectedElements().filter((e) => !e.locked);
   if (!els.length) return;
   const frames = els.map((e): [Id, Frame] => {
-    const f = nudgeBase.get(e.id) ?? e.frame;
+    const f = nudgeBase.get(e.id) ?? frameOf(e);
     const next = { ...f, x: f.x + dx, y: f.y + dy };
     nudgeBase.set(e.id, next);
     return [e.id, next];
   });
   nudgesInFlight++;
   try {
-    await editor().apply({ type: "setFrames", frames });
+    await editor().apply(framesCommand(frames));
   } finally {
     if (--nudgesInFlight === 0) nudgeBase.clear();
   }

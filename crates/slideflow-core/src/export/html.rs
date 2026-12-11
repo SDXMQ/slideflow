@@ -190,6 +190,9 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
     if !doc.show.tools {
         out.push_str(" data-tools=\"false\"");
     }
+    if let Some(bps) = crate::responsive::data_attr(doc) {
+        let _ = write!(out, " data-breakpoints=\"{}\"", esc_attr(&bps));
+    }
     for (attr, c) in [("data-pen-color", &doc.show.pen_color), ("data-laser-color", &doc.show.laser_color)] {
         if let Some(c) = c.as_deref().map(color).filter(|c| c != "transparent") {
             let _ = write!(out, " {attr}=\"{}\"", esc_attr(&c));
@@ -200,6 +203,11 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
         render_slide(&mut out, doc, slide, assets);
     }
     out.push_str("</div>\n");
+    // 반응형 재정의: 화면 너비 조건 (런타임도 같은 조건으로 스테이지 크기를 바꾼다)
+    let media = crate::responsive::media_css(doc);
+    if !media.is_empty() {
+        let _ = write!(out, "<style data-sf-responsive>\n{media}</style>\n");
+    }
     super::objects::push_model_sources(&mut out, doc, assets);
     out
 }
@@ -214,6 +222,11 @@ pub fn render_slide_fragment(doc: &Presentation, slide_id: &str, assets: &dyn As
     let slide = doc.slide(slide_id)?;
     let mut out = String::new();
     render_slide(&mut out, doc, slide, assets);
+    // 반응형 미리보기: 캔버스가 .sf-bp-태블릿 등을 붙이면 적용 (화면 너비와 무관)
+    let bp = crate::responsive::scoped_css(doc, slide);
+    if !bp.is_empty() {
+        let _ = write!(out, "<style data-sf-responsive>{bp}</style>\n");
+    }
     Some(out)
 }
 

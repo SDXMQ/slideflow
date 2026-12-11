@@ -18,6 +18,7 @@ import { startTableEditAt } from "./layers/table.tsx";
 import { openObjectPane } from "../editor/objects.ts";
 import { SlideFlow } from "../slideshow/runtime.ts";
 import { descendants, layoutTree, paintOrder, reorderCommand } from "../editor/autolayout.ts";
+import { frameAt, framesCommand, previewClasses, useActiveBreakpoint } from "../editor/breakpoint.ts";
 
 const PAD = 40;
 const SNAP_PX = 6;
@@ -48,8 +49,11 @@ export function Canvas() {
   const showRuler = useEditor((s) => s.showRuler);
 
   const slide = findSlide(doc, slideId);
-  const stageW = doc?.meta.size.width ?? STAGE_WIDTH;
-  const stageH = doc?.meta.size.height ?? STAGE_HEIGHT;
+  // 반응형 미리보기 (고급 모드): 중단점 화면 크기로 그리고, 위치·크기는 그 중단점 재정의
+  const bp = useActiveBreakpoint();
+  const stageW = bp?.width ?? doc?.meta.size.width ?? STAGE_WIDTH;
+  const stageH = bp?.height ?? doc?.meta.size.height ?? STAGE_HEIGHT;
+  const [flowFrames, setFlowFrames] = useState<Record<Id, Frame>>({});
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -101,9 +105,23 @@ export function Canvas() {
 
   const frames = useMemo(() => {
     const m: Record<Id, Frame> = {};
-    slide?.elements.forEach((e) => (m[e.id] = preview?.[e.id] ?? e.frame));
+    slide?.elements.forEach((e) => (m[e.id] = preview?.[e.id] ?? flowFrames[e.id] ?? frameAt(doc, e, bp)));
     return m;
-  }, [slide, preview]);
+  }, [slide, preview, doc, bp, flowFrames]);
+
+  // 중단점 미리보기: 오토 레이아웃 자식은 브라우저가 놓은 자리를 잰다 (코어 계산은 데스크톱 기준)
+  useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root || !bp) return setFlowFrames({});
+    const base = root.getBoundingClientRect();
+    const k = base.width ? stageW / base.width : 1;
+    const m: Record<Id, Frame> = {};
+    for (const node of root.querySelectorAll<HTMLElement>(".sf-el.sf-flow[data-el-id]")) {
+      const r = node.getBoundingClientRect();
+      m[node.dataset.elId!] = { x: (r.left - base.left) * k, y: (r.top - base.top) * k, w: r.width * k, h: r.height * k, rotation: 0 };
+    }
+    setFlowFrames(m);
+  }, [slideHtml, bp, stageW, scale]);
 
   // 드래그 미리보기: 렌더된 요소 DOM 에 직접 frame 반영
   useLayoutEffect(() => {
@@ -113,13 +131,15 @@ export function Canvas() {
       const el = root.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(id)}"]`);
       // 오토 레이아웃 자식은 부모의 flex·grid 가 놓으므로 DOM 을 옮기지 않는다
       if (!el || el.classList.contains("sf-flow")) continue;
-      el.style.left = `${f.x}px`;
-      el.style.top = `${f.y}px`;
-      el.style.width = `${f.w}px`;
-      el.style.height = `${f.h}px`;
-      el.style.transform = f.rotation ? `rotate(${f.rotation}deg)` : "";
+      // 중단점 재정의 규칙은 !important 라서 미리보기도 important 로 덮는다
+      const imp = bp ? "important" : "";
+      el.style.setProperty("left", `${f.x}px`, imp);
+      el.style.setProperty("top", `${f.y}px`, imp);
+      el.style.setProperty("width", `${f.w}px`, imp);
+      el.style.setProperty("height", `${f.h}px`, imp);
+      el.style.setProperty("transform", f.rotation ? `rotate(${f.rotation}deg)` : "", imp);
     }
-  }, [preview]);
+  }, [preview, bp]);
 
   // 텍스트 자동 맞춤: 넘치면 글자 줄이기(shrink), 상자 높이를 글에 맞추기(resize → 직전 Undo 단계에 덧붙여 frame 수정)
   const amendedRef = useRef("");
@@ -141,13 +161,14 @@ export function Canvas() {
         if (h > 0 && Math.abs(h - el.frame.h) > 1) frames.push([id, { ...el.frame, h }]);
       }
       const key = JSON.stringify(frames);
-      if (!frames.length || key === amendedRef.current) return;
+      // 중단점 미리보기 중에는 데스크톱 상자 높이를 고치지 않는다
+      if (!frames.length || key === amendedRef.current || bp) return;
       amendedRef.current = key;
       void s.amend({ type: "setFrames", frames });
     };
     run();
     void document.fonts?.ready.then(run);
-  }, [slideHtml, editingTextId]);
+  }, [slideHtml, editingTextId, bp]);
 
   // 편집 중인 텍스트 요소는 렌더본을 숨긴다
   useLayoutEffect(() => {
@@ -275,7 +296,7 @@ export function Canvas() {
       setPreview(null);
       return;
     }
-    const ok = await editor().apply({ type: "setFrames", frames: changed });
+    const ok = await editor().apply(framesCommand(changed));
     // 실패하면 DOM 에 남은 미리보기를 지우고 원래 렌더로 롤백
     if (!ok && contentRef.current) contentRef.current.innerHTML = slideHtml;
     setPreview(null);
@@ -384,7 +405,7 @@ export function Canvas() {
       <div className="canvas-inner" style={{ width: innerW, height: innerH }}>
         {showRuler && scale > 0 && <Rulers left={offX} top={offY} scale={scale} w={stageW} h={stageH} />}
         <div className="canvas-stage" style={contentStyle}>
-          <div ref={contentRef} className="slide-render" key={slideId ?? ""} dangerouslySetInnerHTML={{ __html: slideHtml }} />
+          <div ref={contentRef} className={`slide-render${previewClasses(doc, bp)}`} key={slideId ?? ""} dangerouslySetInnerHTML={{ __html: slideHtml }} />
           {showGrid && <div className="canvas-grid" />}
 
           <div className="sel-layer" style={{ pointerEvents: tool === "select" ? undefined : "none" }}>

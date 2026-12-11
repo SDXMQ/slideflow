@@ -244,6 +244,20 @@ pub enum Command {
     RestoreElements {
         elements: Vec<Element>,
     },
+    /// 고급 모드: 반응형 중단점 목록 교체 (태블릿·모바일).
+    SetBreakpoints {
+        breakpoints: Vec<crate::model::Breakpoint>,
+    },
+    /// 요소의 중단점별 재정의 교체 (숨기기·CSS·위치 지우기).
+    SetResponsive {
+        element_id: Id,
+        responsive: Vec<crate::model::ResponsiveStyle>,
+    },
+    /// 중단점 미리보기에서 옮기거나 크기를 바꾼 위치·크기 (데스크톱 frame 은 그대로).
+    SetResponsiveFrames {
+        breakpoint: crate::model::BreakpointKind,
+        frames: Vec<(Id, Frame)>,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -684,6 +698,8 @@ impl Command {
                 // 컴포넌트 연결은 SetComponent 로만 바꾼다
                 let mut web = web;
                 web.component = el.web.component.clone();
+                // 반응형 재정의도 SetResponsive 로만
+                web.responsive = el.web.responsive.clone();
                 let old = std::mem::replace(&mut el.web, web);
                 SetWebProps { element_id, web: old }
             }
@@ -717,6 +733,51 @@ impl Command {
                 SetSections { sections: old }
             }
             SetTokens { tokens, renames } => set_tokens(doc, tokens, renames)?,
+            SetBreakpoints { breakpoints } => {
+                let breakpoints = crate::responsive::validate_breakpoints(breakpoints)?;
+                let old = std::mem::replace(&mut doc.breakpoints, breakpoints);
+                SetBreakpoints { breakpoints: old }
+            }
+            SetResponsive { element_id, responsive } => {
+                let responsive = crate::responsive::validate_responsive(responsive)?;
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.web.responsive, responsive);
+                SetResponsive {
+                    element_id,
+                    responsive: old,
+                }
+            }
+            SetResponsiveFrames { breakpoint, frames } => {
+                let mut undo = Vec::with_capacity(frames.len());
+                for (id, f) in &frames {
+                    if ![f.x, f.y, f.w, f.h, f.rotation].iter().all(|v| v.is_finite()) || f.w < 0.0 || f.h < 0.0 {
+                        return Err(Error::Invalid(format!("frame 값이 잘못됨: {id}")));
+                    }
+                    element_mut(doc, id)?;
+                }
+                for (id, f) in frames {
+                    let el = element_mut(doc, &id)?;
+                    let old = el.web.responsive.clone();
+                    match el.web.responsive.iter_mut().find(|r| r.breakpoint == breakpoint) {
+                        Some(r) => r.frame = Some(f),
+                        None => {
+                            el.web.responsive.push(crate::model::ResponsiveStyle {
+                                breakpoint,
+                                frame: Some(f),
+                                hidden: false,
+                                css: String::new(),
+                            });
+                            el.web.responsive.sort_by_key(|r| r.breakpoint);
+                        }
+                    }
+                    undo.push(SetResponsive {
+                        element_id: id,
+                        responsive: old,
+                    });
+                }
+                undo.reverse();
+                Batch { commands: undo }
+            }
             RestoreElements { elements } => RestoreElements {
                 elements: crate::tokens::replace_elements(doc, elements)?,
             },

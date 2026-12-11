@@ -89,6 +89,7 @@ pub fn new_instance(main: &Element, id: Id, x: f32, y: f32) -> Element {
     el.frame.x = x;
     el.frame.y = y;
     el.web.html_id.clear();
+    el.web.responsive.clear();
     el.web.component = Some(ComponentRef::Instance {
         main: main.id.clone(),
         overrides: vec![],
@@ -326,6 +327,7 @@ fn sync_instance(doc: &mut Presentation, root_id: &str, inverses: &mut Vec<Comma
         let mut el = m.clone();
         el.id = doc.next_id("e");
         el.web.html_id.clear();
+        el.web.responsive.clear();
         el.web.component = Some(ComponentRef::Part {
             source: m.id.clone(),
             overrides: vec![],

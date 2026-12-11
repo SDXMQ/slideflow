@@ -111,6 +111,14 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
     if !tokens.is_empty() {
         markup = markup.replace(&super::html::esc_attr(&tokens), "");
     }
+    // 반응형 @media 규칙은 style.css 로 옮긴다
+    let mut media = String::new();
+    if let Some(start) = markup.find("<style data-sf-responsive>")
+        && let Some(len) = markup[start..].find("</style>\n")
+    {
+        media = markup[start + "<style data-sf-responsive>".len()..start + len].trim().to_string();
+        markup.replace_range(start..start + len + "</style>\n".len(), "");
+    }
     let (markup, rules) = extract_styles(&markup);
     let fx_css = {
         let mut s = String::new();
@@ -151,6 +159,11 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
     }
     style.push_str("\n/* 슬라이드와 개체 (위치·크기·서식) */\n");
     style.push_str(&rules);
+    if !media.is_empty() {
+        style.push_str("\n/* 반응형 (태블릿·모바일) */\n");
+        style.push_str(&media);
+        style.push('\n');
+    }
     if !doc.stylesheet.trim().is_empty() {
         style.push_str("\n/* 문서 스타일시트 */\n");
         style.push_str(doc.stylesheet.trim());

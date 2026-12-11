@@ -1,8 +1,9 @@
-import { Boxes, Braces, Palette, Code2, FileArchive, Frame, LayoutPanelLeft, Tags } from "lucide-react";
+import { Boxes, Braces, Palette, Code2, FileArchive, Frame, LayoutPanelLeft, Monitor, MonitorSmartphone, Smartphone, Tablet, Tags } from "lucide-react";
+import { showViewport, useViewport, VIEWPORT_LABEL, type Viewport } from "../../editor/breakpoint.ts";
 import { insertFrame, wrapInFrame } from "../../editor/autolayout.ts";
 import { exportSite } from "../../editor/file.ts";
 import { useEditor } from "../../editor/store.ts";
-import { RibbonButton, RibbonGroup } from "../components.tsx";
+import { RibbonButton, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
 /**
@@ -13,6 +14,10 @@ function DeveloperTab() {
   const rightPane = useEditor((s) => s.rightPane);
   const toggleRightPane = useEditor((s) => s.toggleRightPane);
   const hasSelection = useEditor((s) => s.selection.length > 0);
+  const viewport = useViewport((v) => v.viewport);
+  const screen = (v: Viewport, icon: typeof Braces) => (
+    <RibbonButton icon={icon} label={VIEWPORT_LABEL[v]} title={`${VIEWPORT_LABEL[v]} 화면으로 미리보기`} active={viewport === v} onClick={() => void showViewport(v)} />
+  );
   const pane = (id: string, icon: typeof Braces, label: string, title: string) => (
     <RibbonButton size="large" icon={icon} label={label} title={title} active={rightPane === id} onClick={() => toggleRightPane(id)} />
   );
@@ -28,6 +33,14 @@ function DeveloperTab() {
       </RibbonGroup>
       <RibbonGroup label="컴포넌트">
         {pane("components", Boxes, "컴포넌트", "재사용 컴포넌트 만들기·인스턴스 넣기")}
+      </RibbonGroup>
+      <RibbonGroup label="반응형">
+        <RibbonStack>
+          {screen("desktop", Monitor)}
+          {screen("tablet", Tablet)}
+          {screen("mobile", Smartphone)}
+        </RibbonStack>
+        {pane("responsive", MonitorSmartphone, "반응형 설정", "태블릿·모바일 화면 크기와 개체별 재정의")}
       </RibbonGroup>
       <RibbonGroup label="스타일">
         {pane("tokens", Palette, "디자인 토큰", "색·글꼴·간격 변수 (CSS 변수로 내보내기)")}

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { boundsOf } from "../../../canvas/geometry.ts";
 import { batch, groupSelection, selectionHasGroup, ungroupSelection } from "../../../editor/actions.ts";
+import { activeBreakpoint, frameOf, framesCommand } from "../../../editor/breakpoint.ts";
 import { currentSlide, editor, selectedElements } from "../../../editor/store.ts";
 import type { Command, Frame, Id } from "../../../model.ts";
 import { MenuHeader, MenuItem, MenuSeparator } from "../../components.tsx";
@@ -58,10 +59,12 @@ type AlignKind = "left" | "center" | "right" | "top" | "middle" | "bottom";
 
 /** 맞춤: 하나만 선택하면 슬라이드 기준, 여럿이면 선택 영역 기준 (회전 포함 경계 상자) */
 export function align(kind: AlignKind) {
-  const els = selectedElements().filter((e) => !e.locked);
+  const els = selectedElements()
+    .filter((e) => !e.locked)
+    .map((e) => ({ ...e, frame: frameOf(e) }));
   const doc = editor().doc;
   if (!els.length || !doc) return;
-  const area = els.length === 1 ? { x: 0, y: 0, w: doc.meta.size.width, h: doc.meta.size.height } : boundsOf(els.map((e) => e.frame));
+  const area = els.length === 1 ? { x: 0, y: 0, w: activeBreakpoint()?.width ?? doc.meta.size.width, h: activeBreakpoint()?.height ?? doc.meta.size.height } : boundsOf(els.map((e) => e.frame));
   const frames: [Id, Frame][] = els.map((e) => {
     const b = boundsOf([e.frame]);
     let dx = 0;
@@ -74,12 +77,14 @@ export function align(kind: AlignKind) {
     if (kind === "bottom") dy = area.y + area.h - (b.y + b.h);
     return [e.id, { ...e.frame, x: e.frame.x + dx, y: e.frame.y + dy }];
   });
-  editor().apply({ type: "setFrames", frames });
+  editor().apply(framesCommand(frames));
 }
 
 /** 가로/세로 간격 동일하게 (3개 이상) */
 export function distribute(axis: "h" | "v") {
-  const els = selectedElements().filter((e) => !e.locked);
+  const els = selectedElements()
+    .filter((e) => !e.locked)
+    .map((e) => ({ ...e, frame: frameOf(e) }));
   if (els.length < 3) return;
   const items = els.map((e) => ({ e, b: boundsOf([e.frame]) })).sort((a, b) => (axis === "h" ? a.b.x - b.b.x : a.b.y - b.b.y));
   const first = items[0].b;
@@ -93,12 +98,14 @@ export function distribute(axis: "h" | "v") {
     pos += (axis === "h" ? b.w : b.h) + gap;
     return [e.id, axis === "h" ? { ...e.frame, x: e.frame.x + d } : { ...e.frame, y: e.frame.y + d }];
   });
-  editor().apply({ type: "setFrames", frames });
+  editor().apply(framesCommand(frames));
 }
 
 export function rotateBy(deg: number) {
-  const els = selectedElements().filter((e) => !e.locked);
-  if (els.length) editor().apply({ type: "setFrames", frames: els.map((e) => [e.id, { ...e.frame, rotation: (((e.frame.rotation + deg) % 360) + 360) % 360 }]) });
+  const els = selectedElements()
+    .filter((e) => !e.locked)
+    .map((e) => ({ ...e, frame: frameOf(e) }));
+  if (els.length) editor().apply(framesCommand(els.map((e) => [e.id, { ...e.frame, rotation: (((e.frame.rotation + deg) % 360) + 360) % 360 }])));
 }
 
 /** 홈 탭 "정렬" 드롭다운 내용 */
