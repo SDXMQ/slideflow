@@ -110,6 +110,12 @@ pub fn startup_path(state: State<'_, AppState>) -> IpcResult<Option<String>> {
     Ok(lock(&state.file)?.startup.take().map(|p| p.display().to_string()))
 }
 
+/// 프런트가 텍스트·노트 편집을 시작하거나 끝낼 때 알린다. 편집 중이면 닫기를 프런트에 먼저 묻는다.
+#[tauri::command]
+pub fn set_editing(state: State<'_, AppState>, editing: bool) {
+    state.editing.store(editing, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// 닫기 확인 뒤 실제로 끝낸다 (프런트가 저장/버리기를 정한 다음 호출).
 #[tauri::command]
 pub fn quit_app(app: AppHandle) {

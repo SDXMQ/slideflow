@@ -8,6 +8,7 @@ mod session;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use slideflow_core::{Editor, MemoryAssets, sample};
 use tauri::{Emitter, Manager};
@@ -18,6 +19,9 @@ pub struct AppState {
     pub assets: Mutex<MemoryAssets>,
     /// 현재 문서의 파일 경로 등 (file_commands)
     pub file: Mutex<FileState>,
+    /// 프런트에서 아직 커밋하지 않은 텍스트·노트 편집이 있는지 (session::set_editing).
+    /// 문서가 깨끗해도 닫기 전에 프런트가 커밋할 기회를 준다.
+    pub editing: AtomicBool,
 }
 
 #[derive(Default)]
@@ -38,6 +42,7 @@ impl AppState {
                 startup: session::startup_arg(),
                 ..FileState::default()
             }),
+            editing: AtomicBool::new(false),
         }
     }
 }
@@ -50,8 +55,9 @@ pub fn run() {
         // 저장하지 않은 변경이 있으면 닫기를 막고 프런트에 묻게 한다 (저장/버리기/취소 뒤 quit_app)
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let dirty = window.state::<AppState>().editor.lock().map(|ed| ed.is_dirty()).unwrap_or(false);
-                if dirty {
+                let state = window.state::<AppState>();
+                let dirty = state.editor.lock().map(|ed| ed.is_dirty()).unwrap_or(false);
+                if dirty || state.editing.load(Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = window.emit("sf:close-requested", ());
                 } else {
@@ -85,6 +91,7 @@ pub fn run() {
             session::clear_recovery,
             session::startup_path,
             session::quit_app,
+            session::set_editing,
         ])
         .run(tauri::generate_context!())
         .expect("SlideFlow 실행 중 오류");
