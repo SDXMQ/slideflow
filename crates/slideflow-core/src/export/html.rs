@@ -491,7 +491,11 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         Content::Text(t) => render_text(out, t),
         Content::Shape { shape, adjust, .. } => {
             if !super::shapes::css_drawn(*shape, adjust) {
-                super::shapes::render_svg(out, el);
+                let fill_url = match &el.style.fill {
+                    Fill::Image { asset_id, .. } => doc.asset(asset_id).and_then(|a| assets.url(a)),
+                    _ => None,
+                };
+                super::shapes::render_svg(out, el, fill_url.as_deref());
             }
         }
         Content::Icon {
@@ -834,7 +838,9 @@ fn render_fill_image(out: &mut String, doc: &Presentation, el: &Element, assets:
     let Fill::Image { asset_id, fit } = &el.style.fill else {
         return;
     };
-    let fillable = matches!(&el.content, Content::Text(_)) || matches!(&el.content, Content::Shape { shape } if *shape != ShapeKind::Line);
+    // SVG 로 그리는 도형은 SVG 안 무늬(pattern)로 채운다 (shapes::render_svg)
+    let fillable = matches!(&el.content, Content::Text(_))
+        || matches!(&el.content, Content::Shape { shape, adjust, .. } if super::shapes::css_drawn(*shape, adjust));
     if !fillable {
         return;
     }
@@ -861,6 +867,8 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
             Fill::LinearGradient { angle, stops } => {
                 let _ = write!(css, "background:{};", linear_gradient(*angle, stops));
             }
+            // 그림 채우기는 요소 첫 자식 <img class="sf-fill-img"> 로 그린다 (render_fill_image).
+            Fill::Image { .. } => {}
         }
         if let Some(b) = st.border.as_ref() {
             let style = match b.style {
@@ -881,8 +889,6 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
         } else if st.radius > 0.0 {
             let _ = write!(css, "border-radius:{}px;", num(st.radius));
         }
-        // 그림 채우기는 요소 첫 자식 <img class="sf-fill-img"> 로 그린다 (render_fill_image).
-        Fill::Image { .. } => {}
     }
     let mut filters = vec![];
     if let Some(sh) = &st.shadow {

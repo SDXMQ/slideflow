@@ -53,6 +53,7 @@ fn deck_with_image() -> (Presentation, MemoryAssets) {
             interactions: vec![],
             start_hidden: false,
             anchor: None,
+            placeholder: None,
         },
     }
     .apply(&mut doc)
