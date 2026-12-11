@@ -125,6 +125,11 @@ pub(crate) fn render_chart(out: &mut String, c: &ChartContent, theme: &Theme, w:
         num(h),
         esc_attr(if c.title.is_empty() { "차트" } else { &c.title })
     );
+    // 항목이나 계열이 없는 차트 (손으로 고친 파일 등): 빈 그림만 그린다.
+    if c.series.is_empty() || c.categories.is_empty() {
+        out.push_str("</svg>");
+        return;
+    }
     let pad = fs * 0.5;
     let mut top = pad;
     let mut bottom = h - pad;
@@ -207,7 +212,12 @@ pub(crate) fn render_chart(out: &mut String, c: &ChartContent, theme: &Theme, w:
 
 fn render_pie(out: &mut String, cx: &Ctx, (l, t, r, b): (f32, f32, f32, f32)) {
     let c = cx.c;
-    let values: Vec<f64> = c.series[0].values.iter().map(|v| v.unwrap_or(0.0).max(0.0)).collect();
+    let values: Vec<f64> = c.series[0]
+        .values
+        .iter()
+        .take(c.categories.len())
+        .map(|v| v.unwrap_or(0.0).max(0.0))
+        .collect();
     let total: f64 = values.iter().sum();
     let (ox, oy) = ((l + r) / 2.0, (t + b) / 2.0);
     let rad = ((r - l).min(b - t) / 2.0 * 0.92).max(4.0) as f64;
@@ -349,7 +359,7 @@ fn render_axes(out: &mut String, cx: &Ctx, (l, t, r, b): (f32, f32, f32, f32)) {
         for i in 0..n {
             let (mut pos, mut neg) = (0.0, 0.0);
             for s in &c.series {
-                let v = s.values[i].unwrap_or(0.0);
+                let v = s.values.get(i).copied().flatten().unwrap_or(0.0);
                 if v >= 0.0 { pos += v } else { neg += v }
             }
             hi = hi.max(pos);
@@ -502,7 +512,7 @@ fn render_axes(out: &mut String, cx: &Ctx, (l, t, r, b): (f32, f32, f32, f32)) {
             for (si, s) in c.series.iter().enumerate() {
                 let col = cx.series_color(si);
                 let _ = write!(out, "<g class=\"sf-chart-series\" style=\"--sf-i:{si}\">");
-                for (i, v) in s.values.iter().enumerate() {
+                for (i, v) in s.values.iter().take(n).enumerate() {
                     let Some(v) = *v else { continue };
                     let (from, to) = if stacked {
                         let acc = if v >= 0.0 { &mut pos_acc[i] } else { &mut neg_acc[i] };
