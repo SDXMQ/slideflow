@@ -989,6 +989,8 @@ fn typography_exports_weight_spacing_and_line_height() {
     let plain = Presentation::new("t").to_json().unwrap();
     assert!(!plain.contains("lineHeight") && !plain.contains("letterSpacing"));
     let back = Presentation::from_json(&doc.to_json().unwrap()).unwrap();
+    // 손으로 넣은 e9 때문에 불러올 때 id 카운터가 9 로 올라간다.
+    doc.repair();
     assert_eq!(back, doc);
 }
 
