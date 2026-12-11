@@ -85,6 +85,7 @@ pub fn demo() -> Presentation {
                 content: Content::Shape { shape: ShapeKind::Ellipse },
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
             Element {
                 id: ids[1].clone(),
@@ -112,6 +113,7 @@ pub fn demo() -> Presentation {
                 content: Content::Shape { shape: ShapeKind::Rect },
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
             Element {
                 id: ids[2].clone(),
@@ -134,6 +136,7 @@ pub fn demo() -> Presentation {
                 ),
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
             Element {
                 id: ids[3].clone(),
@@ -159,6 +162,7 @@ pub fn demo() -> Presentation {
                 ),
                 interactions: vec![],
                 start_hidden: false,
+                anchor: None,
             },
         ];
     }
@@ -190,6 +194,7 @@ pub fn demo() -> Presentation {
             ),
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         },
         Element {
             id: ids[5].clone(),
@@ -231,6 +236,7 @@ pub fn demo() -> Presentation {
             ),
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         },
     ];
     p.slides.push(slide2);
