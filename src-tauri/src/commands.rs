@@ -169,6 +169,15 @@ pub fn shape_geom(kind: ShapeKind, adjust: Vec<f32>, flip_h: bool, flip_v: bool,
     slideflow_core::export::shapes::edit_info(kind, &adjust, flip_h, flip_v, w, h)
 }
 
+/// 조절점을 끄는 동안 바뀐 모양: 문서는 그대로 두고 조절값만 바꾼 도형 SVG.
+/// 캔버스는 이 경로들로 렌더된 도형의 경로를 바로 바꿔 끄는 동안 모양이 따라오게 한다.
+#[tauri::command]
+pub fn shape_preview_svg(state: State<'_, AppState>, element_id: String, adjust: Vec<f32>) -> IpcResult<String> {
+    let ed = editor(&state)?;
+    let el = ed.doc().element(&element_id).ok_or_else(|| "요소를 찾을 수 없습니다".to_string())?;
+    Ok(slideflow_core::export::shapes::preview_svg(el, &adjust))
+}
+
 /// 삽입 갤러리 미리보기 (모든 도형, size×size)
 #[tauri::command]
 pub fn shape_catalog(size: f32) -> serde_json::Value {

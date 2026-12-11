@@ -101,6 +101,7 @@ pub fn run() {
             fonts::import_font,
             commands::render_show_deck,
             commands::shape_geom,
+            commands::shape_preview_svg,
             commands::shape_catalog,
             recent::recent_files,
             recent::set_recent_pinned,

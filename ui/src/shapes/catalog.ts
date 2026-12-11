@@ -261,6 +261,38 @@ export function shapeGeom(kind: ShapeKind, adjust: number[], flipH: boolean, fli
   return invoke<ShapeGeom>("shape_geom", { kind, adjust, flipH, flipV, w, h });
 }
 
+/** 조절점을 끄는 동안 쓰는 도형 SVG (문서는 그대로, 조절값만 바꿔 그린 것) */
+export function shapePreviewSvg(elementId: string, adjust: number[]): Promise<string> {
+  return invoke<string>("shape_preview_svg", { elementId, adjust });
+}
+
+/**
+ * 렌더된 도형 SVG 의 경로를 새 SVG 의 경로로 바꾼다 (채우기·그라디언트·그림 정의는 그대로).
+ * 경로 수가 같으면 `d`·`transform` 만 옮기고, 다르면 그리기 묶음을 통째로 바꾼다. 바꿨으면 true.
+ */
+export function patchShapeSvg(host: Element, markup: string): boolean {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = markup;
+  const next = tpl.content.querySelector("svg");
+  const curG = host.querySelector(":scope > g");
+  const nextG = next?.querySelector(":scope > g");
+  if (!curG || !nextG) return false;
+  const cur = curG.querySelectorAll("path");
+  const nxt = nextG.querySelectorAll("path");
+  if (cur.length !== nxt.length) {
+    curG.replaceChildren(...Array.from(nextG.childNodes));
+    return true;
+  }
+  nxt.forEach((p, i) => {
+    for (const a of ["d", "transform"]) {
+      const v = p.getAttribute(a);
+      if (v === null) cur[i].removeAttribute(a);
+      else if (cur[i].getAttribute(a) !== v) cur[i].setAttribute(a, v);
+    }
+  });
+  return true;
+}
+
 let catalog: Promise<Map<ShapeKind, ShapePart[]>> | null = null;
 
 /** 갤러리 미리보기 경로 (40×40). 앱 밖(브라우저 개발 서버)에서는 비어 있다 */

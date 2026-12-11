@@ -2095,6 +2095,18 @@ pub fn render_svg(out: &mut String, el: &Element, image: Option<(&str, ImageFit)
     out.push_str("</g></svg>");
 }
 
+/// 조절점을 끄는 동안 캔버스가 쓰는 도형 SVG: 요소는 그대로 두고 조절값만 바꿔 그린다.
+/// 그림 채우기는 넣지 않는다 (경로 `d`·`transform` 만 옮겨 쓰므로 경로 수·순서는 같다).
+pub fn preview_svg(el: &Element, adjust: &[f32]) -> String {
+    let mut el = el.clone();
+    if let Content::Shape { adjust: a, .. } = &mut el.content {
+        *a = adjust.to_vec();
+    }
+    let mut out = String::new();
+    render_svg(&mut out, &el, None);
+    out
+}
+
 /// 열린 선 (괄호 등): 테두리만
 fn fill_open(p: &mut P) -> Part {
     part(p.take(), PartKind::Stroke)
@@ -2239,5 +2251,27 @@ mod tests {
         let g = geom(ShapeKind::RoundRect, 200.0, 100.0, &[0.5]);
         assert!(g.parts[0].d.starts_with("M50 0 L150 0 A50 50"));
         assert_eq!(defaults(ShapeKind::RoundRect), vec![0.1667]);
+    }
+
+    #[test]
+    fn preview_svg_changes_only_paths() {
+        let el: Element = serde_json::from_value(serde_json::json!({
+            "id": "e1",
+            "frame": { "x": 10, "y": 20, "w": 200, "h": 100 },
+            "content": { "type": "shape", "shape": "roundRect", "adjust": [0.1] }
+        }))
+        .unwrap();
+        let before = preview_svg(&el, &[0.1]);
+        let after = preview_svg(&el, &[0.5]);
+        let paths = |s: &str| s.matches("<path").count();
+        assert_eq!(paths(&before), paths(&after));
+        assert_ne!(before, after);
+        assert!(after.contains("A50 50"), "{after}");
+        // 원래 요소는 바뀌지 않는다
+        assert!(matches!(&el.content, Content::Shape { adjust, .. } if adjust == &vec![0.1]));
+        // 저장된 조절값으로 그린 것과 같다
+        let mut out = String::new();
+        render_svg(&mut out, &el, None);
+        assert_eq!(out, before);
     }
 }

@@ -103,6 +103,8 @@ export function Canvas() {
     [scale],
   );
 
+  const renderRoot = useCallback(() => contentRef.current, []);
+
   const frames = useMemo(() => {
     const m: Record<Id, Frame> = {};
     slide?.elements.forEach((e) => (m[e.id] = preview?.[e.id] ?? flowFrames[e.id] ?? frameAt(doc, e, bp)));
@@ -503,7 +505,7 @@ export function Canvas() {
           )}
 
           {canvasLayers.map(({ id, Component }) => (
-            <Component key={id} scale={scale} toStage={toStage} />
+            <Component key={id} scale={scale} toStage={toStage} frames={frames} stage={{ w: stageW, h: stageH }} renderRoot={renderRoot} />
           ))}
         </div>
       </div>
