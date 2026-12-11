@@ -25,7 +25,7 @@ jobs:
       - name: Rust 형식 검사
         run: cargo fmt --all --check
       - name: 코어 테스트
-        run: cargo test -p slideflow-core -p slideflow-cli
+        run: cargo test -p slideflow-core -p slideflow-cli -p slideflow-mcp
       - name: UI 패키지 설치
         working-directory: ui
         run: npm ci
