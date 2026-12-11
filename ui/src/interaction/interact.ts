@@ -16,7 +16,11 @@ export const ACTION_LABEL: Record<InteractionAction["type"], string> = {
   nextSlide: "다음 슬라이드",
   prevSlide: "이전 슬라이드",
   openLink: "링크 열기",
+  script: "스크립트 함수 실행",
 };
+
+/** 스크립트 함수 이름: 영문자로 시작, 영문·숫자·-·_ (코어 is_web_name 과 같음) */
+export const isHandlerName = (s: string) => /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(s);
 
 export function defaultAction(type: InteractionAction["type"], slide: Slide | undefined, self: Id): InteractionAction {
   const other = slide?.elements.find((e) => e.id !== self)?.id ?? self;
@@ -31,6 +35,8 @@ export function defaultAction(type: InteractionAction["type"], slide: Slide | un
       return { type, slideId: editor().doc?.slides[0]?.id ?? "" };
     case "openLink":
       return { type, url: "https://" };
+    case "script":
+      return { type, name: "onClick" };
     default:
       return { type };
   }

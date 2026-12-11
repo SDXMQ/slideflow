@@ -120,7 +120,7 @@ pub fn data_attr(doc: &Presentation) -> Option<String> {
 }
 
 /// 선언마다 `!important` (인라인 style 과 기본 규칙을 덮도록). 규칙을 깨는 문자는 뺀다.
-fn important(decls: &str) -> String {
+pub(crate) fn important(decls: &str) -> String {
     let mut out = String::new();
     for d in decls.split(';').map(str::trim).filter(|d| !d.is_empty() && d.contains(':')) {
         if d.contains(['{', '}', '<', '>', '@']) {
@@ -185,7 +185,7 @@ fn rules(slides: &[&crate::model::Slide], kind: BreakpointKind, prefix: &str, ou
     }
 }
 
-fn css_attr(id: &str) -> String {
+pub(crate) fn css_attr(id: &str) -> String {
     id.chars().filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_')).collect()
 }
 

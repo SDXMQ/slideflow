@@ -213,6 +213,10 @@ pub enum Command {
     SetStylesheet {
         stylesheet: String,
     },
+    /// 고급 모드: 사용자 스크립트(JS) 교체. 내보낸 웹의 js/app.js 가 된다.
+    SetScript {
+        script: String,
+    },
     /// 고급 모드: 컴포넌트 연결 바꾸기 (원본 만들기·이름·재정의). None 이면 연결을 끊는다.
     SetComponent {
         element_id: Id,
@@ -787,6 +791,13 @@ impl Command {
                 }
                 let old = std::mem::replace(&mut doc.stylesheet, stylesheet);
                 SetStylesheet { stylesheet: old }
+            }
+            SetScript { script } => {
+                if script.len() > crate::model::SCRIPT_MAX {
+                    return Err(Error::Invalid("스크립트가 너무 깁니다".into()));
+                }
+                let old = std::mem::replace(&mut doc.script, script);
+                SetScript { script: old }
             }
         })
     }

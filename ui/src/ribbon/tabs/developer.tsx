@@ -1,4 +1,4 @@
-import { Boxes, Braces, Palette, Code2, FileArchive, Frame, LayoutPanelLeft, Monitor, MonitorSmartphone, Smartphone, Tablet, Tags } from "lucide-react";
+import { Boxes, Braces, Palette, Code2, FileArchive, FileCode2, Frame, LayoutPanelLeft, Monitor, MonitorSmartphone, MousePointerClick, Smartphone, Tablet, Tags } from "lucide-react";
 import { showViewport, useViewport, VIEWPORT_LABEL, type Viewport } from "../../editor/breakpoint.ts";
 import { insertFrame, wrapInFrame } from "../../editor/autolayout.ts";
 import { exportSite } from "../../editor/file.ts";
@@ -45,6 +45,10 @@ function DeveloperTab() {
       <RibbonGroup label="스타일">
         {pane("tokens", Palette, "디자인 토큰", "색·글꼴·간격 변수 (CSS 변수로 내보내기)")}
         {pane("stylesheet", Braces, "스타일시트", "문서 전체에 적용할 CSS")}
+      </RibbonGroup>
+      <RibbonGroup label="인터랙션">
+        {pane("interaction", MousePointerClick, "인터랙션", "누르거나 마우스를 올렸을 때 할 일 (슬라이드 이동·링크·스크립트)")}
+        {pane("script", FileCode2, "스크립트", "내보낸 웹의 js/app.js (SlideFlow.on 으로 동작 함수 등록)")}
       </RibbonGroup>
       <RibbonGroup label="코드">
         {pane("code", Code2, "코드 보기", "선택한 개체나 현재 슬라이드의 HTML·CSS")}

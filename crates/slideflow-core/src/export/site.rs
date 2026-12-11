@@ -8,6 +8,7 @@
 //! css/style.css       글꼴, 테마 변수, 슬라이드·개체별 규칙
 //! js/slideflow.js     런타임
 //! js/effects.js       쓰인 효과 모듈 (없으면 생략)
+//! js/app.js           사용자 스크립트 (고급 모드, 없으면 생략)
 //! assets/…            그림·비디오·오디오·3D 모델 원본
 //! slideflow.json      (embed_source 일 때) 다시 열기용 원본 문서
 //! ```
@@ -111,14 +112,9 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
     if !tokens.is_empty() {
         markup = markup.replace(&super::html::esc_attr(&tokens), "");
     }
-    // 반응형 @media 규칙은 style.css 로 옮긴다
-    let mut media = String::new();
-    if let Some(start) = markup.find("<style data-sf-responsive>")
-        && let Some(len) = markup[start..].find("</style>\n")
-    {
-        media = markup[start + "<style data-sf-responsive>".len()..start + len].trim().to_string();
-        markup.replace_range(start..start + len + "</style>\n".len(), "");
-    }
+    // 반응형 @media 규칙·상태 스타일은 style.css 로 옮긴다
+    let media = cut_style_block(&mut markup, "<style data-sf-responsive>");
+    let states = cut_style_block(&mut markup, "<style data-sf-states>");
     let (markup, rules) = extract_styles(&markup);
     let fx_css = {
         let mut s = String::new();
@@ -148,6 +144,10 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
             html.push_str("<script src=\"js/effects.js\"></script>\n");
         }
     }
+    let user_js = !doc.script.trim().is_empty();
+    if user_js {
+        html.push_str("<script src=\"js/app.js\"></script>\n");
+    }
     html.push_str("</body>\n</html>\n");
 
     let mut style = String::from("/* SlideFlow: 글꼴과 테마 */\n");
@@ -159,6 +159,11 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
     }
     style.push_str("\n/* 슬라이드와 개체 (위치·크기·서식) */\n");
     style.push_str(&rules);
+    if !states.is_empty() {
+        style.push_str("\n/* 상태 (마우스 올림·누름) */\n");
+        style.push_str(&states);
+        style.push('\n');
+    }
     if !media.is_empty() {
         style.push_str("\n/* 반응형 (태블릿·모바일) */\n");
         style.push_str(&media);
@@ -209,6 +214,15 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
             });
         }
     }
+    if user_js {
+        let mut js = String::from("/* 사용자 스크립트 (SlideFlow 개발 탭 > 스크립트) */\n");
+        js.push_str(doc.script.trim());
+        js.push('\n');
+        files.push(SiteFile {
+            path: "js/app.js".into(),
+            bytes: js.into_bytes(),
+        });
+    }
     for (name, path) in resolver.used.into_inner() {
         if let Some(bytes) = store.get(&path) {
             files.push(SiteFile {
@@ -225,6 +239,19 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
         });
     }
     files
+}
+
+/// 마크업에서 `<style …>…</style>` 블록 하나를 잘라 안쪽 CSS 를 돌려준다 (없으면 빈 문자열).
+fn cut_style_block(markup: &mut String, open: &str) -> String {
+    let Some(start) = markup.find(open) else {
+        return String::new();
+    };
+    let Some(len) = markup[start..].find("</style>\n") else {
+        return String::new();
+    };
+    let css = markup[start + open.len()..start + len].trim().to_string();
+    markup.replace_range(start..start + len + "</style>\n".len(), "");
+    css
 }
 
 /// 파일 목록을 zip 으로 쓴다.

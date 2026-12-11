@@ -47,6 +47,10 @@ pub struct Presentation {
     /// 고급 모드: 반응형 중단점 (태블릿·모바일). 비어 있으면 데스크톱만 (responsive.rs)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breakpoints: Vec<Breakpoint>,
+    /// 고급 모드: 사용자 스크립트 (JS). 편집 화면에서는 실행하지 않고, 내보낸 웹의 js/app.js 로 나간다.
+    /// 인터랙션의 `Script { name }` 동작은 여기서 `SlideFlow.on(name, fn)` 으로 등록한 함수를 부른다.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub script: String,
 }
 
 /// 반응형 중단점 종류. 데스크톱은 기본 슬라이드 그대로라 따로 없다.
@@ -610,6 +614,12 @@ pub struct WebProps {
     /// 반응형 재정의 (중단점별). 바꾸는 건 SetResponsive·SetResponsiveFrames 만 (responsive.rs).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub responsive: Vec<ResponsiveStyle>,
+    /// 마우스를 올리거나 키보드 초점이 왔을 때 더할 CSS 선언 (`:hover`, `:focus-visible`)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hover_css: String,
+    /// 누르고 있는 동안 더할 CSS 선언 (`:active`)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub active_css: String,
 }
 
 impl WebProps {
@@ -617,6 +627,8 @@ impl WebProps {
         self.html_id.is_empty()
             && self.classes.is_empty()
             && self.css.is_empty()
+            && self.hover_css.is_empty()
+            && self.active_css.is_empty()
             && self.item.is_default()
             && self.component.is_none()
             && self.responsive.is_empty()
@@ -850,6 +862,8 @@ pub enum LayoutAlign {
 
 /// 문서 스타일시트 최대 길이 (바이트).
 pub const STYLESHEET_MAX: usize = 200_000;
+/// 사용자 스크립트 최대 길이
+pub const SCRIPT_MAX: usize = 200_000;
 /// 요소 CSS 최대 길이 (바이트).
 pub const ELEMENT_CSS_MAX: usize = 20_000;
 
@@ -893,6 +907,12 @@ pub fn validate_web_props(mut web: WebProps) -> crate::Result<WebProps> {
         return Err(Error::Invalid("요소 CSS 가 너무 깁니다".into()));
     }
     web.css = web.css.trim().to_string();
+    for (label, css) in [("마우스 올림", &mut web.hover_css), ("누름", &mut web.active_css)] {
+        if css.len() > ELEMENT_CSS_MAX {
+            return Err(Error::Invalid(format!("{label} 상태 CSS 가 너무 깁니다")));
+        }
+        *css = css.trim().to_string();
+    }
     Ok(web)
 }
 
@@ -996,6 +1016,11 @@ pub enum InteractionAction {
     OpenLink {
         url: String,
     },
+    /// 사용자 스크립트(`Presentation::script`)에서 `SlideFlow.on(name, fn)` 으로 등록한 함수 실행.
+    /// 편집 화면·앱 슬라이드 쇼에서는 아무 일도 하지 않고, 내보낸 웹에서만 동작한다.
+    Script {
+        name: String,
+    },
 }
 
 impl InteractionAction {
@@ -1012,6 +1037,7 @@ impl InteractionAction {
         match self {
             Self::Show { targets } | Self::Hide { targets } | Self::Toggle { targets } => targets.len() <= 200,
             Self::OpenLink { url } => url.len() <= 2000 && safe_link(url),
+            Self::Script { name } => name.len() <= 64 && is_web_name(name),
             _ => true,
         }
     }
@@ -2098,6 +2124,7 @@ impl Presentation {
             sections: Vec::new(),
             tokens: vec![],
             breakpoints: vec![],
+            script: String::new(),
             meta: Meta {
                 title: title.into(),
                 schema_version: SCHEMA_VERSION,

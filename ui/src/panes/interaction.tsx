@@ -2,7 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useAnimRec } from "../animation/record.ts";
 import { elementLabel, PRESETS } from "../animation/sequence.ts";
 import { useCurrentSlide, useEditor, useSelectedElements } from "../editor/store.ts";
-import { ACTION_LABEL, defaultAction, insertQuiz, insertTabs, setInteractions } from "../interaction/interact.ts";
+import { ACTION_LABEL, defaultAction, insertQuiz, insertTabs, isHandlerName, setInteractions } from "../interaction/interact.ts";
 import type { AnimPreset, Interaction, InteractionAction, InteractionTrigger } from "../model.ts";
 import { RibbonSelect } from "../ribbon/components.tsx";
 import type { PaneDef } from "./registry.ts";
@@ -114,6 +114,26 @@ function InteractionPane() {
                     }))}
                     onChange={(v) => void setAction(i, { ...a, slideId: v })}
                   />
+                )}
+                {a.type === "script" && (
+                  <div className="int-script" style={{ display: "grid", gap: 4 }}>
+                    <input
+                      className="font-search"
+                      defaultValue={a.name}
+                      key={a.name}
+                      placeholder="함수 이름 (예: openMenu)"
+                      spellCheck={false}
+                      aria-invalid={!isHandlerName(a.name)}
+                      onBlur={(e) => {
+                        const name = e.target.value.trim();
+                        if (name !== a.name && isHandlerName(name)) void setAction(i, { ...a, name });
+                        else e.target.value = a.name;
+                      }}
+                    />
+                    <span className="bg-muted">
+                      스크립트 창에서 <code>SlideFlow.on("{a.name}", (el, info) =&gt; {"{ … }"})</code> 로 등록합니다. 내보낸 웹에서만 실행됩니다.
+                    </span>
+                  </div>
                 )}
                 {a.type === "openLink" && (
                   <input

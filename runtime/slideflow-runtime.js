@@ -1482,8 +1482,36 @@
   var lowEffects = !!(global.document && detectLowEffects());
   if (lowEffects) global.document.documentElement.classList.add('sf-lowfx');
 
+  /* ── 사용자 스크립트 연결 (고급 모드) ──────────────────────────
+   * js/app.js 에서 SlideFlow.on('이름', function (el, info) { … }) 로 등록하면
+   * 인터랙션의 "스크립트 실행" 동작이 그 함수를 부른다. 요소에서 'sf:action' 이벤트도 함께 낸다.
+   * info: { name, trigger: 'click'|'hover', leave: 마우스가 떠날 때 true, event } */
+  var handlers = {};
+  function onAction(name, fn) {
+    if (typeof fn !== 'function') return function () {};
+    (handlers[name] = handlers[name] || []).push(fn);
+    return function () { offAction(name, fn); };
+  }
+  function offAction(name, fn) {
+    var list = handlers[name];
+    if (!list) return;
+    handlers[name] = fn ? list.filter(function (f) { return f !== fn; }) : [];
+  }
+  function triggerAction(name, el, info) {
+    info = assign({ name: name }, info || {});
+    if (el && el.dispatchEvent && typeof CustomEvent === 'function') {
+      el.dispatchEvent(new CustomEvent('sf:action', { detail: info, bubbles: true }));
+    }
+    (handlers[name] || []).slice().forEach(function (fn) {
+      try { fn(el, info); } catch (err) { if (global.console) global.console.error(err); }
+    });
+  }
+
   var api = {
     version: VERSION,
+    on: onAction,
+    off: offAction,
+    trigger: triggerAction,
     /** 소프트웨어 렌더링이라 무거운 효과를 줄였는지 */
     lowEffects: lowEffects,
     init: init,

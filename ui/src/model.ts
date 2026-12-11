@@ -27,6 +27,8 @@ export interface Presentation {
   tokens?: DesignToken[];
   /** 고급 모드: 반응형 중단점 (태블릿 → 모바일 순) */
   breakpoints?: Breakpoint[];
+  /** 고급 모드: 사용자 스크립트 (내보낸 웹의 js/app.js) */
+  script?: string;
 }
 
 export type BreakpointKind = "tablet" | "mobile";
@@ -254,6 +256,10 @@ export interface WebProps {
   component?: ComponentRef;
   /** 반응형 재정의 (바꾸는 건 setResponsive·setResponsiveFrames 커맨드만) */
   responsive?: ResponsiveStyle[];
+  /** 마우스를 올리거나 초점이 왔을 때 더할 CSS 선언 */
+  hoverCss?: string;
+  /** 누르고 있는 동안 더할 CSS 선언 */
+  activeCss?: string;
 }
 
 /** 재사용 컴포넌트 (코어 components.rs). 원본을 고치면 인스턴스가 따라 바뀐다 */
@@ -300,7 +306,9 @@ export type InteractionAction =
   | { type: "goToSlide"; slideId: Id }
   | { type: "nextSlide" }
   | { type: "prevSlide" }
-  | { type: "openLink"; url: string };
+  | { type: "openLink"; url: string }
+  /** 사용자 스크립트에서 SlideFlow.on(name, fn) 으로 등록한 함수 (내보낸 웹에서만) */
+  | { type: "script"; name: string };
 export interface Interaction {
   trigger: InteractionTrigger;
   action: InteractionAction;
@@ -729,6 +737,7 @@ export type Command =
   | { type: "setLocked"; elementId: Id; locked: boolean }
   | { type: "setWebProps"; elementId: Id; web: WebProps }
   | { type: "setStylesheet"; stylesheet: string }
+  | { type: "setScript"; script: string }
   | { type: "setSections"; sections: Section[] }
   | { type: "setComponent"; elementId: Id; component: ComponentRef | null }
   | { type: "insertInstance"; slideId: Id; mainId: Id; x: number; y: number }

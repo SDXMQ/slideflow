@@ -6,6 +6,7 @@ import {
   Hash,
   Image,
   Link,
+  MousePointerClick,
   Music,
   Network,
   Omega,
@@ -48,6 +49,7 @@ import { ShapeGallery } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
 import { ZoomDropdown } from "../insert/ZoomDialog.tsx";
+import { ActionForm } from "../insert/ActionForm.tsx";
 import { Advanced } from "../../editor/mode.ts";
 
 
@@ -255,6 +257,15 @@ function InsertTab() {
           {(close) => <LinkForm initial={currentLink} onDone={close} />}
         </RibbonDropdown>
         <ZoomDropdown />
+        <RibbonDropdown
+          size="large"
+          icon={MousePointerClick}
+          label="동작"
+          disabled={selected.length === 0}
+          title={selected.length ? "선택한 개체를 누르거나 마우스를 올리면 슬라이드 이동·웹 주소 열기" : "동작을 넣을 개체를 먼저 선택하세요"}
+        >
+          {(close) => <ActionForm elements={selected} onDone={close} />}
+        </RibbonDropdown>
       </RibbonGroup>
 
       <RibbonGroup label="텍스트">

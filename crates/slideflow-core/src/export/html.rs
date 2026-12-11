@@ -131,6 +131,12 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         out.push_str(&RUNTIME_JS.replace("</script", "<\\/script"));
         out.push_str("\n</script>\n");
         super::effects::push_js(&mut out, doc);
+        // 사용자 스크립트는 런타임 다음 (SlideFlow.on 을 쓸 수 있게)
+        if !doc.script.trim().is_empty() {
+            out.push_str("<script>\n");
+            out.push_str(&escape_script_close(&doc.script));
+            out.push_str("\n</script>\n");
+        }
     }
     out.push_str("</body>\n</html>\n");
     out
@@ -147,6 +153,20 @@ pub(crate) fn deck_css(doc: &Presentation, assets: &dyn AssetResolver, system_fo
         font_stack(&doc.theme.fonts.heading),
         font_stack(&doc.theme.fonts.body)
     );
+    out
+}
+
+/// `<script>` 안에 넣을 사용자 JS 에서 `</script` 를 깨뜨린다 (대소문자 무시).
+pub(crate) fn escape_script_close(js: &str) -> String {
+    let lower = js.to_ascii_lowercase();
+    let mut out = String::with_capacity(js.len());
+    let mut last = 0;
+    for (i, _) in lower.match_indices("</script") {
+        out.push_str(&js[last..i]);
+        out.push_str("<\\/");
+        last = i + 2;
+    }
+    out.push_str(&js[last..]);
     out
 }
 
@@ -207,6 +227,11 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
     let media = crate::responsive::media_css(doc);
     if !media.is_empty() {
         let _ = write!(out, "<style data-sf-responsive>\n{media}</style>\n");
+    }
+    // 상태 스타일 (마우스 올림·누름)
+    let states = crate::states::css(doc);
+    if !states.is_empty() {
+        let _ = write!(out, "<style data-sf-states>\n{states}</style>\n");
     }
     super::objects::push_model_sources(&mut out, doc, assets);
     out

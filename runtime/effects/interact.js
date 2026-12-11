@@ -9,7 +9,7 @@
  *   .sf-el[data-int='[{"trigger":"click|hover","action":{"type":…}}]'] tabindex="0" [role="button"] data-noadvance
  *   .sf-el[data-int-hidden].sf-int-hidden   처음에 숨김. 슬라이드에 들어올 때마다 다시 숨긴다
  * action.type: show|hide|toggle {targets: [요소 id]}, play {target, preset}, goToSlide {slideId},
- *              nextSlide, prevSlide, openLink {url}
+ *              nextSlide, prevSlide, openLink {url}, script {name} (SlideFlow.on 으로 등록한 함수)
  * 키보드: Tab 으로 초점, Enter·Space 로 클릭 동작. 마우스 올리기 동작은 초점을 받을 때도 실행한다.
  */
 (function (global) {
@@ -52,10 +52,17 @@
   }
 
   /** 동작 하나. undo: 마우스가 떠날 때 되돌리기 */
-  function run(el, action, undo) {
+  function run(el, action, undo, trigger, ev) {
     var slide = slideOf(el);
     if (!slide || !action) return;
     var type = action.type;
+    if (type === 'script') {
+      var SF = global.SlideFlow;
+      if (SF && SF.trigger && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(String(action.name || ''))) {
+        SF.trigger(action.name, el, { trigger: trigger, leave: !!undo, event: ev });
+      }
+      return;
+    }
     if (type === 'show' || type === 'hide' || type === 'toggle') {
       (action.targets || []).forEach(function (id) {
         var t = byId(slide, id);
@@ -109,19 +116,19 @@
       el.addEventListener(type, fn);
       offs.push(function () { el.removeEventListener(type, fn); });
     }
-    function fire(set, undo) { set.forEach(function (i) { run(el, i.action, undo); }); }
-    function enter() { if (!over) { over = true; fire(hovers, false); } }
-    function leave() { if (over) { over = false; fire(hovers, true); } }
+    function fire(set, undo, ev) { set.forEach(function (i) { run(el, i.action, undo, i.trigger || 'click', ev); }); }
+    function enter(e) { if (!over) { over = true; fire(hovers, false, e); } }
+    function leave(e) { if (over) { over = false; fire(hovers, true, e); } }
     if (clicks.length) {
       on('click', function (e) {
         e.stopPropagation();
-        fire(clicks, false);
+        fire(clicks, false, e);
       });
       on('keydown', function (e) {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         e.stopPropagation();
-        fire(clicks, false);
+        fire(clicks, false, e);
       });
     }
     if (hovers.length) {
