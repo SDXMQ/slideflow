@@ -21,6 +21,15 @@ export interface Presentation {
   layouts?: Slide[];
   /** 고급 모드: 문서 스타일시트 (편집 화면·내보낸 웹 모두 적용) */
   stylesheet?: string;
+  /** 구역 (슬라이드 묶음). 없으면 구역 없음 */
+  sections?: Section[];
+}
+
+/** 구역: first 슬라이드부터 다음 구역 앞까지 */
+export interface Section {
+  id: Id;
+  name: string;
+  first: Id;
 }
 
 /** 슬라이드 또는 레이아웃(마스터 포함) */
@@ -670,6 +679,7 @@ export type Command =
   | { type: "setLocked"; elementId: Id; locked: boolean }
   | { type: "setWebProps"; elementId: Id; web: WebProps }
   | { type: "setStylesheet"; stylesheet: string }
+  | { type: "setSections"; sections: Section[] }
   | { type: "setComponent"; elementId: Id; component: ComponentRef | null }
   | { type: "insertInstance"; slideId: Id; mainId: Id; x: number; y: number }
   | { type: "detachInstance"; elementId: Id }

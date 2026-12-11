@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Copy, EyeOff, Plus, Trash2 } from "lucide-react";
+import { Copy, EyeOff, Plus, SquareSplitVertical, Trash2 } from "lucide-react";
 import { addSlide, deleteSlides, duplicateSlide, moveSlide } from "../editor/actions.ts";
+import { addSection, isHiddenByCollapse, sectionRanges, useSections } from "../editor/sections.ts";
 import { editor, useEditor } from "../editor/store.ts";
+import { SectionHeader } from "./SectionHeader.tsx";
 import { ContextMenu, type ContextMenuState } from "./ContextMenu.tsx";
 import { SlideThumb } from "./SlideThumb.tsx";
 import { MemoBadge } from "../panes/memos.tsx";
@@ -16,8 +18,10 @@ export function SlidePanel() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const collapsed = useSections((s) => s.collapsed);
 
   if (!doc) return <aside className="slide-panel" />;
+  const sections = sectionRanges(doc);
   const size = doc.meta.size;
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -38,7 +42,11 @@ export function SlidePanel() {
 
   return (
     <aside className="slide-panel" tabIndex={0} onKeyDown={onKey} data-shortcut-scope="slides">
-      {doc.slides.map((s, i) => (
+      {doc.slides.map((s, i) => [
+        sections
+          .filter((r) => r.start === i)
+          .map((r) => <SectionHeader key={`sec-${r.section.id}`} range={r} variant="panel" onMenu={setMenu} />),
+        isHiddenByCollapse(doc, i, collapsed) ? null : (
         <div
           key={s.id}
           className={`thumb-row${s.hidden ? " sf-thumb-hidden" : ""}${dropIndex === i ? " drop-before" : ""}${dropIndex === i + 1 && i === doc.slides.length - 1 ? " drop-after" : ""}`}
@@ -78,6 +86,7 @@ export function SlidePanel() {
                 { label: "새 슬라이드", icon: Plus, onClick: () => addSlide() },
                 { label: "슬라이드 복제", icon: Copy, onClick: () => duplicateSlide(s.id) },
                 { label: "슬라이드 삭제", icon: Trash2, onClick: () => deleteSlides([s.id]), disabled: doc.slides.length <= 1 },
+                { label: "구역 추가", icon: SquareSplitVertical, onClick: () => void addSection(s.id) },
                 {
                   label: s.hidden ? "슬라이드 숨기기 해제" : "슬라이드 숨기기",
                   icon: EyeOff,
@@ -95,7 +104,8 @@ export function SlidePanel() {
             <SlideThumb html={html[s.id] ?? ""} width={THUMB_W} stageW={size.width} stageH={size.height} />
           </div>
         </div>
-      ))}
+        ),
+      ])}
       <button type="button" className="thumb-add" onClick={() => addSlide()} title="새 슬라이드">
         <Plus size={16} /> 새 슬라이드
       </button>

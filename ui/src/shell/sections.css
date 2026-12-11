@@ -1,0 +1,19 @@
+/* 구역 머리글 (슬라이드 목록·여러 슬라이드 보기) */
+.section-head {
+  display: flex; align-items: center; gap: 2px;
+  padding: 4px 4px 4px 2px; margin-top: 4px;
+  font-size: 12px; font-weight: 600; color: var(--text, inherit);
+  cursor: default; user-select: none; border-radius: 3px;
+}
+.section-head:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
+.section-head.is-current { background: var(--selected, rgba(43, 87, 154, 0.14)); }
+.section-head.is-sorter { flex-basis: 100%; font-size: 13px; padding: 2px 4px; margin: 0 0 -8px; }
+.section-head.is-sorter + .section-head.is-sorter { margin-top: 8px; }
+.section-caret {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0;
+  border: 0; background: none; color: inherit; cursor: pointer; border-radius: 3px;
+}
+.section-caret:hover { background: var(--hover, rgba(0, 0, 0, 0.08)); }
+.section-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.section-count { font-weight: 400; opacity: 0.65; flex: none; margin-left: 2px; }
+.section-rename { flex: 1; min-width: 0; font: inherit; font-weight: 400; padding: 1px 4px; }

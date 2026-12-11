@@ -38,7 +38,24 @@ pub struct Presentation {
     /// 고급 모드: 문서 스타일시트 (CSS). 편집 화면과 내보낸 웹 모두에 적용된다.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub stylesheet: String,
+    /// 구역 (슬라이드 묶음). 비어 있으면 구역 없음.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<Section>,
 }
+
+/// 구역: `first` 슬라이드부터 다음 구역이 시작하기 전까지를 한 묶음으로 본다.
+/// 시작 슬라이드가 없어진 구역은 보이지 않고 (앞 구역에 합쳐 보임), 슬라이드를 되살리면 다시 나타난다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Section {
+    pub id: Id,
+    pub name: String,
+    /// 구역이 시작하는 슬라이드 id
+    pub first: Id,
+}
+
+/// 구역 이름 최대 길이 (글자 수)
+pub const SECTION_NAME_MAX: usize = 200;
 
 /// 문서 글꼴 하나.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1943,6 +1960,7 @@ impl Presentation {
     pub fn new(title: impl Into<String>) -> Self {
         let mut p = Self {
             stylesheet: String::new(),
+            sections: Vec::new(),
             meta: Meta {
                 title: title.into(),
                 schema_version: SCHEMA_VERSION,

@@ -80,6 +80,7 @@ import type { RibbonTabDef } from "../registry.ts";
 import { ArrangeMenu } from "./home/arrange.tsx";
 import { FindReplace } from "./home/findReplace.tsx";
 import { FontPicker } from "./home/fontPicker.tsx";
+import { SectionMenu } from "./home/sections.tsx";
 import { BulletMenu, NumberMenu, ParagraphDialog, setListStyle, stepIndent } from "./home/paragraph.tsx";
 import { Advanced } from "../../editor/mode.ts";
 
@@ -348,6 +349,7 @@ function HomeTab() {
               if (slide?.layout) void applyLayout(slide.layout);
             }}
           />
+          <SectionMenu />
         </RibbonStack>
       </RibbonGroup>
 

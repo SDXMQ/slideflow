@@ -205,6 +205,10 @@ pub enum Command {
         element_id: Id,
         web: crate::model::WebProps,
     },
+    /// 구역 목록을 통째로 교체 (추가·이름 바꾸기·제거). 시작 슬라이드는 문서에 있어야 한다.
+    SetSections {
+        sections: Vec<crate::model::Section>,
+    },
     /// 고급 모드: 문서 스타일시트 교체.
     SetStylesheet {
         stylesheet: String,
@@ -692,6 +696,11 @@ impl Command {
             }
             DetachInstance { element_id } => instance_links(doc, &element_id, true)?,
             ResetOverrides { element_id } => instance_links(doc, &element_id, false)?,
+            SetSections { sections } => {
+                validate_sections(doc, &sections)?;
+                let old = std::mem::replace(&mut doc.sections, sections);
+                SetSections { sections: old }
+            }
             SetStylesheet { stylesheet } => {
                 if stylesheet.len() > crate::model::STYLESHEET_MAX {
                     return Err(Error::Invalid("스타일시트가 너무 깁니다".into()));
@@ -701,6 +710,28 @@ impl Command {
             }
         })
     }
+}
+
+/// 구역 검사: id·시작 슬라이드 중복 없음, 이름은 비지 않고 너무 길지 않음, 시작 슬라이드가 문서에 있음.
+fn validate_sections(doc: &Presentation, sections: &[crate::model::Section]) -> Result<()> {
+    let mut ids = std::collections::HashSet::new();
+    let mut firsts = std::collections::HashSet::new();
+    for s in sections {
+        let name = s.name.trim();
+        if s.id.is_empty() || !ids.insert(s.id.as_str()) {
+            return Err(Error::Invalid(format!("구역 id 가 비었거나 겹칩니다: {:?}", s.id)));
+        }
+        if name.is_empty() || name.chars().count() > crate::model::SECTION_NAME_MAX {
+            return Err(Error::Invalid("구역 이름이 비었거나 너무 깁니다".into()));
+        }
+        if !firsts.insert(s.first.as_str()) {
+            return Err(Error::Invalid("두 구역이 같은 슬라이드에서 시작합니다".into()));
+        }
+        if !doc.slides.iter().any(|x| x.id == s.first) {
+            return Err(Error::NotFound(s.first.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// 슬라이드 크기 변경. 역 커맨드는 이전 크기(Keep) + 바뀐 frame·텍스트 원복 Batch.

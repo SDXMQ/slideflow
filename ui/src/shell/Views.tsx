@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { moveSlide } from "../editor/actions.ts";
+import { isHiddenByCollapse, sectionRanges, useSections } from "../editor/sections.ts";
 import { editor, useEditor } from "../editor/store.ts";
 import { panes } from "../panes/registry.ts";
 import { fitStage } from "../stage/fit.ts";
+import { ContextMenu, type ContextMenuState } from "./ContextMenu.tsx";
+import { SectionHeader } from "./SectionHeader.tsx";
 import { SlideThumb } from "./SlideThumb.tsx";
 
 /** 여러 슬라이드 보기: 격자 썸네일, 드래그로 순서 변경, 더블클릭하면 기본 보기로 */
@@ -13,11 +16,18 @@ export function SorterView() {
   const current = useEditor((s) => s.currentSlideId);
   const zoom = useEditor((s) => s.effectiveScale);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const collapsed = useSections((s) => s.collapsed);
   if (!doc) return null;
+  const sections = sectionRanges(doc);
   const w = Math.round(Math.min(480, Math.max(120, 240 * Math.max(zoom, 0.3) * 2)));
   return (
     <div className="sorter">
-      {doc.slides.map((s, i) => (
+      {doc.slides.map((s, i) => [
+        sections
+          .filter((r) => r.start === i)
+          .map((r) => <SectionHeader key={`sec-${r.section.id}`} range={r} variant="sorter" onMenu={setMenu} />),
+        isHiddenByCollapse(doc, i, collapsed) ? null : (
         <div
           key={s.id}
           className={`sorter-item${s.id === current ? " is-current" : ""}`}
@@ -37,7 +47,9 @@ export function SorterView() {
           <SlideThumb html={html[s.id] ?? ""} width={w} stageW={doc.meta.size.width} stageH={doc.meta.size.height} />
           <span className="sorter-num">{i + 1}</span>
         </div>
-      ))}
+        ),
+      ])}
+      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }
