@@ -73,7 +73,7 @@ function setAnchors(next: (a: Anchor) => Anchor) {
 }
 
 /** 쉬운 모드에서도 서식 창에 보이는 효과 */
-const EASY_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow"];
+const EASY_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection"];
 
 /**
  * 쉬운 모드에서는 보이지 않는 설정이 이 개체에 들어 있는지 (있으면 서식 창에 안내를 띄운다).
@@ -264,7 +264,24 @@ function FillAndLine({ els }: { els: Element[] }) {
             <ThemeSwatches onPick={(c) => setStyles((s) => ({ ...s, fill: { type: "solid", color: joinColor(c, splitColor(solid).alpha) } }))} />
           </>
         )}
-        {fill.type === "linearGradient" && <GradientEditor angle={fill.angle} stops={fill.stops} />}
+        {fill.type === "linearGradient" && (
+          <>
+            <label className="fmt-inline">
+              <span>종류</span>
+              <select
+                value={fill.shape ?? "linear"}
+                onChange={(e) => {
+                  const shape = e.target.value === "radial" ? ("radial" as const) : undefined;
+                  setStyles((s) => (s.fill.type === "linearGradient" ? { ...s, fill: { type: "linearGradient", angle: s.fill.angle, stops: s.fill.stops, ...(shape ? { shape } : {}) } } : s));
+                }}
+              >
+                <option value="linear">선형</option>
+                <option value="radial">방사형</option>
+              </select>
+            </label>
+            <GradientEditor angle={fill.angle} stops={fill.stops} radial={fill.shape === "radial"} />
+          </>
+        )}
         {fill.type === "image" && (
           <>
             <div className="bg-row">
@@ -332,7 +349,7 @@ function FillAndLine({ els }: { els: Element[] }) {
 }
 
 /** 그라데이션: 각도와 처음·끝 색 (가운데 색이 있으면 그대로 둔다) */
-function GradientEditor({ angle, stops, onChange }: { angle: number; stops: GradientStop[]; onChange?: (angle: number, stops: GradientStop[]) => void }) {
+function GradientEditor({ angle, stops, onChange, radial }: { angle: number; stops: GradientStop[]; onChange?: (angle: number, stops: GradientStop[]) => void; radial?: boolean }) {
   const firstStop = stops[0] ?? { color: "#ffffff", offset: 0 };
   const lastStop = stops[stops.length - 1] ?? { color: "#000000", offset: 1 };
   const set = (next: { angle?: number; from?: string; to?: string }) => {
@@ -341,7 +358,7 @@ function GradientEditor({ angle, stops, onChange }: { angle: number; stops: Grad
     if (next.to) list[list.length - 1] = { ...list[list.length - 1], color: next.to };
     const a = next.angle ?? angle;
     if (onChange) return onChange(a, list);
-    return setStyles((s) => (s.fill.type === "linearGradient" ? { ...s, fill: { type: "linearGradient", angle: a, stops: list } } : s));
+    return setStyles((s) => (s.fill.type === "linearGradient" ? { ...s, fill: { ...s.fill, angle: a, stops: list } } : s));
   };
   return (
     <>
@@ -351,7 +368,7 @@ function GradientEditor({ angle, stops, onChange }: { angle: number; stops: Grad
         <span>끝</span>
         <ColorField value={splitColor(lastStop.color).hex} onCommit={(to) => set({ to })} />
       </div>
-      <RibbonNumber label="각도" value={angle} min={-360} max={360} suffix="°" onCommit={(a) => set({ angle: a })} />
+      {!radial && <RibbonNumber label="각도" value={angle} min={-360} max={360} suffix="°" onCommit={(a) => set({ angle: a })} />}
     </>
   );
 }
@@ -408,6 +425,10 @@ function ShapeEffects({ els, advanced }: { els: Element[]; advanced: boolean }) 
         <NeonFields neon={neon} />
       </Section>
 
+      <Section title="반사">
+        <ReflectionFields reflection={findEffect(els[0], "reflection")} />
+      </Section>
+
       <Section title="부드러운 가장자리">
         <RibbonNumber label="흐리게" value={first.blur} min={0} max={200} suffix="px" onCommit={(blur) => setStyles((s) => ({ ...s, blur }))} />
         <span className="bg-muted">개체 전체를 흐리게 합니다 (CSS blur).</span>
@@ -440,6 +461,53 @@ function ShadowFields(p: { x: number; y: number; blur: number; color: Color; spr
 }
 
 /** 네온: 미리 설정(테마 색) + 색·투명도·크기 */
+/** 반사 미리 설정 (PowerPoint 의 근접 반사·절반 반사·전체 반사와 비슷하게) */
+const REFLECTION_PRESETS: { name: string; value: Omit<Extract<Effect, { type: "reflection" }>, "type"> | null }[] = [
+  { name: "반사 없음", value: null },
+  { name: "근접 반사", value: { opacity: 0.5, size: 0.35, gap: 0 } },
+  { name: "절반 반사", value: { opacity: 0.4, size: 0.55, gap: 4 } },
+  { name: "전체 반사", value: { opacity: 0.35, size: 1, gap: 8 } },
+];
+
+function ReflectionFields({ reflection }: { reflection: Extract<Effect, { type: "reflection" }> | undefined }) {
+  const set = (next: Partial<Omit<Extract<Effect, { type: "reflection" }>, "type">>) =>
+    setEffect("reflection", (cur) => (cur ? { ...cur, ...next } : null));
+  const pct = (v: number) => Math.round(v * 100);
+  return (
+    <>
+      <div className="bg-row">
+        <span>미리 설정</span>
+        <select
+          value={REFLECTION_PRESETS.findIndex((p) =>
+            p.value === null ? !reflection : !!reflection && p.value.opacity === reflection.opacity && p.value.size === reflection.size && p.value.gap === (reflection.gap ?? 0),
+          )}
+          onChange={(e) => {
+            const p = REFLECTION_PRESETS[Number(e.target.value)];
+            if (p) setEffect("reflection", () => (p.value ? { type: "reflection", ...p.value } : null));
+          }}
+        >
+          <option value={-1} disabled>
+            사용자 지정
+          </option>
+          {REFLECTION_PRESETS.map((p, i) => (
+            <option key={p.name} value={i}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {reflection && (
+        <div className="fmt-grid">
+          <RibbonNumber label="투명도" value={100 - pct(reflection.opacity)} min={0} max={100} suffix="%" onCommit={(t) => set({ opacity: 1 - t / 100 })} />
+          <RibbonNumber label="크기" value={pct(reflection.size)} min={5} max={100} suffix="%" onCommit={(v) => set({ size: v / 100 })} />
+          <RibbonNumber label="간격" value={reflection.gap ?? 0} min={0} max={200} suffix="px" onCommit={(gap) => set({ gap })} />
+        </div>
+      )}
+      <span className="bg-muted">개체 아래에 비친 모습을 그립니다. Firefox에서는 보이지 않아요.</span>
+    </>
+  );
+}
+
 function NeonFields({ neon }: { neon: Extract<Effect, { type: "neon" }> | undefined }) {
   const theme = useEditor((s) => s.doc?.theme.colors) ?? [];
   return (

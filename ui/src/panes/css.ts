@@ -1,4 +1,4 @@
-import type { Color, Element, GradientStop } from "../model.ts";
+import type { Color, Element, GradientShape, GradientStop } from "../model.ts";
 import { CSS_SHAPES } from "../shapes/catalog.ts";
 
 /**
@@ -8,8 +8,11 @@ import { CSS_SHAPES } from "../shapes/catalog.ts";
 
 const n = (v: number) => String(Math.round(v * 100) / 100);
 
-export function linearGradientCss(angle: number, stops: GradientStop[]): string {
-  return `linear-gradient(${n(angle)}deg, ${stops.map((s) => `${s.color} ${n(Math.min(1, Math.max(0, s.offset)) * 100)}%`).join(", ")})`;
+export function linearGradientCss(angle: number, stops: GradientStop[], shape?: GradientShape): string {
+  const list = stops.map((s) => `${s.color} ${n(Math.min(1, Math.max(0, s.offset)) * 100)}%`).join(", ");
+  // 방사형: 가운데에서 바깥 모서리까지 (코어 html.rs radial_gradient 와 같음)
+  if (shape === "radial") return `radial-gradient(circle farthest-corner at 50% 50%, ${list})`;
+  return `linear-gradient(${n(angle)}deg, ${list})`;
 }
 
 /** 개체 하나를 CSS 선언 목록으로 (슬라이드 왼쪽 위 기준 절대 위치) */
@@ -29,7 +32,7 @@ export function cssDeclarations(el: Element): [string, string][] {
   const boxShape = shape === null || CSS_SHAPES.has(shape);
   if (boxShape) {
     if (st.fill.type === "solid") out.push(["background", st.fill.color]);
-    if (st.fill.type === "linearGradient") out.push(["background", linearGradientCss(st.fill.angle, st.fill.stops)]);
+    if (st.fill.type === "linearGradient") out.push(["background", linearGradientCss(st.fill.angle, st.fill.stops, st.fill.shape)]);
   }
   if (st.border && boxShape) out.push(["border", `${n(st.border.width)}px ${st.border.style} ${st.border.color}`]);
   if (shape === "ellipse") out.push(["border-radius", "50%"]);

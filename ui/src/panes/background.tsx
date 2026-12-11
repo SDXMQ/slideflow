@@ -84,7 +84,14 @@ function BackgroundPane() {
               <button key={i} type="button" className="bg-grad" style={{ background: backgroundCss(g) }} onClick={() => set(g)} title="그라데이션 프리셋" />
             ))}
           </div>
-          <RibbonNumber label="각도" value={bg.angle} min={0} max={360} suffix="°" onCommit={(angle) => set({ ...bg, angle })} />
+          <div className="bg-row">
+            <span>종류</span>
+            <select value={bg.shape ?? "linear"} onChange={(e) => set(e.target.value === "radial" ? { ...bg, shape: "radial" } : { type: "linearGradient", angle: bg.angle, stops: bg.stops })}>
+              <option value="linear">선형</option>
+              <option value="radial">방사형</option>
+            </select>
+          </div>
+          {bg.shape !== "radial" && <RibbonNumber label="각도" value={bg.angle} min={0} max={360} suffix="°" onCommit={(angle) => set({ ...bg, angle })} />}
           {bg.stops.map((st, i) => (
             <div key={i} className="bg-row">
               <span>중지점 {i + 1}</span>

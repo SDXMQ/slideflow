@@ -261,7 +261,10 @@ fn render_backdrop_elements(out: &mut String, doc: &Presentation, slide: &Slide,
                 animations: vec![],
                 ..el.clone()
             };
-            render_element(out, doc, &el, assets, &[]);
+            // 배경 그래픽 표시: 동적 콘텐츠 전환이 배경과 함께 제자리에 둔다
+            let mut one = String::new();
+            render_element(&mut one, doc, &el, assets, &[]);
+            out.push_str(&one.replacen("class=\"sf-el ", "class=\"sf-el sf-backdrop ", 1));
         }
     }
 }
@@ -445,6 +448,10 @@ fn render_element_in(
                 classes.push("sf-fx-text-shadow");
                 let _ = write!(css, "text-shadow:{}px {}px {}px {};", num(*x), num(*y), num(*blur), color(c));
             }
+            Effect::Reflection { opacity, size, gap } => {
+                classes.push("sf-fx-reflection");
+                css.push_str(&reflection_css(*opacity, *size, *gap));
+            }
             // JS 효과 (runtime/effects): export/effects.rs
             _ => super::effects::element_fx(fx, &mut fx_attrs, &mut css, &mut classes),
         }
@@ -513,7 +520,8 @@ fn render_element_in(
             seq[ai]
         );
     }
-    if el.animations.len() > 1 || el.animations.iter().any(|a| a.to.is_some()) {
+    let extended = |a: &Animation| a.to.is_some() || a.color.is_some() || a.amount.is_some() || !a.sequence.is_as_one();
+    if el.animations.len() > 1 || el.animations.iter().any(extended) {
         let list: Vec<String> = el
             .animations
             .iter()
@@ -531,8 +539,19 @@ fn render_element_in(
                     ),
                     None => String::new(),
                 };
+                let mut more = String::new();
+                if let Some(c) = &a.color {
+                    // color() 가 안전한 색만 통과시키므로 JSON 문자열로 그대로 넣어도 된다
+                    let _ = write!(more, ",\"color\":\"{}\"", color(c).replace(['"', '\\'], ""));
+                }
+                if let Some(v) = a.amount.filter(|v| v.is_finite()) {
+                    let _ = write!(more, ",\"amount\":{}", num(v.clamp(0.0, 1.0)));
+                }
+                if a.sequence == AnimSequence::ByParagraph {
+                    more.push_str(",\"seq\":\"paragraph\"");
+                }
                 format!(
-                    "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}{to}}}",
+                    "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}{to}{more}}}",
                     anim_name(a.preset),
                     trigger_name(a.trigger),
                     a.delay_ms,
@@ -1109,8 +1128,8 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
             Fill::Solid { color: c } => {
                 let _ = write!(css, "background:{};", color(c));
             }
-            Fill::LinearGradient { angle, stops } => {
-                let _ = write!(css, "background:{};", linear_gradient(*angle, stops));
+            Fill::LinearGradient { angle, stops, shape } => {
+                let _ = write!(css, "background:{};", gradient_css(*angle, stops, *shape));
             }
             // 그림 채우기는 요소 첫 자식 <img class="sf-fill-img"> 로 그린다 (render_fill_image).
             Fill::Image { .. } => {}
@@ -1178,9 +1197,42 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
 fn background_css(bg: &Background) -> String {
     match bg {
         Background::Solid { color: c } => format!("background:{};", color(c)),
-        Background::LinearGradient { angle, stops } => format!("background:{};", linear_gradient(*angle, stops)),
+        Background::LinearGradient { angle, stops, shape } => format!("background:{};", gradient_css(*angle, stops, *shape)),
         Background::Image { .. } => "background:#000;".into(),
     }
+}
+
+/// 선형 또는 방사형 그라데이션 CSS.
+pub(crate) fn gradient_css(angle: f32, stops: &[GradientStop], shape: GradientShape) -> String {
+    match shape {
+        GradientShape::Linear => linear_gradient(angle, stops),
+        GradientShape::Radial => radial_gradient(stops),
+    }
+}
+
+/// 가운데에서 가장 먼 모서리까지 퍼지는 원형 그라데이션.
+pub(crate) fn radial_gradient(stops: &[GradientStop]) -> String {
+    let mut s = String::from("radial-gradient(circle farthest-corner at 50% 50%");
+    for st in stops {
+        let _ = write!(s, ",{} {}%", color(&st.color), num(st.offset.clamp(0.0, 1.0) * 100.0));
+    }
+    s.push(')');
+    s
+}
+
+/// 반사: 요소 아래에 거울상을 그린다 (`-webkit-box-reflect`, Chromium·WebKit). 아래쪽일수록 옅어진다.
+pub(crate) fn reflection_css(opacity: f32, size: f32, gap: f32) -> String {
+    let fin = |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+    let o = fin(opacity, 0.0, 1.0, 0.5);
+    let size = fin(size, 0.0, 1.0, 0.5);
+    let gap = fin(gap, 0.0, 2000.0, 0.0);
+    // 마스크는 뒤집기 전 좌표: 요소 아래쪽(이음매 쪽)이 진하고 위로 갈수록 투명
+    format!(
+        "-webkit-box-reflect:below {}px linear-gradient(transparent,transparent {}%,rgba(255,255,255,{}));",
+        num(gap),
+        num((1.0 - size) * 100.0),
+        num(o)
+    )
 }
 
 pub(crate) fn linear_gradient(angle: f32, stops: &[GradientStop]) -> String {
@@ -1336,6 +1388,19 @@ fn transition_name(k: TransitionKind) -> &'static str {
         TransitionKind::Cube => "cube",
         TransitionKind::Flip3d => "flip3d",
         TransitionKind::Tilt => "tilt",
+        TransitionKind::Split => "split",
+        TransitionKind::Flash => "flash",
+        TransitionKind::RandomBars => "random-bars",
+        TransitionKind::Shape => "shape",
+        TransitionKind::Doors => "doors",
+        TransitionKind::Gallery => "gallery",
+        TransitionKind::Pan => "pan",
+        TransitionKind::Ferris => "ferris",
+        TransitionKind::Conveyor => "conveyor",
+        TransitionKind::Rotate => "rotate",
+        TransitionKind::Window => "window",
+        TransitionKind::Orbit => "orbit",
+        TransitionKind::FlyThrough => "fly-through",
     }
 }
 
@@ -1398,6 +1463,11 @@ fn anim_name(p: AnimPreset) -> &'static str {
         AnimPreset::Glow => "glow",
         AnimPreset::Spin => "spin",
         AnimPreset::Grow => "grow",
+        AnimPreset::FillColor => "fill-color",
+        AnimPreset::FontColor => "font-color",
+        AnimPreset::Transparency => "transparency",
+        AnimPreset::Underline => "underline",
+        AnimPreset::Wave => "wave",
         AnimPreset::MoveTo => "move-to",
     }
 }

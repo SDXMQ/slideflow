@@ -686,7 +686,10 @@ function HomeTab() {
 function previewCss(s: Partial<Style>): React.CSSProperties {
   const css: React.CSSProperties = {};
   if (s.fill?.type === "solid") css.background = s.fill.color;
-  if (s.fill?.type === "linearGradient") css.background = `linear-gradient(${s.fill.angle}deg, ${s.fill.stops.map((x) => `${x.color} ${x.offset * 100}%`).join(", ")})`;
+  if (s.fill?.type === "linearGradient") {
+    const list = s.fill.stops.map((x) => `${x.color} ${x.offset * 100}%`).join(", ");
+    css.background = s.fill.shape === "radial" ? `radial-gradient(circle, ${list})` : `linear-gradient(${s.fill.angle}deg, ${list})`;
+  }
   if (s.border) css.border = `${Math.min(s.border.width, 3)}px ${s.border.style} ${s.border.color}`;
   if (s.radius) css.borderRadius = 8;
   if (s.shadow) css.boxShadow = "0 2px 6px rgb(0 0 0 / 0.25)";

@@ -132,10 +132,17 @@ export interface GradientStop {
 
 export type Background =
   | { type: "solid"; color: Color }
-  | { type: "linearGradient"; angle: number; stops: GradientStop[] }
+  | { type: "linearGradient"; angle: number; stops: GradientStop[]; shape?: GradientShape }
   | { type: "image"; assetId: Id };
 
-export type TransitionKind = "none" | "fade" | "slide" | "zoom" | "wipe" | "cover" | "reveal" | "flip" | "blur" | "morph" | "cube" | "flip3d" | "tilt";
+/** 그라데이션 모양: 선형(기본) / 방사형(가운데에서 바깥으로) */
+export type GradientShape = "linear" | "radial";
+
+export type TransitionKind =
+  | "none" | "fade" | "slide" | "zoom" | "wipe" | "cover" | "reveal" | "flip" | "blur" | "morph" | "cube" | "flip3d" | "tilt"
+  | "split" | "flash" | "random-bars" | "shape" | "doors" | "gallery"
+  // 동적 콘텐츠: 배경은 그대로, 요소만 움직임
+  | "pan" | "ferris" | "conveyor" | "rotate" | "window" | "orbit" | "fly-through";
 /** 새 슬라이드가 들어오는 쪽 */
 export type TransitionDirection = "from-right" | "from-left" | "from-bottom" | "from-top";
 export type TransitionSound = "none" | "chime" | "click" | "whoosh" | "pop" | "bell";
@@ -256,7 +263,7 @@ export interface Style {
 export type Fill =
   | { type: "none" }
   | { type: "solid"; color: Color }
-  | { type: "linearGradient"; angle: number; stops: GradientStop[] }
+  | { type: "linearGradient"; angle: number; stops: GradientStop[]; shape?: GradientShape }
   /** 그림 채우기 (도형·텍스트 상자) */
   | { type: "image"; assetId: Id; fit?: ImageFit };
 
@@ -300,6 +307,8 @@ export type Effect =
   | { type: "morphKey"; key: string }
   | { type: "tilt"; maxDeg: number }
   | { type: "extrude"; depth: number; color: Color; spin: boolean }
+  /** 반사: 아래쪽에 비친 모습 (opacity·size 0~1, gap px) */
+  | { type: "reflection"; opacity: number; size: number; gap?: number }
   // ---- 그림 보정 (그림 서식 탭): <img> 에 CSS filter ----
   | { type: "pictureAdjust"; brightness?: number; contrast?: number; saturation?: number; hue?: number; recolor?: Recolor | null };
 
@@ -365,6 +374,11 @@ export type AnimPreset =
   | "glow"
   | "spin"
   | "grow"
+  | "fill-color"
+  | "font-color"
+  | "transparency"
+  | "underline"
+  | "wave"
   | "move-to";
 export type AnimTrigger = "on-click" | "with-previous" | "after-previous";
 
@@ -378,7 +392,15 @@ export interface Animation {
   order: number;
   /** move-to: 옮겨 갈 상태 (원래 자리 기준) */
   to?: MoveTarget;
+  /** 채우기 색·글꼴 색 강조의 색 */
+  color?: Color;
+  /** 투명 강조의 정도 (0~1) */
+  amount?: number;
+  /** 텍스트 재생 단위: 하나의 개체로(기본) / 단락별로 */
+  sequence?: AnimSequence;
 }
+
+export type AnimSequence = "as-one" | "by-paragraph";
 
 /** 움직임 도착 상태. 원래 자리·크기·각도 기준 (x/y: 중심 이동량 px, scale: 배율, rotate: 더 돌릴 각도) */
 export interface MoveTarget {

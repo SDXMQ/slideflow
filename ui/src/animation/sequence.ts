@@ -1,8 +1,8 @@
 import { LogIn, LogOut, Move, Star, type LucideIcon } from "lucide-react";
 import { create } from "zustand";
 import { batch } from "../editor/actions.ts";
-import { currentSlide, editor, selectedElements } from "../editor/store.ts";
-import type { AnimPreset, AnimTrigger, Animation, Command, Element, Id, Slide } from "../model.ts";
+import { currentSlide, editor, selectedElements, useEditor } from "../editor/store.ts";
+import { clone, type AnimPreset, type AnimTrigger, type Animation, type Command, type Element, type Id, type Slide } from "../model.ts";
 import { shapeName } from "../shapes/catalog.ts";
 
 /**
@@ -22,6 +22,8 @@ export interface PresetInfo {
   kind: AnimKind;
   /** slide-in/out 계열은 효과 옵션에서 방향을 고른다 */
   family?: "slide-in" | "slide-out";
+  /** 효과 옵션에서 고르는 값: 색(채우기·글꼴 색) / 정도(투명) */
+  option?: "color" | "amount";
 }
 
 export const PRESETS: PresetInfo[] = [
@@ -38,6 +40,11 @@ export const PRESETS: PresetInfo[] = [
   { preset: "glow", label: "빛나기", kind: "emphasis" },
   { preset: "spin", label: "회전", kind: "emphasis" },
   { preset: "grow", label: "커지기", kind: "emphasis" },
+  { preset: "wave", label: "물결", kind: "emphasis" },
+  { preset: "fill-color", label: "채우기 색", kind: "emphasis", option: "color" },
+  { preset: "font-color", label: "글꼴 색", kind: "emphasis", option: "color" },
+  { preset: "transparency", label: "투명", kind: "emphasis", option: "amount" },
+  { preset: "underline", label: "밑줄 긋기", kind: "emphasis" },
   { preset: "fade-out", label: "페이드", kind: "exit" },
   { preset: "slide-out-down", label: "날아가기", kind: "exit", family: "slide-out" },
   { preset: "slide-out-left", label: "왼쪽으로", kind: "exit", family: "slide-out" },
@@ -90,8 +97,16 @@ export function slideSequence(slide: Slide | undefined): SeqItem[] {
   items.forEach((it) => {
     if (it.anim.trigger === "on-click") step += 1;
     it.step = step;
+    // 단락별 + 클릭할 때: 런타임은 둘째 단락부터 클릭 한 번씩 더 쓴다
+    if (it.anim.trigger === "on-click" && it.anim.sequence === "by-paragraph") step += Math.max(0, paragraphCount(it.element) - 1);
   });
   return items.map(({ ei: _ei, ...rest }) => rest);
+}
+
+/** 글자가 있는 단락 수 (런타임 paragraphs() 와 같은 기준: 빈 단락은 건너뜀) */
+export function paragraphCount(el: Element): number {
+  if (el.content.type !== "text") return 0;
+  return el.content.paragraphs.filter((p) => p.runs.some((r) => r.text.trim() !== "")).length;
 }
 
 const sameRef = (a: AnimRef | null | undefined, b: AnimRef) => !!a && a.elementId === b.elementId && a.index === b.index;
@@ -295,4 +310,83 @@ export async function commitTimeline(slide: Slide, items: { elementId: Id; index
     return { elementId: it.elementId, index: it.index, anim: { ...it.anim, trigger, delayMs, durationMs: dur } };
   });
   return commitSequence(slide, list);
+}
+
+/* ---------- 애니메이션 복사 (PowerPoint 의 애니메이션 복사) ---------- */
+
+interface AnimPainterState {
+  /** 복사해 둔 애니메이션 (없으면 꺼짐) */
+  anims: Animation[] | null;
+  sticky: boolean;
+}
+export const useAnimPainter = create<AnimPainterState>()(() => ({ anims: null, sticky: false }));
+
+let painterSrc: Id | null = null;
+let painterStartedAt = 0;
+let painterUnsub: (() => void) | null = null;
+
+/**
+ * 한 번 누르면 다음에 고른 개체 하나에, 빠르게 두 번 누르면 끌 때까지 고르는 개체마다 붙인다.
+ * 대상의 애니메이션은 복사한 것으로 바뀌고, 순서는 슬라이드 맨 뒤에 이어 붙는다. Esc 로 끝.
+ */
+export function toggleAnimPainter() {
+  const st = useAnimPainter.getState();
+  const src = selectedElements()[0];
+  if (st.anims && !st.sticky && Date.now() - painterStartedAt < 400) {
+    useAnimPainter.setState({ sticky: true });
+    return;
+  }
+  if (st.anims) return stopAnimPainter();
+  if (!src?.animations.length) return;
+  startAnimPainter(src);
+}
+
+function startAnimPainter(src: Element) {
+  painterUnsub?.();
+  painterSrc = src.id;
+  painterStartedAt = Date.now();
+  const anims = clone([...src.animations].sort((a, b) => a.order - b.order));
+  useAnimPainter.setState({ anims, sticky: false });
+  document.body.classList.add("anim-painter");
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") stopAnimPainter();
+  };
+  window.addEventListener("keydown", onKey);
+  const unsubStore = useEditor.subscribe((st, prev) => {
+    if (st.selection === prev.selection || st.selection.length === 0) return;
+    if (st.selection.length === 1 && st.selection[0] === painterSrc) return;
+    const p = useAnimPainter.getState();
+    if (!p.anims) return;
+    const copied = p.anims;
+    if (!p.sticky) stopAnimPainter();
+    void pasteAnimations(copied);
+  });
+  painterUnsub = () => {
+    unsubStore();
+    window.removeEventListener("keydown", onKey);
+  };
+}
+
+export function stopAnimPainter() {
+  painterUnsub?.();
+  painterUnsub = null;
+  painterSrc = null;
+  useAnimPainter.setState({ anims: null, sticky: false });
+  document.body.classList.remove("anim-painter");
+}
+
+/** 고른 개체마다 애니메이션을 바꿔 붙인다 (Undo 1단계) */
+async function pasteAnimations(anims: Animation[]) {
+  const slide = currentSlide();
+  const els = selectedElements();
+  if (!slide || !els.length) return;
+  const ids = new Set(els.map((e) => e.id));
+  // 바뀌는 개체의 기존 애니메이션은 빼고 맨 뒤 순서를 센다
+  let next = Math.max(-1, ...slide.elements.filter((e) => !ids.has(e.id)).flatMap((e) => e.animations.map((a) => a.order))) + 1;
+  const cmds: Command[] = els.map((el) => ({
+    type: "setAnimations",
+    elementId: el.id,
+    animations: anims.map((a) => ({ ...clone(a), order: next++ })),
+  }));
+  await editor().apply(batch(cmds));
 }

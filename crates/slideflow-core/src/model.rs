@@ -253,9 +253,36 @@ pub struct Memo {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Background {
-    Solid { color: Color },
-    LinearGradient { angle: f32, stops: Vec<GradientStop> },
-    Image { asset_id: Id },
+    Solid {
+        color: Color,
+    },
+    /// `shape` 가 `radial` 이면 방사형 (가운데에서 퍼짐, `angle` 은 쓰지 않음).
+    /// 타입 이름은 옛 파일과 맞추려고 그대로 둔다 (옛 버전은 `shape` 를 무시하고 선형으로 그린다).
+    LinearGradient {
+        angle: f32,
+        stops: Vec<GradientStop>,
+        #[serde(default, skip_serializing_if = "GradientShape::is_linear")]
+        shape: GradientShape,
+    },
+    Image {
+        asset_id: Id,
+    },
+}
+
+/// 그라데이션 종류.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GradientShape {
+    #[default]
+    Linear,
+    /// 가운데에서 바깥으로 퍼지는 원형
+    Radial,
+}
+
+impl GradientShape {
+    pub fn is_linear(&self) -> bool {
+        *self == GradientShape::Linear
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -361,6 +388,41 @@ pub enum TransitionKind {
     Flip3d,
     /// CSS 3D 기울며 밀려남.
     Tilt,
+    /// 나누기: 가운데에서 바깥으로 갈라지며 새 슬라이드가 드러남 (방향: 좌우 → 세로로 갈라짐).
+    Split,
+    /// 깜박이기: 흰 빛이 번쩍이며 바뀜.
+    Flash,
+    /// 실선 무늬: 가는 막대가 무작위로 채워짐 (방향: 좌우 → 세로 막대).
+    RandomBars,
+    /// 도형: 가운데에서 원이 커지며 드러남.
+    Shape,
+    /// 문: 이전 슬라이드가 양쪽 문처럼 열림.
+    Doors,
+    /// 갤러리: 액자를 넘기듯 비스듬히 밀려남.
+    Gallery,
+    // 동적 콘텐츠: 배경은 그대로 두고 내용(요소)만 움직인다.
+    /// 이동
+    Pan,
+    /// 관람차
+    Ferris,
+    /// 컨베이어
+    Conveyor,
+    /// 회전
+    Rotate,
+    /// 창문
+    Window,
+    /// 궤도
+    Orbit,
+    /// 날기
+    FlyThrough,
+}
+
+impl TransitionKind {
+    /// 배경은 두고 요소만 움직이는 동적 콘텐츠 전환
+    pub fn is_dynamic(self) -> bool {
+        use TransitionKind::*;
+        matches!(self, Pan | Ferris | Conveyor | Rotate | Window | Orbit | FlyThrough)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -825,9 +887,12 @@ pub enum Fill {
     Solid {
         color: Color,
     },
+    /// `shape` 가 `radial` 이면 방사형 (`Background::LinearGradient` 와 같음).
     LinearGradient {
         angle: f32,
         stops: Vec<GradientStop>,
+        #[serde(default, skip_serializing_if = "GradientShape::is_linear")]
+        shape: GradientShape,
     },
     /// 그림 채우기 (도형·텍스트 상자). 도형 모양대로 잘린다.
     Image {
@@ -966,6 +1031,13 @@ pub enum Effect {
     /// 마우스를 따라 3D 로 기울어짐 (최대 각도, 도).
     Tilt {
         max_deg: f32,
+    },
+    /// 반사 (아래쪽 거울상). `opacity`: 0..1 시작 투명도, `size`: 0..1 비치는 높이 비율, `gap`: 간격 px.
+    Reflection {
+        opacity: f32,
+        size: f32,
+        #[serde(default)]
+        gap: f32,
     },
     /// 입체(돌출) 텍스트. `spin` 이면 천천히 좌우로 회전.
     Extrude {
@@ -1148,6 +1220,32 @@ pub struct Animation {
     /// `MoveTo`: 옮겨 갈 상태 (원래 자리 기준). 녹화·전후 상태로 만든다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<MoveTarget>,
+    /// 색 강조(`FillColor`·`FontColor`)의 바꿀 색. 없으면 런타임 기본(빨강).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// `Transparency`: 투명도 0..1 (없으면 0.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount: Option<f32>,
+    /// 효과 옵션 › 시퀀스: 텍스트를 단락별로 하나씩.
+    #[serde(default, skip_serializing_if = "AnimSequence::is_as_one")]
+    pub sequence: AnimSequence,
+}
+
+/// 텍스트 애니메이션 시퀀스 (PowerPoint 효과 옵션 › 시퀀스).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnimSequence {
+    /// 하나의 개체로
+    #[default]
+    AsOne,
+    /// 단락별로: 클릭이면 단락마다 클릭 한 번, 아니면 단락이 차례로 이어서
+    ByParagraph,
+}
+
+impl AnimSequence {
+    pub fn is_as_one(&self) -> bool {
+        *self == AnimSequence::AsOne
+    }
 }
 
 /// 움직임의 도착 상태. 원래 자리·크기·각도 기준이라, 앞의 움직임이 끝난 곳에서 여기로 간다.
@@ -1208,6 +1306,16 @@ pub enum AnimPreset {
     Glow,
     Spin,
     Grow,
+    /// 채우기 색 바꾸기 (`Animation::color`). 슬라이드가 끝날 때까지 유지.
+    FillColor,
+    /// 글꼴 색 바꾸기 (`Animation::color`). 유지.
+    FontColor,
+    /// 투명하게 (`Animation::amount`). 유지.
+    Transparency,
+    /// 밑줄 긋기 (텍스트). 유지.
+    Underline,
+    /// 물결
+    Wave,
     /// 지정한 상태로 옮겨 가기 (`Animation::to`). 끝 상태를 유지한다.
     MoveTo,
 }
@@ -1223,7 +1331,10 @@ impl AnimPreset {
 
     pub fn is_emphasis(self) -> bool {
         use AnimPreset::*;
-        matches!(self, Pulse | Shake | Glow | Spin | Grow)
+        matches!(
+            self,
+            Pulse | Shake | Glow | Spin | Grow | FillColor | FontColor | Transparency | Underline | Wave
+        )
     }
 }
 

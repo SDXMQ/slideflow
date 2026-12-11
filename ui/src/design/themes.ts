@@ -91,7 +91,10 @@ export const GRADIENTS: Background[] = [
 export function backgroundCss(bg: Background | undefined): string {
   if (!bg) return "transparent";
   if (bg.type === "solid") return bg.color;
-  if (bg.type === "linearGradient") return `linear-gradient(${bg.angle}deg, ${bg.stops.map((s) => `${s.color} ${s.offset * 100}%`).join(", ")})`;
+  if (bg.type === "linearGradient") {
+    const list = bg.stops.map((s) => `${s.color} ${s.offset * 100}%`).join(", ");
+    return bg.shape === "radial" ? `radial-gradient(circle farthest-corner at 50% 50%, ${list})` : `linear-gradient(${bg.angle}deg, ${list})`;
+  }
   return "#6b7280";
 }
 

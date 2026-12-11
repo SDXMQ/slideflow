@@ -15,6 +15,19 @@ import {
   Paintbrush,
   SlidersHorizontal,
   ZoomIn,
+  Columns2,
+  Zap,
+  Barcode,
+  Circle,
+  DoorOpen,
+  GalleryHorizontal,
+  MoveHorizontal,
+  FerrisWheel,
+  ArrowRightLeft,
+  Rotate3d,
+  AppWindow,
+  Orbit,
+  Plane,
   type LucideIcon,
 } from "lucide-react";
 import { batch } from "../../editor/actions.ts";
@@ -39,6 +52,20 @@ export const TRANSITIONS: { kind: TransitionKind; label: string; icon: LucideIco
   { kind: "zoom", label: "확대/축소", icon: ZoomIn },
   { kind: "flip", label: "뒤집기", icon: FlipHorizontal2, directional: true },
   { kind: "blur", label: "흐리게", icon: Droplets },
+  { kind: "split", label: "나누기", icon: Columns2, directional: true },
+  { kind: "flash", label: "깜박이기", icon: Zap },
+  { kind: "random-bars", label: "실선 무늬", icon: Barcode, directional: true },
+  { kind: "shape", label: "도형", icon: Circle },
+  { kind: "doors", label: "문", icon: DoorOpen, directional: true },
+  { kind: "gallery", label: "갤러리", icon: GalleryHorizontal, directional: true },
+  // 동적 콘텐츠: 배경은 그대로 두고 내용만 움직인다
+  { kind: "pan", label: "이동", icon: MoveHorizontal, directional: true },
+  { kind: "ferris", label: "관람차", icon: FerrisWheel, directional: true },
+  { kind: "conveyor", label: "컨베이어", icon: ArrowRightLeft, directional: true },
+  { kind: "rotate", label: "회전", icon: Rotate3d, directional: true },
+  { kind: "window", label: "창", icon: AppWindow, directional: true },
+  { kind: "orbit", label: "궤도", icon: Orbit, directional: true },
+  { kind: "fly-through", label: "날기", icon: Plane },
 ];
 
 const DIRECTIONS: { value: TransitionDirection; label: string; icon: LucideIcon }[] = [

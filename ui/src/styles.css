@@ -627,7 +627,9 @@ button {
   transform: none !important;
 }
 .slide-render .sf-el.sf-pending,
-.slide-render .sf-el.sf-gone {
+.slide-render .sf-el.sf-gone,
+.slide-render .sf-text-body .sf-pending,
+.slide-render .sf-text-body .sf-gone {
   visibility: visible;
 }
 .canvas-grid {
@@ -1099,7 +1101,9 @@ button {
   color: var(--text-muted);
 }
 body.format-painter .hitbox,
-body.format-painter .canvas-viewport {
+body.format-painter .canvas-viewport,
+body.anim-painter .hitbox,
+body.anim-painter .canvas-viewport {
   cursor: copy;
 }
 

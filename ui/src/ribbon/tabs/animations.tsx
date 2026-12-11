@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUp,
   Ban,
+  Brush,
   ChevronsDown,
   CircleHelp,
   MousePointerClick,
@@ -21,12 +22,15 @@ import {
   KIND_ICON,
   KIND_LABEL,
   moveTarget,
+  paragraphCount,
   pickPreset,
   PRESETS,
   presetInfo,
   targetAnim,
   TRIGGERS,
+  toggleAnimPainter,
   updateAnim,
+  useAnimPainter,
   useAnimSel,
   type AnimKind,
   type PresetInfo,
@@ -39,6 +43,20 @@ import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effect
 import type { RibbonTabDef } from "../registry.ts";
 import { insertQuiz, insertTabs } from "../../interaction/interact.ts";
 import { Advanced } from "../../editor/mode.ts";
+
+/** 채우기 색·글꼴 색 강조에서 고르는 색 (기본은 빨강, 런타임 DEFAULT_EMPHASIS_COLOR) */
+const EMPHASIS_COLORS: { value: string; label: string }[] = [
+  { value: "#e53935", label: "빨강" },
+  { value: "#fb8c00", label: "주황" },
+  { value: "#fdd835", label: "노랑" },
+  { value: "#43a047", label: "초록" },
+  { value: "#1e88e5", label: "파랑" },
+  { value: "#8e24aa", label: "보라" },
+  { value: "#111827", label: "검정" },
+  { value: "#ffffff", label: "흰색" },
+];
+/** 투명 강조 정도 */
+const AMOUNTS = [0.25, 0.5, 0.75, 1];
 
 /** 방향 접미사별 이름. 런타임에서 slide-out-x 는 slide-in-x 를 거꾸로 재생한다 */
 const DIRS: { suffix: string; in: string; out: string; inIcon: LucideIcon; outIcon: LucideIcon }[] = [
@@ -106,6 +124,10 @@ function AnimationsTab() {
 
   const items: GalleryItem[] = [null, ...PRESETS];
   const family = info?.family;
+  const targetEl = target?.element;
+  const multiPara = !!targetEl && paragraphCount(targetEl) > 1;
+  const painting = useAnimPainter((s) => !!s.anims);
+  const srcHasAnim = !!slide?.elements.some((e) => e.id === selection[0] && e.animations.length);
 
   return (
     <>
@@ -129,10 +151,62 @@ function AnimationsTab() {
           onPick={(it) => pickPreset(it ? it.preset : null)}
           render={cell}
         />
-        <Advanced>
-          <RibbonDropdown size="large" icon={SlidersHorizontal} label="효과 옵션" disabled={!a}>
+        <RibbonDropdown size="large" icon={SlidersHorizontal} label="효과 옵션" disabled={!a}>
             {(close) => (
               <>
+                {info?.option === "color" && (
+                  <>
+                    <MenuHeader>색</MenuHeader>
+                    {EMPHASIS_COLORS.map((c) => (
+                      <MenuItem
+                        key={c.value}
+                        label={c.label}
+                        checked={(a?.color ?? "#e53935").toLowerCase() === c.value}
+                        onClick={() => {
+                          updateAnim({ color: c.value });
+                          close();
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+                {info?.option === "amount" && (
+                  <>
+                    <MenuHeader>투명도</MenuHeader>
+                    {AMOUNTS.map((v) => (
+                      <MenuItem
+                        key={v}
+                        label={`${Math.round(v * 100)}%`}
+                        checked={(a?.amount ?? 0.5) === v}
+                        onClick={() => {
+                          updateAnim({ amount: v });
+                          close();
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+                {multiPara && (
+                  <>
+                    <MenuHeader>시퀀스</MenuHeader>
+                    <MenuItem
+                      label="하나의 개체로"
+                      checked={(a?.sequence ?? "as-one") === "as-one"}
+                      onClick={() => {
+                        updateAnim({ sequence: undefined });
+                        close();
+                      }}
+                    />
+                    <MenuItem
+                      label="단락별로"
+                      checked={a?.sequence === "by-paragraph"}
+                      onClick={() => {
+                        updateAnim({ sequence: "by-paragraph" });
+                        close();
+                      }}
+                    />
+                  </>
+                )}
                 {family && (
                   <>
                     <MenuHeader>방향</MenuHeader>
@@ -168,7 +242,15 @@ function AnimationsTab() {
               </>
             )}
           </RibbonDropdown>
-        </Advanced>
+        <RibbonButton
+          size="large"
+          icon={Brush}
+          label="애니메이션 복사"
+          title="선택한 개체의 애니메이션을 다음에 고르는 개체에 붙입니다. 빠르게 두 번 누르면 여러 개체에 계속 붙이고, Esc 로 끝냅니다."
+          active={painting}
+          disabled={!painting && !srcHasAnim}
+          onClick={() => toggleAnimPainter()}
+        />
       </RibbonGroup>
       <RibbonGroup label="고급 애니메이션" advanced>
         <RibbonDropdown size="large" icon={Sparkle} label="애니메이션 추가" disabled={!hasSel}>

@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use serde::Serialize;
 
 use super::html::{color, esc_attr, num};
-use crate::model::{BorderStyle, Content, Element, Fill, ImageFit, ShapeKind};
+use crate::model::{BorderStyle, Content, Element, Fill, GradientShape, ImageFit, ShapeKind};
 
 /// 경로 조각을 칠하는 방법.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1934,16 +1934,22 @@ pub fn render_svg(out: &mut String, el: &Element, image: Option<(&str, ImageFit)
     let paint = match &st.fill {
         Fill::None => "none".to_string(),
         Fill::Solid { color: c } => color(c),
-        Fill::LinearGradient { angle, stops } => {
-            let (sn, cs) = (angle * PI / 180.0).sin_cos();
-            let _ = write!(
-                defs,
-                "<defs><linearGradient id=\"sfg-{gid}\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\">",
-                num(0.5 - 0.5 * sn),
-                num(0.5 + 0.5 * cs),
-                num(0.5 + 0.5 * sn),
-                num(0.5 - 0.5 * cs)
-            );
+        Fill::LinearGradient { angle, stops, shape } => {
+            let radial = *shape == GradientShape::Radial;
+            if radial {
+                // 가운데에서 모서리까지 (상자 기준 반지름 √0.5)
+                let _ = write!(defs, "<defs><radialGradient id=\"sfg-{gid}\" cx=\"0.5\" cy=\"0.5\" r=\"0.71\">");
+            } else {
+                let (sn, cs) = (angle * PI / 180.0).sin_cos();
+                let _ = write!(
+                    defs,
+                    "<defs><linearGradient id=\"sfg-{gid}\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\">",
+                    num(0.5 - 0.5 * sn),
+                    num(0.5 + 0.5 * cs),
+                    num(0.5 + 0.5 * sn),
+                    num(0.5 - 0.5 * cs)
+                );
+            }
             for stp in stops {
                 let _ = write!(
                     defs,
@@ -1952,7 +1958,11 @@ pub fn render_svg(out: &mut String, el: &Element, image: Option<(&str, ImageFit)
                     color(&stp.color)
                 );
             }
-            defs.push_str("</linearGradient></defs>");
+            defs.push_str(if radial {
+                "</radialGradient></defs>"
+            } else {
+                "</linearGradient></defs>"
+            });
             format!("url(#sfg-{gid})")
         }
         // 그림 채우기: 도형 크기만 한 패턴 한 장으로 칠해 도형 모양대로 잘린다

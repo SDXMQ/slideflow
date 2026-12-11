@@ -165,14 +165,131 @@
         duration: 1200,
         easing: 'ease-in-out'
       };
+    },
+    wave: function () {
+      return {
+        keyframes: [
+          { transform: 'none' },
+          { transform: 'translateY(-12px) skewX(-8deg)', offset: 0.2 },
+          { transform: 'translateY(9px) skewX(6deg)', offset: 0.45 },
+          { transform: 'translateY(-5px) skewX(-3deg)', offset: 0.7 },
+          { transform: 'none' }
+        ],
+        duration: 1000,
+        easing: 'ease-in-out'
+      };
+    },
+    /* 아래 강조는 끝 상태를 슬라이드가 끝날 때까지 유지한다(hold). parts(el) 은 재생 직전에
+     * [{ el, keyframes }] 를 만든다 (현재 색·투명도에서 시작해야 해서). */
+    'fill-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return { keyframes: [], duration: 800, easing: 'ease-in-out', hold: true, parts: function () { return fillColorParts(el, c); } };
+    },
+    'font-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return { keyframes: [], duration: 800, easing: 'ease-in-out', hold: true, parts: function () { return fontColorParts(el, c); } };
+    },
+    transparency: function (el, en) {
+      var amount = Math.max(0, Math.min(1, num(en && en.amount, 0.5)));
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () {
+          var o = num(getComputedStyle(el).opacity, 1);
+          return [{ el: el, keyframes: [{ opacity: o }, { opacity: o * (1 - amount) }] }];
+        }
+      };
+    },
+    underline: function (el) {
+      return {
+        keyframes: [],
+        duration: 600,
+        easing: 'ease-out',
+        hold: true,
+        parts: function () {
+          return textBlocks(el).map(function (b) {
+            var c = getComputedStyle(b).color;
+            return {
+              el: b,
+              keyframes: [
+                { textDecorationLine: 'underline', textDecorationColor: 'transparent' },
+                { textDecorationLine: 'underline', textDecorationColor: c }
+              ]
+            };
+          });
+        }
+      };
     }
   };
+
+  var DEFAULT_EMPHASIS_COLOR = '#e53935';
+
+  /** 색 문자열을 CSS 가 받는 것만 통과 (손으로 쓴 HTML 도 받으므로 다시 확인) */
+  function safeColor(c) {
+    if (typeof c !== 'string' || !c || c.length > 64 || /[;{}<>"\\]/.test(c)) return null;
+    if (global.CSS && global.CSS.supports) return global.CSS.supports('color', c) ? c : null;
+    return /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]+\)|[a-z]+)$/i.test(c) ? c : null;
+  }
+
+  /** 텍스트 상자의 단락 블록 (p, li). 텍스트가 아니면 요소 자신 */
+  function textBlocks(el) {
+    var body = el.classList && el.classList.contains('sf-el') ? el.querySelector('.sf-text-body') : null;
+    if (!body) return [el];
+    var list = toArray(body.querySelectorAll('p, li'));
+    return list.length ? list : [body];
+  }
+
+  /** 글꼴 색: 텍스트 본문과 그 안에서 색을 따로 가진 글자들 */
+  function fontColorParts(el, c) {
+    var body = el.querySelector && el.querySelector('.sf-text-body');
+    var nodes = body ? [body].concat(toArray(body.querySelectorAll('*'))) : [el];
+    if (!body && !el.classList.contains('sf-el')) nodes = [el].concat(toArray(el.querySelectorAll('*'))); // 단락
+    return nodes.map(function (n) {
+      return { el: n, keyframes: [{ color: getComputedStyle(n).color }, { color: c }] };
+    });
+  }
+
+  /** 채우기 색: SVG 도형의 칠(없으면 선), 아니면 상자 배경. 채우기 없는 텍스트는 글꼴 색 */
+  function fillColorParts(el, c) {
+    var parts = [];
+    var svgs = toArray(el.querySelectorAll('svg *'));
+    var filled = svgs.filter(function (n) {
+      var f = n.getAttribute('fill');
+      return n.tagName.toLowerCase() !== 'svg' && f && f !== 'none' && !/^(defs|stop|pattern|lineargradient|radialgradient)$/i.test(n.tagName);
+    });
+    if (!filled.length) {
+      filled = svgs.filter(function (n) {
+        var st = n.getAttribute('stroke');
+        return st && st !== 'none';
+      });
+      filled.forEach(function (n) {
+        parts.push({ el: n, keyframes: [{ stroke: getComputedStyle(n).stroke }, { stroke: c }] });
+      });
+    } else {
+      filled.forEach(function (n) {
+        parts.push({ el: n, keyframes: [{ fill: getComputedStyle(n).fill }, { fill: c }] });
+      });
+    }
+    var cs = getComputedStyle(el);
+    var hasBg = cs.backgroundImage && cs.backgroundImage !== 'none';
+    var bg = cs.backgroundColor;
+    if (hasBg) {
+      // 그라데이션은 색으로 부드럽게 바뀌지 않으므로 가운데에서 바꾼다
+      parts.push({ el: el, keyframes: [{ backgroundImage: cs.backgroundImage, backgroundColor: bg }, { backgroundImage: 'none', backgroundColor: c }] });
+    } else if (bg && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(bg)) {
+      parts.push({ el: el, keyframes: [{ backgroundColor: bg }, { backgroundColor: c }] });
+    }
+    if (!parts.length) return fontColorParts(el, c);
+    return parts;
+  }
 
   /**
    * 프리셋 이름 → { kind, keyframes, duration, easing }
    * fade-in, zoom-in, blur-in, slide-in-<dir>, typewriter / *-out / pulse, shake, glow
    */
-  function resolvePreset(name, el) {
+  function resolvePreset(name, el, en) {
     name = name || '';
     if (ENTRANCES[name]) return assign(ENTRANCES[name](el), { kind: 'entrance' });
     var m = /^([a-z]+)-(in|out)(?:-(left|right|up|down))?$/.exec(name);
@@ -185,7 +302,7 @@
       }
       return assign(def, { kind: 'entrance' });
     }
-    if (EMPHASES[name]) return assign(EMPHASES[name](el), { kind: 'emphasis' });
+    if (EMPHASES[name]) return assign(EMPHASES[name](el, en), { kind: 'emphasis' });
     return null;
   }
 
@@ -229,14 +346,27 @@
       if (Array.isArray(list)) {
         list.forEach(function (a, j) {
           if (!a || typeof a !== 'object') return;
-          entries.push({
-            el: el, i: i, j: j, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
-            delay: a.delay, duration: a.duration, easing: a.easing, to: a.to
+          var base = {
+            el: el, host: el, i: i, j: j, k: 0, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
+            delay: a.delay, duration: a.duration, easing: a.easing, to: a.to, color: a.color, amount: a.amount
+          };
+          var paras = a.seq === 'paragraph' ? paragraphs(el) : [];
+          if (!paras.length) return entries.push(base);
+          // 단락별로: 첫 단락은 원래 트리거, 다음 단락은 클릭이면 클릭마다, 아니면 앞 단락 다음에
+          paras.forEach(function (p, k) {
+            var en = assign({}, base);
+            en.el = p;
+            en.k = k;
+            if (k > 0) {
+              en.trigger = (a.trigger || 'on-click') === 'on-click' ? 'on-click' : 'after-previous';
+              en.delay = 0;
+            }
+            entries.push(en);
           });
         });
       } else if (el.hasAttribute('data-anim')) {
         entries.push({
-          el: el, i: i, j: 0,
+          el: el, host: el, i: i, j: 0, k: 0,
           order: num(el.getAttribute('data-anim-order'), Infinity),
           name: el.getAttribute('data-anim'),
           trigger: el.getAttribute('data-anim-trigger'),
@@ -247,8 +377,25 @@
       }
     });
     return entries.sort(function (a, b) {
-      return a.order !== b.order ? a.order - b.order : a.i !== b.i ? a.i - b.i : a.j - b.j;
+      return a.order !== b.order ? a.order - b.order : a.i !== b.i ? a.i - b.i : a.j !== b.j ? a.j - b.j : a.k - b.k;
     });
+  }
+
+  /** 단락별 애니메이션 대상: 텍스트 상자의 p·li 중 글자가 있는 것 (안쪽 목록 글자는 빼고 센다) */
+  function paragraphs(el) {
+    var body = el.querySelector('.sf-text-body');
+    if (!body) return [];
+    return toArray(body.querySelectorAll('p, li')).filter(function (n) {
+      return ownText(n).trim() !== '';
+    });
+  }
+  function ownText(n) {
+    var t = '';
+    toArray(n.childNodes).forEach(function (c) {
+      if (c.nodeType === 3) t += c.nodeValue;
+      else if (c.nodeType === 1 && !/^(UL|OL)$/.test(c.tagName)) t += ownText(c);
+    });
+    return t;
   }
 
   function buildSteps(slide) {
@@ -263,7 +410,7 @@
       var el = en.el;
       var name = en.name;
       if (!name || name === 'none') return;
-      var def = name === 'move-to' ? moveDef(el, en.to, moved) : resolvePreset(name, el);
+      var def = name === 'move-to' ? moveDef(el, en.to, moved) : resolvePreset(name, el, en);
       if (!def) {
         warn('알 수 없는 애니메이션 프리셋: ' + name, el);
         return;
@@ -277,7 +424,7 @@
       }
       var duration = num(en.duration, def.duration);
       var delay = num(en.delay, 0);
-      var iterations = num(el.getAttribute('data-anim-iterations'), 1);
+      var iterations = num((en.host || el).getAttribute('data-anim-iterations'), 1);
       var base = trigger === 'after-previous' ? prevEnd : trigger === 'with-previous' ? prevStart : 0;
       var start = base + delay;
       cur.items.push({
@@ -375,9 +522,192 @@
           inKf: [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }],
           outKf: [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.1)' }]
         };
+      case 'split': // 나누기: 가운데에서 갈라지며 드러남 (좌우 방향이면 세로로 갈라짐)
+        return {
+          inKf: [{ clipPath: x !== 0 ? 'inset(0 50% 0 50%)' : 'inset(50% 0 50% 0)' }, { clipPath: 'inset(0 0% 0 0%)' }],
+          outKf: null
+        };
+      case 'flash': // 깜박이기: 흰 빛으로 번쩍
+        return {
+          inKf: [
+            { opacity: 0, filter: 'brightness(4)' },
+            { opacity: 1, filter: 'brightness(4)', offset: 0.35 },
+            { opacity: 1, filter: 'brightness(1)' }
+          ],
+          outKf: [{ filter: 'brightness(1)' }, { filter: 'brightness(4)', offset: 0.35 }, { filter: 'brightness(4)' }]
+        };
+      case 'random-bars': // 실선 무늬: 가는 막대가 무작위 순서로 채워짐
+        return { inKf: randomBars(x !== 0), outKf: null };
+      case 'shape': // 도형: 가운데에서 원이 커짐
+        return { inKf: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(72% at 50% 50%)' }], outKf: null };
+      case 'gallery': { // 갤러리: 작아져 비스듬히 밀려나고 다음 액자가 들어옴
+        var g = function (k, deg) {
+          return P + 'translate(' + 110 * x * k + '%,' + 110 * y * k + '%) rotateY(' + deg * x + 'deg) rotateX(' + -deg * y + 'deg) scale(.72)';
+        };
+        return {
+          inKf: [{ transform: g(1, -30) }, { transform: g(0, 0), offset: 0.7 }, { transform: 'none' }],
+          outKf: [{ transform: 'none' }, { transform: g(0, 0), offset: 0.3 }, { transform: g(-1, 30) }]
+        };
+      }
+      case 'doors': // 문: 이전 슬라이드가 두 짝으로 열린다
+        return { inKf: [{ transform: 'scale(.9)' }, { transform: 'none' }], outKf: null, fromOnTop: true, custom: doorsCustom(x !== 0) };
+      case 'pan':
+      case 'ferris':
+      case 'conveyor':
+      case 'rotate':
+      case 'window':
+      case 'orbit':
+      case 'fly-through':
+        return { inKf: null, outKf: null, fromOnTop: true, custom: dynamicCustom(kind, x, y) };
       default: // fade (알 수 없는 값도 fade로)
         return { inKf: [{ opacity: 0 }, { opacity: 1 }], outKf: null };
     }
+  }
+
+  /* 실선 무늬: 막대 N 개를 무작위 순서로 K 번에 나눠 채운다. 막대는 다각형 하나에 이어 붙이고
+   * (막대 사이는 가장자리를 따라가 넓이 0), 아직 안 보이는 막대는 두께 0 으로 둔다. */
+  function randomBars(vertical) {
+    var N = 24;
+    var K = 8;
+    var order = [];
+    for (var i = 0; i < N; i++) order.push(i);
+    for (var j = N - 1; j > 0; j--) {
+      var r = Math.floor(Math.random() * (j + 1));
+      var t = order[j];
+      order[j] = order[r];
+      order[r] = t;
+    }
+    var revealAt = [];
+    order.forEach(function (bar, n) { revealAt[bar] = Math.floor((n * K) / N) + 1; });
+    var frames = [];
+    for (var k = 0; k <= K; k++) {
+      var pts = [];
+      for (var b = 0; b < N; b++) {
+        var a0 = (b * 100) / N;
+        var a1 = revealAt[b] <= k ? ((b + 1) * 100) / N : a0;
+        if (vertical) pts.push(a0 + '% 0%', a0 + '% 100%', a1 + '% 100%', a1 + '% 0%');
+        else pts.push('0% ' + a0 + '%', '100% ' + a0 + '%', '100% ' + a1 + '%', '0% ' + a1 + '%');
+      }
+      frames.push({ clipPath: 'polygon(' + pts.join(',') + ')', offset: k / K });
+    }
+    return frames;
+  }
+
+  /* 문: 떠나는 슬라이드를 복제해 왼쪽·오른쪽(또는 위·아래) 짝으로 자르고 바깥 경첩으로 연다. */
+  function doorsCustom(vertical) {
+    return function (from, to, timing) {
+      var stage = from.parentNode;
+      var clone = from.cloneNode(true);
+      clone.removeAttribute('data-slide-id');
+      clone.setAttribute('aria-hidden', 'true');
+      clone.classList.remove('sf-current');
+      clone.classList.add('sf-leaving');
+      clone.style.zIndex = '2';
+      stage.insertBefore(clone, from.nextSibling);
+      var oldPersp = stage.style.perspective;
+      stage.style.perspective = '2400px';
+      var halves = vertical
+        ? [[from, 'inset(0 50% 0 0)', '0% 50%', 'rotateY(80deg)'], [clone, 'inset(0 0 0 50%)', '100% 50%', 'rotateY(-80deg)']]
+        : [[from, 'inset(0 0 50% 0)', '50% 0%', 'rotateX(-80deg)'], [clone, 'inset(50% 0 0 0)', '50% 100%', 'rotateX(80deg)']];
+      var anims = halves.map(function (h) {
+        h[0].style.clipPath = h[1];
+        h[0].style.transformOrigin = h[2];
+        return h[0].animate(
+          [{ transform: 'none', opacity: 1 }, { transform: h[3], opacity: 1, offset: 0.8 }, { transform: h[3], opacity: 0 }],
+          timing
+        );
+      });
+      return {
+        anims: anims,
+        cleanup: function () {
+          from.style.clipPath = '';
+          from.style.transformOrigin = '';
+          stage.style.perspective = oldPersp;
+          if (clone.parentNode) clone.parentNode.removeChild(clone);
+        }
+      };
+    };
+  }
+
+  /* 동적 콘텐츠: 배경(슬라이드 배경·배경 그래픽·바닥글)은 그대로 두고 요소만 움직인다.
+   * 떠나는 슬라이드를 위에 두고 배경을 감춰, 같은 배경 위에서 내용만 바뀌어 보이게 한다.
+   * 들어오는 요소는 대기(sf-pending) 상태를 건드리지 않게 transform 만 쓴다. */
+  function contentOf(slide) {
+    return toArray(slide.children).filter(function (n) {
+      return n.classList.contains('sf-el') && !n.classList.contains('sf-backdrop');
+    });
+  }
+  /** 슬라이드 좌표 (px, py) 를 축으로 inner 변형을 걸고 요소 자체 변형(회전)은 유지 */
+  function pivotTf(el, px, py, inner) {
+    var dx = px - (el.offsetLeft + el.offsetWidth / 2);
+    var dy = py - (el.offsetTop + el.offsetHeight / 2);
+    var base = el.style.transform || '';
+    if (!inner || inner === 'none') return base || 'none';
+    return ('translate(' + dx + 'px,' + dy + 'px) ' + inner + ' translate(' + -dx + 'px,' + -dy + 'px) ' + base).trim();
+  }
+  function dynamicCustom(kind, x, y) {
+    return function (from, to, timing) {
+      var W = to.offsetWidth || 1920;
+      var H = to.offsetHeight || 1080;
+      var horiz = x !== 0 || y === 0;
+      var sx = horiz ? x || 1 : y;
+      var P = 'perspective(2000px) ';
+      // spec(dir): 'in' 이면 시작 상태, 'out' 이면 끝 상태 { px, py, inner, mid }
+      var spec = {
+        pan: function (d) {
+          var k = d === 'in' ? 1 : -1;
+          return { px: W / 2, py: H / 2, inner: 'translate(' + W * x * k + 'px,' + H * y * k + 'px)' };
+        },
+        conveyor: function (d) {
+          var k = d === 'in' ? 1 : -1;
+          return { px: W / 2, py: H / 2, inner: 'translate(' + W * x * k + 'px,' + H * y * k + 'px) scale(.8)', mid: 'scale(.8)' };
+        },
+        ferris: function (d) {
+          var deg = Math.min(80, (W / (1.7 * H)) * 63);
+          return { px: W / 2, py: H * 2.2, inner: 'rotate(' + sx * deg * (d === 'in' ? 1 : -1) + 'deg)' };
+        },
+        rotate: function (d) {
+          var a = 90 * (d === 'in' ? 1 : -1) * sx;
+          return { px: W / 2, py: H / 2, inner: P + (horiz ? 'rotateY(' + a + 'deg)' : 'rotateX(' + -a + 'deg)') };
+        },
+        window: function (d) {
+          var edge = d === 'in' ? sx : -sx; // 들어올 때는 들어오는 쪽 경첩, 나갈 때는 반대쪽
+          var a = 100 * (d === 'in' ? -1 : 1) * sx;
+          return horiz
+            ? { px: edge > 0 ? W : 0, py: H / 2, inner: P + 'rotateY(' + a + 'deg)' }
+            : { px: W / 2, py: edge > 0 ? H : 0, inner: P + 'rotateX(' + -a + 'deg)' };
+        },
+        orbit: function (d) {
+          var k = d === 'in' ? 1 : -1;
+          return { px: W / 2, py: H / 2, inner: 'rotate(' + 70 * sx * k + 'deg) translate(' + W * 0.6 * sx * k + 'px,0) scale(.35)' };
+        },
+        'fly-through': function (d) {
+          return { px: W / 2, py: H / 2, inner: d === 'in' ? 'scale(.3)' : 'scale(2.4)' };
+        }
+      }[kind];
+      from.classList.add('sf-dyn-out');
+      var anims = [];
+      contentOf(to).forEach(function (el) {
+        var st = spec('in');
+        var kf = [{ transform: pivotTf(el, st.px, st.py, st.inner) }];
+        if (st.mid) kf.push({ transform: pivotTf(el, st.px, st.py, st.mid), offset: 0.6 });
+        kf.push({ transform: pivotTf(el, st.px, st.py, 'none') });
+        anims.push(el.animate(kf, timing));
+      });
+      contentOf(from).forEach(function (el) {
+        var st = spec('out');
+        var kf = [{ transform: pivotTf(el, st.px, st.py, 'none'), opacity: 1 }];
+        if (st.mid) kf.push({ transform: pivotTf(el, st.px, st.py, st.mid), offset: 0.4 });
+        kf.push({ transform: pivotTf(el, st.px, st.py, st.inner), opacity: kind === 'fly-through' ? 0 : 1 });
+        anims.push(el.animate(kf, timing));
+      });
+      // 요소가 하나도 없어도 전환 길이는 지켜지도록 빈 애니메이션을 하나 둔다
+      anims.push(to.animate([], timing));
+      return {
+        anims: anims,
+        cleanup: function () { from.classList.remove('sf-dyn-out'); }
+      };
+    };
   }
 
   /** 단계 하나가 끝나는 시각 (ms) */
@@ -598,12 +928,21 @@
           // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
           if (seen.indexOf(it.el) >= 0) return;
           seen.push(it.el);
-          // 런타임이 만든 애니메이션만 취소한다 (효과 모듈·CSS 상시 모션은 그대로)
-          it.el.getAnimations().forEach(function (a) { if (a.sfRuntime) a.cancel(); });
+          // 런타임이 만든 애니메이션만 취소한다 (효과 모듈·CSS 상시 모션은 그대로).
+          // 색·밑줄 강조는 안쪽 글자·SVG 에도 걸리므로 하위 트리까지 본다.
+          animsOf(it.el).forEach(function (a) { if (a.sfRuntime) a.cancel(); });
           it.el.classList.remove('sf-gone');
           it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
         });
       });
+    }
+
+    function animsOf(el) {
+      try {
+        return el.getAnimations({ subtree: true });
+      } catch (e) {
+        return el.getAnimations();
+      }
     }
 
     /** 애니메이션을 끝 상태로 즉시 보내고, 퇴장이면 sf-gone 도 동기적으로 붙인다. */
@@ -640,15 +979,24 @@
       step.items.forEach(function (it) {
         var el = it.el;
         el.classList.remove('sf-pending', 'sf-gone');
-        var anim = el.animate(it.def.keyframes, {
+        var timing = {
           duration: motion ? it.duration : 0,
           delay: motion ? it.start : 0,
           iterations: motion ? it.iterations : 1,
           easing: it.easing,
-          // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감
-          fill: it.def.kind === 'emphasis' ? 'none' : 'both'
-        });
+          // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감 (색·투명·밑줄은 끝 상태 유지)
+          fill: it.def.kind === 'emphasis' ? (it.def.hold ? 'forwards' : 'none') : 'both'
+        };
+        var anim = el.animate(it.def.keyframes, timing);
         anim.sfRuntime = true;
+        if (it.def.parts) {
+          it.def.parts().forEach(function (pt) {
+            var pa = pt.el.animate(pt.keyframes, timing);
+            pa.sfRuntime = true;
+            if (!motion) finishNow(pa);
+            else running.push(pa);
+          });
+        }
         if (it.def.kind === 'exit') {
           anim.sfExitEl = el;
           // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 무시
@@ -704,6 +1052,9 @@
       var b = outKf ? from.animate(outKf, timing) : null;
       if (a) transitionAnims.push(a);
       if (b) transitionAnims.push(b);
+      // 문·동적 콘텐츠: 슬라이드 일부나 요소를 따로 움직이고, 끝나면 정리한다
+      var custom = kf.custom ? kf.custom(from, to, timing) : null;
+      if (custom) custom.anims.forEach(function (x) { transitionAnims.push(x); });
       // finish·cancel 이벤트는 비동기다. 그 사이 다음 전환이 시작됐으면 (정리 함수가 바뀌었으면) 무시한다.
       var done = function (finished) {
         if (transitionCleanup !== done) return;
@@ -711,11 +1062,12 @@
         from.classList.remove('sf-leaving');
         from.style.zIndex = '';
         to.style.zIndex = '';
+        if (custom && custom.cleanup) custom.cleanup();
         // 취소는 3D·모프 효과가 전환을 넘겨받은 경우라 떠나는 슬라이드가 아직 보인다. 되돌리지 않는다.
         if (finished && afterLeave) afterLeave();
       };
       transitionCleanup = done;
-      var main = a || b;
+      var main = a || b || custom.anims[0];
       main.addEventListener('finish', function () { done(true); });
       main.addEventListener('cancel', function () { done(false); });
       return dur;

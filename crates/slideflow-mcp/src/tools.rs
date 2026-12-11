@@ -42,11 +42,41 @@ const ANIM_PRESETS: &[&str] = &[
     "glow",
     "spin",
     "grow",
+    "fill-color",
+    "font-color",
+    "transparency",
+    "underline",
+    "wave",
     "move-to",
 ];
 
 const TRANSITIONS: &[&str] = &[
-    "none", "fade", "slide", "zoom", "wipe", "cover", "reveal", "flip", "blur", "morph", "cube", "flip3d", "tilt",
+    "none",
+    "fade",
+    "slide",
+    "zoom",
+    "wipe",
+    "cover",
+    "reveal",
+    "flip",
+    "blur",
+    "morph",
+    "cube",
+    "flip3d",
+    "tilt",
+    "split",
+    "flash",
+    "random-bars",
+    "shape",
+    "doors",
+    "gallery",
+    "pan",
+    "ferris",
+    "conveyor",
+    "rotate",
+    "window",
+    "orbit",
+    "fly-through",
 ];
 
 const SHAPES: &[&str] = &[
@@ -334,6 +364,9 @@ pub fn definitions() -> Vec<Value> {
                 "durationMs": { "type": "integer", "description": "재생 시간 (기본 600)" },
                 "delayMs": { "type": "integer" },
                 "replace": { "type": "boolean" },
+                "color": { "type": "string", "description": "fill-color·font-color 의 바꿀 색 (예: #ef4444)" },
+                "amount": { "type": "number", "description": "transparency 의 투명도 0~1 (기본 0.5)" },
+                "sequence": { "type": "string", "enum": ["as-one", "by-paragraph"], "description": "텍스트를 단락별로 하나씩 (기본 as-one)" },
                 "to": { "type": "object", "properties": {
                     "x": { "type": "number" }, "y": { "type": "number" },
                     "scaleX": { "type": "number" }, "scaleY": { "type": "number" },
@@ -1221,6 +1254,24 @@ fn set_animation(session: &mut Session, args: &Value) -> ToolResult<String> {
         easing: Default::default(),
         order: next_order,
         to,
+        color: opt_str(args, "color")?.map(str::to_string),
+        amount: match get(args, "amount") {
+            Some(v) => {
+                let a = v.as_f64().ok_or("amount 는 0~1 숫자입니다")? as f32;
+                if !(0.0..=1.0).contains(&a) {
+                    return Err("amount 는 0~1 사이여야 합니다".into());
+                }
+                Some(a)
+            }
+            None => None,
+        },
+        sequence: match opt_str(args, "sequence")? {
+            Some(s) => {
+                check_enum(Some(s), &["as-one", "by-paragraph"], "sequence")?;
+                parse(json!(s), "sequence")?
+            }
+            None => Default::default(),
+        },
     };
     let mut animations = if replace { vec![] } else { el.animations.clone() };
     animations.push(anim);

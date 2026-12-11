@@ -125,6 +125,20 @@
 .sf-el.sf-gone {
   visibility: hidden;
 }
+/* 단락별 애니메이션: 단락 하나하나가 대기·퇴장 상태를 가진다 */
+.sf-text-body .sf-pending,
+.sf-text-body .sf-gone {
+  visibility: hidden;
+}
+/* 동적 콘텐츠 전환: 떠나는 슬라이드는 배경 없이 내용만 보인다 */
+.sf-slide.sf-dyn-out {
+  background: transparent !important;
+}
+/* 배경 그림·배경 효과·바닥글(요소가 아닌 것)과 배경 그래픽은 숨긴다 */
+.sf-slide.sf-dyn-out > :not(.sf-el),
+.sf-slide.sf-dyn-out > .sf-backdrop {
+  visibility: hidden;
+}
 
 /* 발표자 노트는 화면에 그리지 않는다 */
 .sf-notes {
@@ -222,7 +236,9 @@
     break-after: page;
   }
   .sf-el.sf-pending,
-  .sf-el.sf-gone {
+  .sf-el.sf-gone,
+  .sf-text-body .sf-pending,
+  .sf-text-body .sf-gone {
     visibility: visible;
   }
 }

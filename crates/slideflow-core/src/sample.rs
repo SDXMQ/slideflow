@@ -39,6 +39,9 @@ fn anim(preset: AnimPreset, trigger: AnimTrigger, delay_ms: u32) -> Animation {
         easing: Easing::EaseOut,
         order: 0,
         to: None,
+        color: None,
+        amount: None,
+        sequence: Default::default(),
     }
 }
 
@@ -66,6 +69,7 @@ pub fn demo() -> Presentation {
         slide.background = Some(Background::LinearGradient {
             angle: 135.0,
             stops: stops("#0f172a", "#4338ca"),
+            shape: Default::default(),
         });
         slide.notes = "첫 슬라이드: SlideFlow 소개".into();
         slide.elements = vec![
@@ -85,6 +89,7 @@ pub fn demo() -> Presentation {
                     fill: Fill::LinearGradient {
                         angle: 45.0,
                         stops: stops("#f472b6", "#f59e0b"),
+                        shape: Default::default(),
                     },
                     blur: 60.0,
                     opacity: 0.8,

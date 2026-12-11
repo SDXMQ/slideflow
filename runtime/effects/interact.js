@@ -41,7 +41,10 @@
     if (def.kind === 'entrance') setShown(t, true);
     t.classList.remove('sf-int-fade');
     var reduced = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var a = t.animate(def.keyframes, { duration: reduced ? 0 : def.duration, easing: def.easing, fill: def.kind === 'emphasis' ? 'none' : 'forwards' });
+    var timing = { duration: reduced ? 0 : def.duration, easing: def.easing, fill: def.kind === 'emphasis' ? 'none' : 'forwards' };
+    var a = t.animate(def.keyframes, timing);
+    // 색·밑줄 강조처럼 안쪽 글자·SVG 를 함께 움직이는 효과
+    if (def.parts) def.parts().forEach(function (pt) { pt.el.animate(pt.keyframes, timing); });
     a.addEventListener('finish', function () {
       if (def.kind === 'exit') setShown(t, false);
       if (def.kind !== 'emphasis') a.cancel();

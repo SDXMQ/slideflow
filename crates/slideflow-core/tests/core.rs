@@ -484,6 +484,9 @@ fn anim_of(preset: AnimPreset, trigger: AnimTrigger, order: u32) -> Animation {
         easing: Easing::EaseOut,
         order,
         to: None,
+        color: None,
+        amount: None,
+        sequence: Default::default(),
     }
 }
 
