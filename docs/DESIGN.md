@@ -76,6 +76,7 @@ core가 생성하고 runtime이 읽는 마크업. 양쪽은 이 계약만 지키
 - 애니메이션 프리셋 이름: `fade-in`, `slide-in-left|right|up|down`, `zoom-in`, `blur-in`, `typewriter`. 전환: `none`, `fade`, `slide`, `zoom`.
 - 효과 프리셋은 클래스로 표시: `sf-fx-glass`, `sf-fx-neon`, `sf-fx-gradient-text` (CSS는 runtime이 제공, 파라미터는 CSS 변수 `--sf-*`).
 - 계약 확장(v0.0.2, 모두 선택): `.sf-deck[data-loop]`, `.sf-slide[data-hidden|data-transition-direction|data-transition-sound|data-advance-click|data-advance-after]`, `.sf-el[data-anims]`(요소당 여러 애니메이션 JSON 목록). 전환 추가: `wipe`, `cover`, `reveal`, `flip`, `blur`. 상세: runtime/README.md
+- 계약 확장(v0.0.3, 선택): `.sf-deck[data-fit="fill"]` 화면 채우기, `.sf-el[data-ax|data-ay]` 위치 기준 (모델: `ShowSettings::fit`, `Element::anchor`)
 
 ## 3. 상태 경계: Rust 원본 vs 프런트 임시 상태
 

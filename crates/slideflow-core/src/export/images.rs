@@ -156,6 +156,7 @@ mod tests {
             },
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         });
 
         let r = OptimizedImages::new(&doc, &store, 85.0);

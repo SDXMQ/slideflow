@@ -39,6 +39,14 @@
  *   .sf-el:    data-anims='[{"preset","trigger","delay","duration","easing","order"}, …]'
  *              요소 하나에 애니메이션 여러 개. 있으면 data-anim* 단일 속성보다 우선.
  *              order 는 슬라이드 전체 순번 (요소를 가로질러 정렬).
+ *
+ * 계약 확장 (v0.0.3, 생략 가능):
+ *   .sf-deck:  data-fit="fill"                  화면비가 달라도 검은 여백 없이 화면을 채운다.
+ *              스테이지를 화면 비율로 넓히고 넓어진 만큼을 --sf-dx/--sf-dy(px)로 알린다.
+ *              (units 배율 모드에서는 지원하지 않고 레터박스로 보인다)
+ *   .sf-el:    data-ax="left|center|right|stretch" data-ay="top|middle|bottom|stretch"
+ *              채우기 때의 위치 기준. 없으면 center/middle (가운데 영역 안의 절대 위치).
+ *              stretch 는 --sf-ew/--sf-eh(원래 너비·높이 px)에 늘어난 만큼을 더한다.
  */
 (function (global) {
   'use strict';
@@ -447,6 +455,8 @@
         hash: root.getAttribute('data-hash') !== 'false',
         debug: root.hasAttribute('data-debug'),
         loop: root.getAttribute('data-loop') === 'true',
+        // 'letterbox' | 'fill'
+        fit: root.getAttribute('data-fit') === 'fill' ? 'fill' : 'letterbox',
         // data-advance-after 자동 넘김과 전환 소리 (에디터 미리보기는 끌 수 있다)
         autoAdvance: true,
         sound: true
@@ -504,6 +514,18 @@
       var s = Math.min(cw / W, ch / H);
       var ox = (cw - W * s) / 2;
       var oy = (ch - H * s) / 2;
+      // 화면 채우기: 배율은 그대로 두고 스테이지를 화면 비율로 넓힌다.
+      var fill = opts.fit === 'fill' && opts.scaleMode !== 'units';
+      var dx = fill ? cw / s - W : 0;
+      var dy = fill ? ch / s - H : 0;
+      if (fill) {
+        ox = 0;
+        oy = 0;
+      }
+      stage.style.width = fill ? W + dx + 'px' : '';
+      stage.style.height = fill ? H + dy + 'px' : '';
+      root.style.setProperty('--sf-dx', dx + 'px');
+      root.style.setProperty('--sf-dy', dy + 'px');
       if (opts.snap) {
         var dpr = global.devicePixelRatio || 1;
         ox = Math.round(ox * dpr) / dpr;
@@ -527,7 +549,7 @@
       } else {
         stage.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + s + ')';
       }
-      emit('layout', { scale: s, offsetX: ox, offsetY: oy });
+      emit('layout', { scale: s, offsetX: ox, offsetY: oy, extraX: dx, extraY: dy });
     }
 
     /* ── 요소 상태 ── */
