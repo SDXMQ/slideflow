@@ -6,6 +6,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { editor } from "../editor/store.ts";
 import type { Element, Run, TextContent } from "../model.ts";
 import { fromDoc, setActiveRichText, toDoc } from "./richText.ts";
+import { SfTypography } from "./typography.ts";
 
 /**
  * 텍스트 편집 모드 (DESIGN §10): 편집 중인 박스에만 Tiptap 을 붙인다.
@@ -45,6 +46,7 @@ export function TextEditor({ element }: { element: Element }) {
       Color,
       FontSize,
       FontFamily,
+      SfTypography,
       TextAlign.configure({ types: ["paragraph"], alignments: ["left", "center", "right", "justify"] }),
     ],
     content: toDoc(content),
