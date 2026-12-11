@@ -47,6 +47,7 @@ import {
 import { ShapeGallery } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
+import { ZoomDropdown } from "../insert/ZoomDialog.tsx";
 import { Advanced } from "../../editor/mode.ts";
 
 
@@ -253,6 +254,7 @@ function InsertTab() {
         >
           {(close) => <LinkForm initial={currentLink} onDone={close} />}
         </RibbonDropdown>
+        <ZoomDropdown />
       </RibbonGroup>
 
       <RibbonGroup label="텍스트">

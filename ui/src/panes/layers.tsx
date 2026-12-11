@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Box, Frame, ChartColumn, Film, Image, Layers, Music, PenLine, Shapes, Sigma, Smile, Table, Type, Workflow } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Frame, ChartColumn, Film, Image, Layers, Music, PenLine, Shapes, Sigma, Smile, Table, Type, Workflow, ZoomIn } from "lucide-react";
 import { batch } from "../editor/actions.ts";
 import { editor, useCurrentSlide, useEditor } from "../editor/store.ts";
 import type { Command, Element, Id } from "../model.ts";
@@ -25,6 +25,7 @@ const KIND: Record<Element["content"]["type"], [string, typeof Type]> = {
   equation: ["수식", Sigma],
   model3d: ["3D 모델", Box],
   frame: ["프레임", Frame],
+  zoom: ["확대/축소", ZoomIn],
 };
 
 /** 목록에 보일 짧은 설명 (텍스트 첫 줄, 그림 대체 텍스트 등) */

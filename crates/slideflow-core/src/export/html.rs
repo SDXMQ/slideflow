@@ -430,6 +430,7 @@ fn render_element_in(
         Content::Equation(_) => "sf-equation",
         Content::Model3d(_) => "sf-model",
         Content::Frame(_) => "sf-frame",
+        Content::Zoom(_) => "sf-zoom",
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = match parent {
@@ -479,6 +480,9 @@ fn render_element_in(
             // JS 효과 (runtime/effects): export/effects.rs
             _ => super::effects::element_fx(fx, &mut fx_attrs, &mut css, &mut classes),
         }
+    }
+    if matches!(el.content, Content::Zoom(_)) {
+        css.push_str("overflow:hidden;cursor:pointer;");
     }
     if el.start_hidden {
         classes.push("sf-int-hidden");
@@ -530,6 +534,9 @@ fn render_element_in(
         }
     }
     push_interactions(out, el);
+    if let Content::Zoom(z) = &el.content {
+        push_zoom_attrs(out, doc, z);
+    }
     // data-anim* 단일 속성 = 요소에서 가장 먼저 재생되는 애니메이션 (하위 호환).
     // 2개 이상이면 data-anims 에 전체 목록(JSON)을 더 넣고, 런타임은 그쪽을 우선한다.
     if let Some((ai, a)) = el.animations.iter().enumerate().min_by_key(|(i, _)| seq[*i]) {
@@ -649,6 +656,7 @@ fn render_element_in(
         Content::Diagram(d) => super::diagram::render_diagram(out, d, &doc.theme, el.frame.w, el.frame.h),
         Content::Equation(e) => super::objects::render_equation(out, e),
         Content::Model3d(m) => super::objects::render_model3d(out, doc, m, assets),
+        Content::Zoom(z) => render_zoom(out, doc, el, z, assets),
         Content::Frame(fc) => {
             if let Some(f) = flow
                 && fc.layout.is_active()
@@ -663,6 +671,94 @@ fn render_element_in(
         }
     }
     out.push_str("</div>\n");
+}
+
+/// 확대/축소 개체 속성: 확대해 갈 슬라이드, 돌아올 기준(구역 끝) 슬라이드, 돌아오기.
+/// 런타임이 누르면 확대해 넘어가고, 끝 슬라이드를 마치면 이 슬라이드로 돌아온다.
+fn push_zoom_attrs(out: &mut String, doc: &Presentation, z: &ZoomContent) {
+    let end = if z.section {
+        zoom_section_end(doc, &z.slide_id)
+    } else {
+        z.slide_id.clone()
+    };
+    let _ = write!(
+        out,
+        " data-zoom-target=\"{}\" data-zoom-end=\"{}\" data-noadvance role=\"button\" tabindex=\"0\"",
+        esc_attr(&z.slide_id),
+        esc_attr(&end)
+    );
+    if z.return_to_zoom {
+        out.push_str(" data-zoom-return");
+    }
+}
+
+/// `first` 에서 시작하는 구역의 마지막 (보이는) 슬라이드. 구역이 없으면 `first`.
+pub fn zoom_section_end(doc: &Presentation, first: &str) -> Id {
+    let Some(start) = doc.slides.iter().position(|s| s.id == first) else {
+        return first.to_string();
+    };
+    if !doc.sections.iter().any(|s| s.first == first) {
+        return first.to_string();
+    }
+    let next = doc
+        .sections
+        .iter()
+        .filter_map(|s| doc.slides.iter().position(|x| x.id == s.first))
+        .filter(|&i| i > start)
+        .min()
+        .unwrap_or(doc.slides.len());
+    doc.slides[start..next]
+        .iter()
+        .rev()
+        .find(|s| !s.hidden)
+        .map(|s| s.id.clone())
+        .unwrap_or_else(|| first.to_string())
+}
+
+/// 확대/축소 축소판: 대상 슬라이드를 애니메이션·인터랙션 없이 그려 개체 크기로 줄인다 (비율 유지, 가운데).
+/// 대상 안의 확대/축소 개체는 빼서 서로 가리켜도 끝없이 그리지 않는다.
+fn render_zoom(out: &mut String, doc: &Presentation, el: &Element, z: &ZoomContent, assets: &dyn AssetResolver) {
+    let Some(target) = doc.slide(&z.slide_id) else {
+        out.push_str("<div class=\"sf-zoom-missing\" style=\"position:absolute;inset:0;display:grid;place-items:center;background:#eee;color:#888\">슬라이드 없음</div>");
+        return;
+    };
+    let mut slide = target.clone();
+    slide.notes.clear();
+    slide.memos.clear();
+    slide.elements.retain(|e| !matches!(e.content, Content::Zoom(_)));
+    for e in &mut slide.elements {
+        e.animations.clear();
+        e.interactions.clear();
+        e.start_hidden = false;
+        e.web.html_id.clear();
+    }
+    let mut inner = String::new();
+    render_slide(&mut inner, doc, &slide, assets);
+    // 쇼의 슬라이드·개체로 잡히지 않게 이름을 바꾼다
+    let mut inner = inner
+        .replacen(
+            "<section class=\"sf-slide\"",
+            "<div class=\"sf-zoom-slide\" aria-hidden=\"true\"",
+            1,
+        )
+        .replacen(" style=\"", " style=\"position:absolute;inset:0;overflow:hidden;", 1)
+        .replace(" data-slide-id=", " data-zoom-slide=")
+        .replace(" data-el-id=", " data-zoom-el=");
+    if let Some(i) = inner.rfind("</section>") {
+        inner.replace_range(i..i + "</section>".len(), "</div>");
+    }
+    let Size { width, height } = doc.meta.size;
+    let (w, h) = (width as f32, height as f32);
+    let s = (el.frame.w / w).min(el.frame.h / h).max(0.0);
+    let _ = write!(
+        out,
+        "<div class=\"sf-zoom-view\" style=\"position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;transform:scale({});transform-origin:0 0;pointer-events:none\">{inner}</div>",
+        num((el.frame.w - w * s) / 2.0),
+        num((el.frame.h - h * s) / 2.0),
+        num(w),
+        num(h),
+        num(s)
+    );
 }
 
 /// 오토 레이아웃 프레임의 CSS (layout.rs 계산과 같은 규칙).

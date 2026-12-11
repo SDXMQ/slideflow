@@ -1642,6 +1642,35 @@ pub enum Content {
     Model3d(Model3dContent),
     /// 프레임 (고급 모드 컨테이너, 오토 레이아웃)
     Frame(FrameContent),
+    /// 확대/축소: 다른 슬라이드(또는 구역)의 축소판. 쇼에서 누르면 그 슬라이드로 확대해 넘어간다.
+    Zoom(ZoomContent),
+}
+
+/// 확대/축소 개체 (슬라이드 확대·구역 확대·요약 확대).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZoomContent {
+    /// 확대해 갈 슬라이드. 구역 확대면 그 구역의 첫 슬라이드.
+    pub slide_id: Id,
+    /// 구역 확대: 구역 끝까지 보여 준 뒤 돌아온다 (아니면 그 슬라이드 하나만).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub section: bool,
+    /// 다 보면 이 개체가 있는 슬라이드로 돌아오기
+    #[serde(default = "zoom_return_default")]
+    pub return_to_zoom: bool,
+}
+
+fn zoom_return_default() -> bool {
+    true
+}
+
+impl ZoomContent {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.slide_id.is_empty() || self.slide_id.len() > 200 {
+            return Err("확대/축소 대상 슬라이드 id 가 올바르지 않음".into());
+        }
+        Ok(())
+    }
 }
 
 fn default_icon_stroke() -> f32 {

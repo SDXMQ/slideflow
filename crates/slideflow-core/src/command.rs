@@ -885,6 +885,7 @@ pub(crate) fn validate_content(content: &Content) -> Result<()> {
         Content::Equation(e) => e.validate().map_err(Error::Invalid),
         Content::Model3d(m) => m.validate().map_err(Error::Invalid),
         Content::Frame(f) => f.validate().map_err(Error::Invalid),
+        Content::Zoom(z) => z.validate().map_err(Error::Invalid),
         _ => Ok(()),
     }
 }

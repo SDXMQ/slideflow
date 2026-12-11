@@ -487,7 +487,19 @@ export type Content =
   | ({ type: "equation" } & EquationContent)
   | ({ type: "model3d" } & Model3dContent)
   /** 고급 모드 프레임 (div 컨테이너, 오토 레이아웃) */
-  | ({ type: "frame" } & FrameContent);
+  | ({ type: "frame" } & FrameContent)
+  /** 확대/축소: 다른 슬라이드(구역)의 축소판. 쇼에서 누르면 확대해 가고 다 보면 돌아온다 */
+  | ({ type: "zoom" } & ZoomContent);
+
+/** 확대/축소 개체 */
+export interface ZoomContent {
+  /** 확대해 갈 슬라이드 (구역 확대면 구역의 첫 슬라이드) */
+  slideId: Id;
+  /** 구역 끝까지 보여 준 뒤 돌아오기 */
+  section?: boolean;
+  /** 다 보면 이 슬라이드로 돌아오기 */
+  returnToZoom: boolean;
+}
 
 /** 3D 모델 (glb·obj·stl 에셋). 편집 화면은 정지 그림, 슬라이드 쇼는 돌려 볼 수 있다 */
 export interface Model3dContent {

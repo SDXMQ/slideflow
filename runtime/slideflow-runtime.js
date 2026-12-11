@@ -1101,6 +1101,88 @@
       return dur;
     }
 
+    /* ── 확대/축소 (요약·구역·슬라이드 확대) ── */
+    // 돌아올 곳: { from: 확대/축소 개체가 있는 슬라이드 id, target, end: 이 슬라이드를 마치면 돌아옴 }
+    var zoomBack = null;
+
+    function slideIndexOf(id) {
+      for (var k = 0; k < slides.length; k++) if (slides[k].getAttribute('data-slide-id') === id) return k;
+      return -1;
+    }
+
+    /** 개체(축소판)가 슬라이드에서 차지하는 비율 {x, y, w, h} */
+    function zoomRect(z, slide) {
+      var view = z.querySelector('.sf-zoom-view') || z;
+      var a = view.getBoundingClientRect();
+      var b = slide.getBoundingClientRect();
+      if (!b.width || !b.height || !a.width || !a.height) return null;
+      return { x: (a.left - b.left) / b.width, y: (a.top - b.top) / b.height, w: a.width / b.width, h: a.height / b.height };
+    }
+
+    /** 확대(out=false) 또는 축소(out=true) 전환. runTransition 과 같은 정리 방식 */
+    function runZoom(from, to, z, afterLeave) {
+      var r = z.rect;
+      if (!from || !r || reducedMotion()) return 0;
+      var pct = function (v) { return v * 100 + '%'; };
+      var small = 'translate(' + pct(r.x) + ',' + pct(r.y) + ') scale(' + r.w + ',' + r.h + ')';
+      var big = 'translate(' + pct(-r.x / r.w) + ',' + pct(-r.y / r.h) + ') scale(' + 1 / r.w + ',' + 1 / r.h + ')';
+      var none = 'translate(0,0) scale(1,1)';
+      var kf = function (a, b, oa, ob) {
+        return [{ transformOrigin: '0 0', transform: a, opacity: oa }, { transformOrigin: '0 0', transform: b, opacity: ob }];
+      };
+      var timing = { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)' };
+      from.classList.add('sf-leaving');
+      // 확대: 축소판이 자라 대상 슬라이드가 된다 / 축소: 슬라이드가 줄어 축소판 자리로 들어간다
+      (z.out ? from : to).style.zIndex = '2';
+      (z.out ? to : from).style.zIndex = '1';
+      var a = to.animate(z.out ? kf(big, none, 0, 1) : kf(small, none, 1, 1), timing);
+      var b = from.animate(z.out ? kf(none, small, 1, 1) : kf(none, big, 1, 0), timing);
+      transitionAnims.push(a, b);
+      var done = function (finished) {
+        if (transitionCleanup !== done) return;
+        transitionCleanup = null;
+        from.classList.remove('sf-leaving');
+        from.style.zIndex = '';
+        to.style.zIndex = '';
+        if (finished && afterLeave) afterLeave();
+      };
+      transitionCleanup = done;
+      a.addEventListener('finish', function () { done(true); });
+      a.addEventListener('cancel', function () { done(false); });
+      return timing.duration;
+    }
+
+    /** 확대/축소 개체를 눌렀을 때: 대상 슬라이드로 확대해 간다 */
+    function zoomInto(z) {
+      var from = slides[index];
+      var k = slideIndexOf(z.getAttribute('data-zoom-target'));
+      if (!from || k < 0 || k === index || !from.contains(z)) return;
+      var rect = zoomRect(z, from);
+      zoomBack = z.hasAttribute('data-zoom-return')
+        ? { from: from.getAttribute('data-slide-id'), target: z.getAttribute('data-zoom-target'), end: z.getAttribute('data-zoom-end') || z.getAttribute('data-zoom-target') }
+        : null;
+      self.goTo(k, { force: true, zoom: { rect: rect, out: false } });
+      emit('zoom', { target: zoomBack ? zoomBack.target : z.getAttribute('data-zoom-target'), index: k });
+    }
+
+    /** 확대해 본 슬라이드(구역)를 마쳤으면 확대/축소 개체가 있던 슬라이드로 줄어들며 돌아간다 */
+    function zoomReturn() {
+      var r = zoomBack;
+      if (!r || !slides[index] || slides[index].getAttribute('data-slide-id') !== r.end) return false;
+      zoomBack = null;
+      var k = slideIndexOf(r.from);
+      if (k < 0) return false;
+      var back = slides[k];
+      var z = null;
+      toArray(back.querySelectorAll('.sf-zoom[data-zoom-target]')).forEach(function (el) {
+        if (!z && el.getAttribute('data-zoom-target') === r.target) z = el;
+      });
+      // 돌아온 슬라이드는 애니메이션이 끝난 상태로 (요약 화면 그대로)
+      var rect = z ? zoomRect(z, back) : null;
+      self.goTo(k, { atEnd: true, force: true, zoom: { rect: rect, out: true } });
+      return true;
+    }
+
     /* ── 공개 API ── */
 
     /**
@@ -1113,6 +1195,12 @@
       var o = options || {};
       i = Math.max(0, Math.min(slides.length - 1, i | 0));
       if (i === index && !o.force) return;
+      // 확대해 본 범위를 벗어나면 돌아오기를 잊는다
+      if (zoomBack && !o.zoom) {
+        var zlo = slideIndexOf(zoomBack.target);
+        var zhi = slideIndexOf(zoomBack.end);
+        if (i < zlo || i > zhi) zoomBack = null;
+      }
       finishTransition();
       stopRunning();
 
@@ -1127,7 +1215,11 @@
       to.classList.add('sf-current');
       index = i;
 
-      var transDur = o.instant ? 0 : runTransition(from !== to ? from : null, to, backward, resetFrom);
+      var transDur = o.instant
+        ? 0
+        : o.zoom
+          ? runZoom(from !== to ? from : null, to, o.zoom, resetFrom)
+          : runTransition(from !== to ? from : null, to, backward, resetFrom);
       if (!transDur && resetFrom) resetFrom();
       if (!o.instant && opts.sound && from && from !== to) playSound(to.getAttribute('data-transition-sound'));
 
@@ -1179,6 +1271,8 @@
         stepsDone++;
         scheduleAdvance(stepLength(step));
         emit('step', { index: index, step: stepsDone, total: list.length });
+      } else if (zoomReturn()) {
+        return;
       } else if (index < slides.length - 1) {
         self.goTo(index + 1);
       } else if (opts.loop && slides.length > 1) {
@@ -1265,6 +1359,26 @@
         self.next();
       });
     }
+
+    // 확대/축소 개체: 누르거나 Enter·Space 로 확대해 간다 (쇼 중 클릭 넘김보다 먼저)
+    function zoomTarget(e) {
+      var z = e.target && e.target.closest ? e.target.closest('.sf-zoom[data-zoom-target]') : null;
+      return z && root.contains(z) && !z.closest('.sf-zoom-view') ? z : null;
+    }
+    listen(root, 'click', function (e) {
+      var z = e.button === 0 ? zoomTarget(e) : null;
+      if (!z) return;
+      e.stopPropagation();
+      zoomInto(z);
+    });
+    listen(root, 'keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var z = zoomTarget(e);
+      if (!z) return;
+      e.preventDefault();
+      e.stopPropagation();
+      zoomInto(z);
+    });
 
     // 터치 스와이프
     var touchX = null;

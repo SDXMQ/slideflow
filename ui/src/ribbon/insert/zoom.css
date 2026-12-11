@@ -1,0 +1,58 @@
+/* 확대/축소 대화 상자 */
+.zoom-dlg {
+  width: min(820px, 92vw);
+}
+.zoom-dlg-hint {
+  margin: 0 0 10px;
+  color: var(--text-muted, #666);
+  font-size: 12px;
+}
+.zoom-dlg-empty {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--text-muted, #666);
+}
+.zoom-dlg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 10px;
+  max-height: 56vh;
+  overflow: auto;
+  padding: 2px;
+}
+.zoom-dlg-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.zoom-dlg-item:hover {
+  background: var(--hover, rgba(0, 0, 0, 0.05));
+}
+.zoom-dlg-item.is-picked {
+  border-color: var(--accent, #c43e1c);
+}
+.zoom-dlg-item .thumb-frame {
+  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.zoom-dlg-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+.zoom-dlg-label > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zoom-dlg-sub {
+  margin-left: auto;
+  color: var(--text-muted, #888);
+  white-space: nowrap;
+}
