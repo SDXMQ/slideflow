@@ -2786,3 +2786,70 @@ body.format-painter .canvas-viewport {
 .ag-hidden text {
   fill: #6b7280;
 }
+
+/* 홈 탭 글꼴 고르기 */
+.fp {
+  position: relative;
+  display: inline-flex;
+}
+.fp-input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 18px;
+}
+.fp-btn {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  bottom: 1px;
+  width: 16px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: #6b7280;
+}
+.fp-list {
+  position: fixed;
+  z-index: 1000;
+  width: 280px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+}
+.fp-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.fp-item span {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fp-item small {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #9ca3af;
+}
+.fp-item:hover,
+.fp-item.is-on {
+  background: #eef2ff;
+}
+.fp-empty {
+  padding: 8px;
+  font-size: 12px;
+  color: #6b7280;
+}

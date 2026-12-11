@@ -48,7 +48,7 @@ import {
   updateSelectedRuns,
   updateSelectedText,
 } from "../../editor/actions.ts";
-import { fontOptions, registerFont } from "../../design/fonts.ts";
+import { registerFont } from "../../design/fonts.ts";
 import { buildLayout, LAYOUTS, type LayoutPreset } from "../../editor/layouts.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
 import { clone, type Element, type Run, type Style, type TextAlign } from "../../model.ts";
@@ -68,6 +68,7 @@ import {
 import type { RibbonTabDef } from "../registry.ts";
 import { ArrangeMenu } from "./home/arrange.tsx";
 import { FindReplace } from "./home/findReplace.tsx";
+import { FontPicker } from "./home/fontPicker.tsx";
 
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
 const DEFAULT_SIZE = 32;
@@ -293,18 +294,11 @@ function HomeTab() {
       <RibbonGroup label="글꼴">
         <RibbonStack>
           <RibbonRow>
-            <RibbonSelect
+            <FontPicker
               width={150}
-              title="글꼴"
-              editable
               disabled={!hasText}
               value={run?.font ?? bodyFont ?? "Pretendard"}
-              options={fontOptions()}
-              onChange={(v) => {
-                const name = v.trim();
-                if (!name) return;
-                void registerFont(name).then(() => updateSelectedRuns((r) => (r.font = name)));
-              }}
+              onPick={(name) => void registerFont(name).then(() => updateSelectedRuns((r) => (r.font = name)))}
             />
             <RibbonSelect
               width={56}
