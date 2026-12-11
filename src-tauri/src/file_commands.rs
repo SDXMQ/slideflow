@@ -1,4 +1,4 @@
-//! 파일 IPC: 새로 만들기 / 열기(.sflow, 내보낸 .html) / 저장(.sflow) / HTML 내보내기.
+//! 파일 IPC: 새로 만들기 / 열기(.sflow, 내보낸 .html) / 저장(.sflow) / HTML·웹사이트(zip) 내보내기.
 //! 경로는 프런트가 파일 대화상자(tauri-plugin-dialog)로 고른 것을 받는다.
 
 use std::fs::File;
@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use slideflow_core::export::html::{DataUriResolver, ExportOptions, render_deck};
 use slideflow_core::export::images::OptimizedImages;
+use slideflow_core::export::site;
 use slideflow_core::format::sflow;
 use slideflow_core::import::html as html_import;
 use slideflow_core::{MemoryAssets, Presentation};
@@ -130,6 +131,24 @@ pub fn export_html(state: State<'_, AppState>, path: String, image_quality: Opti
         None => render_deck(ed.doc(), &DataUriResolver(&*assets), &opts),
     };
     std::fs::write(&target, html).map_err(|e| format!("내보내기 실패: {e}"))?;
+    Ok(target.display().to_string())
+}
+
+/// 웹사이트 zip 내보내기: index.html, css/, js/, assets/ 로 나눈다 (core `export::site`).
+/// 에셋은 원본 파일 그대로 넣는다.
+#[tauri::command]
+pub fn export_site(state: State<'_, AppState>, path: String) -> IpcResult<String> {
+    let target = with_ext(PathBuf::from(path), "zip");
+    let ed = lock(&state.editor)?;
+    let assets = lock(&state.assets)?;
+    let opts = ExportOptions {
+        system_fonts: crate::fonts::system_font_files(ed.doc()),
+        ..ExportOptions::default()
+    };
+    let files = site::render_site(ed.doc(), &*assets, &opts);
+    let file = File::create(&target).map_err(|e| format!("내보내기 실패: {e}"))?;
+    let w = site::write_zip(&files, BufWriter::new(file)).map_err(|e| format!("내보내기 실패: {e}"))?;
+    w.into_inner().map_err(|e| format!("내보내기 실패: {}", e.error()))?;
     Ok(target.display().to_string())
 }
 

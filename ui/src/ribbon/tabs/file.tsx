@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, FileCode, FilePlus, FolderOpen, Info, Save, SaveAll, type LucideIcon } from "lucide-react";
-import { exportHtml, newDocument, openDocument, saveDocument, saveDocumentAs } from "../../editor/file.ts";
+import { ArrowLeft, FileArchive, FileCode, FilePlus, FolderOpen, Info, Save, SaveAll, type LucideIcon } from "lucide-react";
+import { exportHtml, exportSite, newDocument, openDocument, saveDocument, saveDocumentAs } from "../../editor/file.ts";
 import { useEditor } from "../../editor/store.ts";
 import type { RibbonTabDef } from "../registry.ts";
 
@@ -10,6 +10,7 @@ type Page = "info" | "export";
 function FileTab({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState<Page>("info");
   const [exported, setExported] = useState<string | null>(null);
+  const [siteExported, setSiteExported] = useState<string | null>(null);
   const [quality, setQuality] = useState("85");
   const doc = useEditor((s) => s.doc);
   const fileInfo = useEditor((s) => s.fileInfo);
@@ -92,6 +93,26 @@ function FileTab({ onClose }: { onClose: () => void }) {
                   HTML로 내보내기
                 </button>
                 {exported && <p className="bs-note">내보냄: {exported}</p>}
+              </div>
+            </div>
+            <div className="bs-card">
+              <FileArchive size={32} strokeWidth={1.4} />
+              <div>
+                <h2>웹사이트 (.zip)</h2>
+                <p>
+                  index.html, CSS, JS, 에셋 파일을 나눠 담은 zip 으로 내보냅니다. 개체의 위치와 서식은 css/style.css 의 규칙으로 들어가서 코드를 직접 고치거나 GitHub Pages 같은 정적 호스팅에 그대로 올릴 수 있습니다.
+                </p>
+                <button
+                  type="button"
+                  className="bs-primary"
+                  onClick={async () => {
+                    const p = await exportSite();
+                    if (p) setSiteExported(p);
+                  }}
+                >
+                  zip으로 내보내기
+                </button>
+                {siteExported && <p className="bs-note">내보냄: {siteExported}</p>}
               </div>
             </div>
           </>

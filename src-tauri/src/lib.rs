@@ -80,6 +80,7 @@ pub fn run() {
             file_commands::open_document,
             file_commands::save_document,
             file_commands::export_html,
+            file_commands::export_site,
             commands::add_asset,
             commands::get_asset,
             fonts::list_system_fonts,

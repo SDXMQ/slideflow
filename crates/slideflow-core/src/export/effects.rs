@@ -122,16 +122,23 @@ pub(crate) fn push_css(out: &mut String, doc: &Presentation) {
 }
 
 pub(crate) fn push_js(out: &mut String, doc: &Presentation) {
-    let mods = used_modules(doc);
-    if mods.is_empty() {
+    let js = effects_js(doc);
+    if js.is_empty() {
         return;
     }
     out.push_str("<script>\n");
-    for m in mods {
-        out.push_str(&m.js.replace("</script", "<\\/script"));
+    out.push_str(&js.replace("</script", "<\\/script"));
+    out.push_str("</script>\n");
+}
+
+/// 문서가 쓰는 효과 모듈 JS 를 이어 붙인 것 (없으면 빈 문자열). zip 내보내기는 `js/effects.js` 로 쓴다.
+pub(crate) fn effects_js(doc: &Presentation) -> String {
+    let mut out = String::new();
+    for m in used_modules(doc) {
+        out.push_str(m.js);
         out.push('\n');
     }
-    out.push_str("</script>\n");
+    out
 }
 
 // ---------- 슬라이드 앰비언트 ----------

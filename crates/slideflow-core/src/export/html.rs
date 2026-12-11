@@ -94,23 +94,12 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         &stripped
     };
     let mut out = String::with_capacity(16 * 1024);
-    out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
-    out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-    let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
-    let _ = writeln!(out, "<title>{}</title>", esc_text(&doc.meta.title));
-    for url in font_css_urls(doc) {
-        let _ = writeln!(out, "<link rel=\"stylesheet\" href=\"{}\">", esc_attr(&url));
-    }
+    push_head_meta(&mut out, doc);
     out.push_str("<style>\n");
-    push_font_faces(&mut out, doc, assets, &opts.system_fonts);
     out.push_str(RUNTIME_CSS);
     super::effects::push_css(&mut out, doc);
-    let _ = writeln!(
-        out,
-        "\n.sf-deck{{--sf-font-heading:{};--sf-font-body:{};font-family:var(--sf-font-body)}}",
-        font_stack(&doc.theme.fonts.heading),
-        font_stack(&doc.theme.fonts.body)
-    );
+    out.push('\n');
+    out.push_str(&deck_css(doc, assets, &opts.system_fonts));
     out.push_str("</style>\n</head>\n<body>\n");
     out.push_str(&render_deck_markup(doc, assets));
     if opts.embed_source {
@@ -129,6 +118,31 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
     }
     out.push_str("</body>\n</html>\n");
     out
+}
+
+/// 문서마다 달라지는 CSS: 가져온 글꼴·PC 글꼴 `@font-face` 와 테마 글꼴 변수.
+/// 단일 HTML 은 런타임 CSS 뒤에, zip 내보내기는 `css/style.css` 앞에 넣는다.
+pub(crate) fn deck_css(doc: &Presentation, assets: &dyn AssetResolver, system_fonts: &[SystemFontFile]) -> String {
+    let mut out = String::new();
+    push_font_faces(&mut out, doc, assets, system_fonts);
+    let _ = writeln!(
+        out,
+        ".sf-deck{{--sf-font-heading:{};--sf-font-body:{};font-family:var(--sf-font-body)}}",
+        font_stack(&doc.theme.fonts.heading),
+        font_stack(&doc.theme.fonts.body)
+    );
+    out
+}
+
+/// `<head>` 공통 부분: charset, viewport, generator, 제목, 웹폰트 링크.
+pub(crate) fn push_head_meta(out: &mut String, doc: &Presentation) {
+    out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
+    out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
+    let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(out, "<title>{}</title>", esc_text(&doc.meta.title));
+    for url in font_css_urls(doc) {
+        let _ = writeln!(out, "<link rel=\"stylesheet\" href=\"{}\">", esc_attr(&url));
+    }
 }
 
 /// `<div class="sf-deck">…</div>` 덱 마크업 (런타임·소스 JSON 없음).
@@ -1097,7 +1111,7 @@ fn align_css(a: TextAlign) -> &'static str {
 
 // ---------- 메모 ----------
 
-fn without_memos(doc: &Presentation) -> Presentation {
+pub(crate) fn without_memos(doc: &Presentation) -> Presentation {
     let mut d = doc.clone();
     d.slides.iter_mut().for_each(|s| s.memos.clear());
     d
