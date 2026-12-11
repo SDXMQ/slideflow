@@ -155,6 +155,8 @@ export interface Element {
   startHidden?: boolean;
   /** 화면 채우기 위치 기준 */
   anchor?: Anchor | null;
+  /** 가로세로 비율 고정 (크기 조절 때 비율 유지) */
+  lockAspect?: boolean;
   /** 고급 모드: HTML id·클래스·요소 CSS */
   web?: WebProps;
 }
@@ -195,7 +197,12 @@ export interface Style {
 export type Fill =
   | { type: "none" }
   | { type: "solid"; color: Color }
-  | { type: "linearGradient"; angle: number; stops: GradientStop[] };
+  | { type: "linearGradient"; angle: number; stops: GradientStop[] }
+  /** 그림 채우기 (도형·텍스트 상자) */
+  | { type: "image"; assetId: Id; fit?: ImageFit };
+
+/** 그림 채우기 맞춤: 잘라서 채우기 / 전체 보이기 / 늘이기 */
+export type ImageFit = "cover" | "contain" | "stretch";
 
 export interface Border {
   width: number;
@@ -536,6 +543,7 @@ export type Command =
   | { type: "setFonts"; fonts: DocFont[] }
   | { type: "setInteractions"; elementId: Id; interactions: Interaction[]; startHidden: boolean }
   | { type: "setAnchor"; elementId: Id; anchor: Anchor | null }
+  | { type: "setLockAspect"; elementId: Id; lock: boolean }
   | { type: "setWebProps"; elementId: Id; web: WebProps }
   | { type: "setStylesheet"; stylesheet: string }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */

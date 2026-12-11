@@ -155,6 +155,11 @@ pub enum Command {
         element_id: Id,
         anchor: Option<crate::model::Anchor>,
     },
+    /// 가로세로 비율 고정 켜기/끄기.
+    SetLockAspect {
+        element_id: Id,
+        lock: bool,
+    },
     /// 고급 모드: 요소의 HTML id·클래스·CSS 교체.
     SetWebProps {
         element_id: Id,
@@ -317,6 +322,11 @@ impl Command {
                 SetZIndex { element_id, index: ei }
             }
             SetStyle { element_id, style } => {
+                if let crate::model::Fill::Image { asset_id, .. } = &style.fill
+                    && !doc.asset(asset_id).is_some_and(|a| a.kind == crate::model::AssetKind::Image)
+                {
+                    return Err(Error::Invalid(format!("그림 채우기 에셋 없음: {asset_id}")));
+                }
                 let el = element_mut(doc, &element_id)?;
                 let old = std::mem::replace(&mut el.style, style);
                 SetStyle { element_id, style: old }
@@ -493,6 +503,11 @@ impl Command {
                 let el = element_mut(doc, &element_id)?;
                 let old = std::mem::replace(&mut el.anchor, anchor);
                 SetAnchor { element_id, anchor: old }
+            }
+            SetLockAspect { element_id, lock } => {
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.lock_aspect, lock);
+                SetLockAspect { element_id, lock: old }
             }
             SetWebProps { element_id, web } => {
                 let web = crate::model::validate_web_props(web)?;

@@ -394,3 +394,17 @@
   background: repeating-linear-gradient(45deg, rgba(100, 116, 139, 0.12) 0 12px, transparent 12px 24px);
   outline: 1px dashed rgba(100, 116, 139, 0.5);
 }
+
+/* 그림 채우기 (도형·텍스트 상자). core 가 요소 첫 자식으로 출력, 뒤따르는 내용은 위에 그린다 */
+.sf-fill-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  user-select: none;
+}
+.sf-fill-img ~ * {
+  position: relative;
+}
