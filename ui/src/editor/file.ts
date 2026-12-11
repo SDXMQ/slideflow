@@ -13,6 +13,7 @@ export interface FileInfo {
 
 const SFLOW = { name: "SlideFlow 프레젠테이션", extensions: ["sflow"] };
 const HTML = { name: "HTML 프레젠테이션", extensions: ["html", "htm"] };
+const ZIP = { name: "웹사이트 (zip)", extensions: ["zip"] };
 
 /** 열린 텍스트·노트 편집을 커밋하고, 보낸 명령이 모두 반영될 때까지 기다린다 (저장·내보내기 전에) */
 export async function settle() {
@@ -95,6 +96,21 @@ export async function saveDocumentAs(): Promise<boolean> {
 }
 
 /** imageQuality: WebP 재압축 품질 (1~100), null 이면 원본 이미지 그대로 */
+/** 웹사이트 zip 내보내기: index.html, css/, js/, assets/ 로 나눈다. 저장한 경로를 돌려준다. */
+export async function exportSite(): Promise<string | null> {
+  if (!hasBackend) return null;
+  await settle();
+  const title = editor().doc?.meta.title ?? "프레젠테이션";
+  const path = await save({ defaultPath: `${title}.zip`, filters: [ZIP] });
+  if (!path) return null;
+  try {
+    return await invoke<string>("export_site", { path });
+  } catch (e) {
+    editor().setError(String(e));
+    return null;
+  }
+}
+
 export async function exportHtml(imageQuality: number | null = 85): Promise<string | null> {
   if (!hasBackend) return null;
   await settle();
