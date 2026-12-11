@@ -10,7 +10,12 @@ fn text(paragraphs: Vec<Paragraph>, v: VerticalAlign) -> Content {
 }
 
 fn para(runs: Vec<Run>, align: TextAlign) -> Paragraph {
-    Paragraph { runs, align, list: None }
+    Paragraph {
+        runs,
+        align,
+        list: None,
+        line_height: None,
+    }
 }
 
 fn styled(t: &str, size: f32, color: &str, bold: bool) -> Run {
@@ -230,6 +235,7 @@ pub fn demo() -> Presentation {
                     runs: vec![styled(t, 48.0, "#334155", false)],
                     align: TextAlign::Left,
                     list: Some(ListKind::Bullet),
+                    line_height: None,
                 })
                 .collect(),
                 VerticalAlign::Middle,

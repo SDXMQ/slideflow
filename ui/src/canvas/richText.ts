@@ -22,6 +22,8 @@ export function runMarks(r: Run): Mark[] {
   if (r.color) style.color = r.color;
   if (r.size) style.fontSize = `${r.size}px`;
   if (r.font) style.fontFamily = r.font;
+  if (r.weight) style.fontWeight = String(r.weight);
+  if (r.letterSpacing) style.letterSpacing = `${r.letterSpacing}em`;
   if (Object.keys(style).length) marks.push({ type: "textStyle", attrs: style });
   return marks;
 }
@@ -35,7 +37,9 @@ function paragraphNode(p: Paragraph): JSONContent {
       if (part) content.push({ type: "text", text: part, ...(marks.length ? { marks } : {}) });
     });
   }
-  return { type: "paragraph", attrs: { textAlign: p.align }, ...(content.length ? { content } : {}) };
+  const attrs: Record<string, unknown> = { textAlign: p.align };
+  if (p.lineHeight) attrs.lineHeight = String(p.lineHeight);
+  return { type: "paragraph", attrs, ...(content.length ? { content } : {}) };
 }
 
 export function toDoc(t: TextContent): JSONContent {
@@ -73,6 +77,10 @@ export function marksRun(marks: Mark[] | undefined, text: string): Run {
       const size = typeof a.fontSize === "string" ? parseFloat(a.fontSize) : NaN;
       if (size > 0) r.size = size;
       if (typeof a.fontFamily === "string" && a.fontFamily) r.font = a.fontFamily.replace(/^["']|["']$/g, "");
+      const weight = typeof a.fontWeight === "string" ? parseInt(a.fontWeight, 10) : NaN;
+      if (weight >= 100 && weight <= 900) r.weight = weight;
+      const ls = typeof a.letterSpacing === "string" && a.letterSpacing.endsWith("em") ? parseFloat(a.letterSpacing) : NaN;
+      if (Number.isFinite(ls) && ls !== 0) r.letterSpacing = ls;
     }
   }
   return r;
@@ -85,7 +93,9 @@ const sameStyle = (a: Run, b: Run) =>
   a.color === b.color &&
   a.size === b.size &&
   a.font === b.font &&
-  a.link === b.link;
+  a.link === b.link &&
+  a.weight === b.weight &&
+  a.letterSpacing === b.letterSpacing;
 
 function toParagraph(node: JSONContent, list: Paragraph["list"], fallback: Run): Paragraph {
   const runs: Run[] = [];
@@ -99,7 +109,13 @@ function toParagraph(node: JSONContent, list: Paragraph["list"], fallback: Run):
   // 빈 문단은 서식만 이어받은 빈 런 하나 (코어는 <br> 로 그린다)
   if (!runs.length) runs.push({ ...fallback, text: "" });
   const align = node.attrs?.textAlign as TextAlign;
-  return { runs, align: ALIGNS.includes(align) ? align : "left", ...(list ? { list } : {}) };
+  const lh = parseFloat(String(node.attrs?.lineHeight ?? ""));
+  return {
+    runs,
+    align: ALIGNS.includes(align) ? align : "left",
+    ...(list ? { list } : {}),
+    ...(lh > 0 ? { lineHeight: lh } : {}),
+  };
 }
 
 export function fromDoc(doc: JSONContent, verticalAlign: TextContent["verticalAlign"], fallback: Run): TextContent {
