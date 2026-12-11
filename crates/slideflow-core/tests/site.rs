@@ -33,6 +33,7 @@ fn deck_with_image() -> (Presentation, MemoryAssets) {
         slide_id: sid,
         index: None,
         element: Element {
+            web: Default::default(),
             id: String::new(),
             frame: Frame {
                 x: 0.0,

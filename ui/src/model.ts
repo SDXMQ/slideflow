@@ -17,6 +17,8 @@ export interface Presentation {
   show: ShowSettings;
   /** 문서 글꼴 (웹 글꼴·가져온 파일·PC 글꼴) */
   fonts?: DocFont[];
+  /** 고급 모드: 문서 스타일시트 (편집 화면·내보낸 웹 모두 적용) */
+  stylesheet?: string;
 }
 
 export type FontSource = "web" | "file" | "system";
@@ -153,6 +155,16 @@ export interface Element {
   startHidden?: boolean;
   /** 화면 채우기 위치 기준 */
   anchor?: Anchor | null;
+  /** 고급 모드: HTML id·클래스·요소 CSS */
+  web?: WebProps;
+}
+
+/** 고급 모드 웹 속성 (코어 model::WebProps) */
+export interface WebProps {
+  htmlId?: string;
+  classes?: string[];
+  /** 이 요소에만 적용할 CSS 선언 (인라인 스타일 끝에 붙는다) */
+  css?: string;
 }
 
 export type InteractionTrigger = "click" | "hover";
@@ -524,6 +536,8 @@ export type Command =
   | { type: "setFonts"; fonts: DocFont[] }
   | { type: "setInteractions"; elementId: Id; interactions: Interaction[]; startHidden: boolean }
   | { type: "setAnchor"; elementId: Id; anchor: Anchor | null }
+  | { type: "setWebProps"; elementId: Id; web: WebProps }
+  | { type: "setStylesheet"; stylesheet: string }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

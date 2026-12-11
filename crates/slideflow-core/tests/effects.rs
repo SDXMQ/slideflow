@@ -8,6 +8,7 @@ use slideflow_core::{Command, Editor, Presentation};
 
 fn text_el(text: &str, effects: Vec<Effect>) -> Element {
     Element {
+        web: Default::default(),
         id: String::new(),
         frame: Frame {
             x: 100.0,

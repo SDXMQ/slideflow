@@ -135,6 +135,11 @@ pub fn render_site(doc: &Presentation, store: &dyn AssetStore, opts: &ExportOpti
     style.push_str(&deck_css(doc, &resolver, &opts.system_fonts));
     style.push_str("\n/* 슬라이드와 개체 (위치·크기·서식) */\n");
     style.push_str(&rules);
+    if !doc.stylesheet.trim().is_empty() {
+        style.push_str("\n/* 문서 스타일시트 */\n");
+        style.push_str(doc.stylesheet.trim());
+        style.push('\n');
+    }
 
     let mut runtime_css = String::from(RUNTIME_CSS);
     runtime_css.push_str(&fx_css);

@@ -155,6 +155,15 @@ pub enum Command {
         element_id: Id,
         anchor: Option<crate::model::Anchor>,
     },
+    /// 고급 모드: 요소의 HTML id·클래스·CSS 교체.
+    SetWebProps {
+        element_id: Id,
+        web: crate::model::WebProps,
+    },
+    /// 고급 모드: 문서 스타일시트 교체.
+    SetStylesheet {
+        stylesheet: String,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -484,6 +493,28 @@ impl Command {
                 let el = element_mut(doc, &element_id)?;
                 let old = std::mem::replace(&mut el.anchor, anchor);
                 SetAnchor { element_id, anchor: old }
+            }
+            SetWebProps { element_id, web } => {
+                let web = crate::model::validate_web_props(web)?;
+                if !web.html_id.is_empty()
+                    && doc
+                        .slides
+                        .iter()
+                        .flat_map(|sl| &sl.elements)
+                        .any(|e| e.id != element_id && e.web.html_id == web.html_id)
+                {
+                    return Err(Error::Invalid(format!("다른 요소가 이미 쓰는 HTML id 예요: {}", web.html_id)));
+                }
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.web, web);
+                SetWebProps { element_id, web: old }
+            }
+            SetStylesheet { stylesheet } => {
+                if stylesheet.len() > crate::model::STYLESHEET_MAX {
+                    return Err(Error::Invalid("스타일시트가 너무 깁니다".into()));
+                }
+                let old = std::mem::replace(&mut doc.stylesheet, stylesheet);
+                SetStylesheet { stylesheet: old }
             }
         })
     }
