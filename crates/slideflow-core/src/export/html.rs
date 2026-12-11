@@ -727,10 +727,11 @@ fn render_image(out: &mut String, el: &Element, asset: &Asset, url: &str, alt: &
         Some((d, false)) => format!(";clip-path:path('{d}')"),
         None => String::new(),
     };
+    let filter_css = picture_filter_css(&el.effects);
     let img = |out: &mut String, style: &str| {
         let _ = write!(
             out,
-            "<img alt=\"{}\" data-asset-id=\"{}\" src=\"{}\" style=\"{style}\">",
+            "<img alt=\"{}\" data-asset-id=\"{}\" src=\"{}\" style=\"{style}{filter_css}\">",
             esc_attr(alt),
             esc_attr(&asset.id),
             esc_attr(url)
@@ -1080,11 +1081,20 @@ fn render_fill_image(out: &mut String, doc: &Presentation, el: &Element, assets:
     if let Some((asset, url, fit)) = fill_image(doc, el, assets) {
         let _ = write!(
             out,
-            "<img class=\"sf-fill-img\" alt=\"\" data-asset-id=\"{}\" src=\"{}\" style=\"object-fit:{}\">",
+            "<img class=\"sf-fill-img\" alt=\"\" data-asset-id=\"{}\" src=\"{}\" style=\"object-fit:{}{}\">",
             esc_attr(&asset.id),
             esc_attr(&url),
-            fit.css()
+            fit.css(),
+            picture_filter_css(&el.effects)
         );
+    }
+}
+
+/// 그림 보정을 `<img>` 인라인 스타일 뒤에 붙일 `;filter:…` (없으면 빈 문자열)
+fn picture_filter_css(effects: &[Effect]) -> String {
+    match Effect::picture_filter(effects) {
+        Some(f) => format!(";filter:{}", esc_attr(&f)),
+        None => String::new(),
     }
 }
 

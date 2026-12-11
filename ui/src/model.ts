@@ -299,7 +299,12 @@ export type Effect =
   | { type: "motionPath"; points: [number, number][]; durationMs: number; repeat: boolean; autoRotate: boolean; easing: Easing }
   | { type: "morphKey"; key: string }
   | { type: "tilt"; maxDeg: number }
-  | { type: "extrude"; depth: number; color: Color; spin: boolean };
+  | { type: "extrude"; depth: number; color: Color; spin: boolean }
+  // ---- 그림 보정 (그림 서식 탭): <img> 에 CSS filter ----
+  | { type: "pictureAdjust"; brightness?: number; contrast?: number; saturation?: number; hue?: number; recolor?: Recolor | null };
+
+/** 그림 다시 칠하기 */
+export type Recolor = "grayscale" | "sepia" | "blackWhite" | "washout" | "invert";
 
 export type MotionKind = "float" | "pulse" | "glow" | "spin" | "sway";
 export type TextEffectKind = "split-letters" | "split-words" | "typewriter" | "scramble" | "count-up";

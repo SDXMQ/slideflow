@@ -1,5 +1,6 @@
 import { Crop, Maximize, Minimize, Ratio, RotateCcw, Shapes } from "lucide-react";
 import { useSelectedObject } from "../../editor/objects.ts";
+import { PictureAdjustGroup } from "../pictureAdjust.tsx";
 import { cropToAspect, fitPicture, resetPicture, selectedImage, setPictureMask, useCrop, visibleCrop } from "../../editor/picture.ts";
 import { LINE_SHAPES } from "../../shapes/catalog.ts";
 import { ShapeGallery } from "../insert/shapes.tsx";
@@ -40,6 +41,7 @@ function PictureTab() {
 
   return (
     <>
+      <PictureAdjustGroup />
       <RibbonGroup label="크기">
         <RibbonButton
           size="large"

@@ -1,0 +1,17 @@
+/* 그림 서식 탭: 보정 미리보기 격자와 보정 옵션 */
+.pic-menu { padding: 4px 6px 8px; max-width: 440px; }
+.pic-grid { display: grid; gap: 4px; padding: 4px 2px; }
+.pic-thumb {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 2px; border: 2px solid transparent; border-radius: 4px;
+  background: none; cursor: pointer;
+}
+.pic-thumb:hover { border-color: var(--accent, #2b579a); }
+.pic-thumb.is-active { border-color: var(--accent, #2b579a); background: var(--hover, rgba(0, 0, 0, 0.05)); }
+.pic-thumb img, .pic-thumb-blank { width: 64px; height: 44px; object-fit: cover; border-radius: 2px; display: block; }
+.pic-thumb-blank { background: linear-gradient(135deg, #e8a33d, #3d8be8 55%, #4caf50); }
+.pic-thumb-label { display: none; }
+.pic-options { padding: 6px 10px 10px; width: 280px; display: flex; flex-direction: column; gap: 6px; }
+.pic-slider { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; font-size: 12px; }
+.pic-slider input { width: 100%; }
+.pic-slider output { text-align: right; font-variant-numeric: tabular-nums; }

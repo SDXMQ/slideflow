@@ -974,6 +974,78 @@ pub enum Effect {
         #[serde(default)]
         spin: bool,
     },
+    /// 그림 보정 (그림 서식 › 수정·색). 그림(`<img>`)에만 CSS `filter` 로 적용한다.
+    /// 밝기·대비·채도는 -1..1 (0 이 원래 그림, 채도 -1 은 흑백), `hue` 는 색조 회전(도).
+    PictureAdjust {
+        #[serde(default)]
+        brightness: f32,
+        #[serde(default)]
+        contrast: f32,
+        #[serde(default)]
+        saturation: f32,
+        #[serde(default)]
+        hue: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        recolor: Option<Recolor>,
+    },
+}
+
+/// 그림 다시 칠하기.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Recolor {
+    /// 회색조
+    Grayscale,
+    /// 세피아
+    Sepia,
+    /// 흑백 (두 색)
+    BlackWhite,
+    /// 희미하게 (워터마크)
+    Washout,
+    /// 색 반전
+    Invert,
+}
+
+impl Effect {
+    /// 그림 보정의 CSS `filter` 값. 보정이 없거나 원래 그대로면 None.
+    pub fn picture_filter(effects: &[Effect]) -> Option<String> {
+        let Effect::PictureAdjust {
+            brightness,
+            contrast,
+            saturation,
+            hue,
+            recolor,
+        } = effects.iter().find(|e| matches!(e, Effect::PictureAdjust { .. }))?
+        else {
+            return None;
+        };
+        let f = |v: f32| if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 };
+        let n = crate::export::html::num;
+        let mut parts: Vec<String> = Vec::new();
+        match recolor {
+            Some(Recolor::Grayscale) => parts.push("grayscale(1)".into()),
+            Some(Recolor::Sepia) => parts.push("sepia(1)".into()),
+            Some(Recolor::BlackWhite) => parts.push("grayscale(1) contrast(8)".into()),
+            Some(Recolor::Washout) => parts.push("contrast(0.35) brightness(1.55)".into()),
+            Some(Recolor::Invert) => parts.push("invert(1)".into()),
+            None => {}
+        }
+        let (b, c, s) = (f(*brightness), f(*contrast), f(*saturation));
+        if b != 0.0 {
+            parts.push(format!("brightness({})", n(1.0 + b)));
+        }
+        if c != 0.0 {
+            parts.push(format!("contrast({})", n(1.0 + c)));
+        }
+        if s != 0.0 {
+            // 채도는 위쪽을 더 넓게: +1 이면 3배
+            parts.push(format!("saturate({})", n(if s > 0.0 { 1.0 + 2.0 * s } else { 1.0 + s })));
+        }
+        if hue.is_finite() && hue.rem_euclid(360.0) != 0.0 {
+            parts.push(format!("hue-rotate({}deg)", n(hue.rem_euclid(360.0))));
+        }
+        (!parts.is_empty()).then(|| parts.join(" "))
+    }
 }
 
 /// 상시 배경 효과 (runtime/effects).
