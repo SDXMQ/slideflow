@@ -857,7 +857,12 @@ fn set_content_replaces_table_and_rejects_kind_change() {
     assert!(
         ed.apply(Command::SetContent {
             element_id: id.clone(),
-            content: Content::Shape { shape: ShapeKind::Rect }
+            content: Content::Shape {
+                shape: ShapeKind::Rect,
+                adjust: vec![],
+                flip_h: false,
+                flip_v: false,
+            }
         })
         .is_err()
     );

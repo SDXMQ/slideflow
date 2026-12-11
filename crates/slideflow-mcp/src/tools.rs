@@ -562,7 +562,7 @@ fn element_summary(el: &Element) -> Value {
             let short: String = text.chars().take(120).collect();
             o["text"] = json!(if short.len() < text.len() { format!("{short}…") } else { short });
         }
-        Content::Shape { shape } => o["shape"] = to_value(shape),
+        Content::Shape { shape, .. } => o["shape"] = to_value(shape),
         Content::Image { alt, .. } if !alt.is_empty() => o["alt"] = json!(alt),
         _ => {}
     }

@@ -85,6 +85,8 @@ pub fn run() {
             fonts::list_system_fonts,
             fonts::import_font,
             commands::render_show_deck,
+            commands::shape_geom,
+            commands::shape_catalog,
             session::autosave,
             session::recovery_info,
             session::restore_recovery,

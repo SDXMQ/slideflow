@@ -284,13 +284,6 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
     let mut css = frame_css(&el.frame);
     let mut fx_attrs = String::new();
     style_css(&mut css, &el.style, &el.content);
-    let shape_d = match &el.content {
-        Content::Shape { shape } => shape_path(*shape, el.frame.w, el.frame.h),
-        _ => None,
-    };
-    if let Some(d) = &shape_d {
-        let _ = write!(css, "clip-path:path('{d}');");
-    }
     for fx in &el.effects {
         match fx {
             Effect::Glass { tint, blur } => {
@@ -389,7 +382,11 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
     out.push('>');
     match &el.content {
         Content::Text(t) => render_text(out, t),
-        Content::Shape { shape } => render_shape_extra(out, *shape, &el.style, &el.frame, shape_d.as_deref()),
+        Content::Shape { shape, adjust, .. } => {
+            if !super::shapes::css_drawn(*shape, adjust) {
+                super::shapes::render_svg(out, el);
+            }
+        }
         Content::Icon {
             nodes,
             color: c,
@@ -543,177 +540,6 @@ fn render_run(out: &mut String, r: &Run) {
     }
 }
 
-/// 도형 윤곽 (단위 좌표 0~1). 숫자는 x, y 순으로 번갈아 나온다 (H/V 명령 쓰지 않음).
-fn shape_unit_path(kind: ShapeKind) -> Option<String> {
-    let poly = |pts: &[(f32, f32)]| {
-        let mut d = String::new();
-        for (i, (x, y)) in pts.iter().enumerate() {
-            let _ = write!(d, "{}{} {} ", if i == 0 { "M" } else { "L" }, x, y);
-        }
-        d.push('Z');
-        d
-    };
-    Some(match kind {
-        ShapeKind::Rect | ShapeKind::Ellipse | ShapeKind::RoundRect | ShapeKind::Line => return None,
-        ShapeKind::Triangle => poly(&[(0.5, 0.0), (1.0, 1.0), (0.0, 1.0)]),
-        ShapeKind::RightTriangle => poly(&[(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
-        ShapeKind::Diamond => poly(&[(0.5, 0.0), (1.0, 0.5), (0.5, 1.0), (0.0, 0.5)]),
-        ShapeKind::Pentagon => poly(&[(0.5, 0.0), (1.0, 0.38), (0.81, 1.0), (0.19, 1.0), (0.0, 0.38)]),
-        ShapeKind::Hexagon => poly(&[(0.25, 0.0), (0.75, 0.0), (1.0, 0.5), (0.75, 1.0), (0.25, 1.0), (0.0, 0.5)]),
-        ShapeKind::Octagon => poly(&[
-            (0.29, 0.0),
-            (0.71, 0.0),
-            (1.0, 0.29),
-            (1.0, 0.71),
-            (0.71, 1.0),
-            (0.29, 1.0),
-            (0.0, 0.71),
-            (0.0, 0.29),
-        ]),
-        ShapeKind::Star5 => {
-            let pts: Vec<(f32, f32)> = (0..10)
-                .map(|i| {
-                    let r = if i % 2 == 0 { 0.5 } else { 0.2 };
-                    let a = (-90.0 + 36.0 * i as f32).to_radians();
-                    // 세로 범위(-0.5 ~ 0.4045)를 0~1 로 맞춘다.
-                    (0.5 + r * a.cos(), (0.5 + r * a.sin()) / 0.9045)
-                })
-                .collect();
-            poly(&pts)
-        }
-        ShapeKind::ArrowRight => poly(&[
-            (0.0, 0.25),
-            (0.6, 0.25),
-            (0.6, 0.0),
-            (1.0, 0.5),
-            (0.6, 1.0),
-            (0.6, 0.75),
-            (0.0, 0.75),
-        ]),
-        ShapeKind::ArrowLeft => poly(&[
-            (1.0, 0.25),
-            (0.4, 0.25),
-            (0.4, 0.0),
-            (0.0, 0.5),
-            (0.4, 1.0),
-            (0.4, 0.75),
-            (1.0, 0.75),
-        ]),
-        ShapeKind::ArrowUp => poly(&[
-            (0.25, 1.0),
-            (0.25, 0.4),
-            (0.0, 0.4),
-            (0.5, 0.0),
-            (1.0, 0.4),
-            (0.75, 0.4),
-            (0.75, 1.0),
-        ]),
-        ShapeKind::ArrowDown => poly(&[
-            (0.25, 0.0),
-            (0.25, 0.6),
-            (0.0, 0.6),
-            (0.5, 1.0),
-            (1.0, 0.6),
-            (0.75, 0.6),
-            (0.75, 0.0),
-        ]),
-        ShapeKind::Chevron => poly(&[(0.0, 0.0), (0.75, 0.0), (1.0, 0.5), (0.75, 1.0), (0.0, 1.0), (0.25, 0.5)]),
-        ShapeKind::Parallelogram => poly(&[(0.25, 0.0), (1.0, 0.0), (0.75, 1.0), (0.0, 1.0)]),
-        ShapeKind::Trapezoid => poly(&[(0.2, 0.0), (0.8, 0.0), (1.0, 1.0), (0.0, 1.0)]),
-        ShapeKind::Plus => poly(&[
-            (0.35, 0.0),
-            (0.65, 0.0),
-            (0.65, 0.35),
-            (1.0, 0.35),
-            (1.0, 0.65),
-            (0.65, 0.65),
-            (0.65, 1.0),
-            (0.35, 1.0),
-            (0.35, 0.65),
-            (0.0, 0.65),
-            (0.0, 0.35),
-            (0.35, 0.35),
-        ]),
-        ShapeKind::Heart => "M0.5 0.22 C0.5 0.1 0.38 0 0.24 0 C0.1 0 0 0.12 0 0.28 C0 0.55 0.3 0.75 0.5 1 \
-                             C0.7 0.75 1 0.55 1 0.28 C1 0.12 0.9 0 0.76 0 C0.62 0 0.5 0.1 0.5 0.22 Z"
-            .into(),
-        ShapeKind::SpeechBubble => "M0.08 0 L0.92 0 Q1 0 1 0.1 L1 0.7 Q1 0.8 0.92 0.8 L0.42 0.8 L0.2 1 L0.26 0.8 \
-                                    L0.08 0.8 Q0 0.8 0 0.7 L0 0.1 Q0 0 0.08 0 Z"
-            .into(),
-    })
-}
-
-/// 도형 윤곽을 요소 크기(px)로 스케일한 SVG path 데이터. 사각형·타원·둥근 사각형·선은 None (CSS로 그림).
-fn shape_path(kind: ShapeKind, w: f32, h: f32) -> Option<String> {
-    let unit = shape_unit_path(kind)?;
-    let mut out = String::with_capacity(unit.len() * 2);
-    let mut is_x = true;
-    for tok in unit.split_whitespace() {
-        let (cmd, rest) = match tok.chars().next() {
-            Some(c) if c.is_ascii_alphabetic() => (Some(c), &tok[1..]),
-            _ => (None, tok),
-        };
-        if let Some(c) = cmd {
-            if !out.is_empty() {
-                out.push(' ');
-            }
-            out.push(c);
-            is_x = true;
-        } else {
-            out.push(' ');
-        }
-        if let Ok(v) = rest.parse::<f32>() {
-            out.push_str(&num(v * if is_x { w } else { h }));
-            is_x = !is_x;
-        }
-    }
-    Some(out)
-}
-
-/// 도형 안쪽 추가 마크업: 윤곽선(SVG)과 선 도형.
-fn render_shape_extra(out: &mut String, kind: ShapeKind, st: &Style, f: &Frame, d: Option<&str>) {
-    let dash = |b: &Border| match b.style {
-        BorderStyle::Solid => String::new(),
-        BorderStyle::Dashed => format!(" stroke-dasharray=\"{0} {0}\"", num(b.width * 3.0)),
-        BorderStyle::Dotted => format!(" stroke-dasharray=\"{0} {0}\"", num(b.width)),
-    };
-    let svg_open = |out: &mut String| {
-        let _ = write!(
-            out,
-            "<svg class=\"sf-shape-svg\" viewBox=\"0 0 {} {}\" preserveAspectRatio=\"none\" style=\"position:absolute;inset:0;width:100%;height:100%;overflow:visible\">",
-            num(f.w),
-            num(f.h)
-        );
-    };
-    if kind == ShapeKind::Line {
-        let (c, width, extra) = match (&st.border, &st.fill) {
-            (Some(b), _) => (color(&b.color), b.width.max(1.0), dash(b)),
-            (None, Fill::Solid { color: c }) => (color(c), 4.0, String::new()),
-            _ => ("#111827".to_string(), 4.0, String::new()),
-        };
-        svg_open(out);
-        let _ = write!(
-            out,
-            "<line x1=\"0\" y1=\"{0}\" x2=\"{1}\" y2=\"{0}\" stroke=\"{c}\" stroke-width=\"{2}\" stroke-linecap=\"round\"{extra}/></svg>",
-            num(f.h / 2.0),
-            num(f.w),
-            num(width)
-        );
-        return;
-    }
-    if let (Some(d), Some(b)) = (d, &st.border) {
-        // clip-path 가 바깥 절반을 자르므로 두 배 굵기로 그린다.
-        svg_open(out);
-        let _ = write!(
-            out,
-            "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\"{}/></svg>",
-            color(&b.color),
-            num(b.width * 2.0),
-            dash(b)
-        );
-    }
-}
-
 /// 아이콘 SVG 에 허용하는 태그와 속성.
 const ICON_TAGS: [&str; 7] = ["path", "circle", "ellipse", "line", "polyline", "polygon", "rect"];
 const ICON_ATTRS: [&str; 15] = [
@@ -782,55 +608,68 @@ fn frame_css(f: &Frame) -> String {
 }
 
 fn style_css(css: &mut String, st: &Style, content: &Content) {
-    match &st.fill {
-        _ if matches!(content, Content::Shape { shape: ShapeKind::Line }) => {}
-        Fill::None => {}
-        Fill::Solid { color: c } => {
-            let _ = write!(css, "background:{};", color(c));
+    // SVG 로 그리는 도형: 채우기·테두리·그림자는 SVG 쪽 (그림자는 drop-shadow)
+    let svg_shape = matches!(content, Content::Shape { shape, adjust, .. } if !super::shapes::css_drawn(*shape, adjust));
+    if !svg_shape {
+        match &st.fill {
+            Fill::None => {}
+            Fill::Solid { color: c } => {
+                let _ = write!(css, "background:{};", color(c));
+            }
+            Fill::LinearGradient { angle, stops } => {
+                let _ = write!(css, "background:{};", linear_gradient(*angle, stops));
+            }
         }
-        Fill::LinearGradient { angle, stops } => {
-            let _ = write!(css, "background:{};", linear_gradient(*angle, stops));
+        if let Some(b) = st.border.as_ref() {
+            let style = match b.style {
+                BorderStyle::Solid => "solid",
+                BorderStyle::Dashed => "dashed",
+                BorderStyle::Dotted => "dotted",
+            };
+            let _ = write!(css, "border:{}px {style} {};", num(b.width), color(&b.color));
+        }
+        if matches!(
+            content,
+            Content::Shape {
+                shape: ShapeKind::Ellipse,
+                ..
+            }
+        ) {
+            css.push_str("border-radius:50%;");
+        } else if st.radius > 0.0 {
+            let _ = write!(css, "border-radius:{}px;", num(st.radius));
         }
     }
-    let svg_outline =
-        matches!(content, Content::Shape { shape } if !matches!(shape, ShapeKind::Rect | ShapeKind::Ellipse | ShapeKind::RoundRect));
-    if let Some(b) = st.border.as_ref().filter(|_| !svg_outline) {
-        let style = match b.style {
-            BorderStyle::Solid => "solid",
-            BorderStyle::Dashed => "dashed",
-            BorderStyle::Dotted => "dotted",
-        };
-        let _ = write!(css, "border:{}px {style} {};", num(b.width), color(&b.color));
-    }
-    if matches!(content, Content::Shape { shape: ShapeKind::Ellipse }) {
-        css.push_str("border-radius:50%;");
-    } else if matches!(
-        content,
-        Content::Shape {
-            shape: ShapeKind::RoundRect
-        }
-    ) && st.radius <= 0.0
-    {
-        css.push_str("border-radius:16%/28%;");
-    } else if st.radius > 0.0 {
-        let _ = write!(css, "border-radius:{}px;", num(st.radius));
-    }
+    let mut filters = vec![];
     if let Some(sh) = &st.shadow {
-        let _ = write!(
-            css,
-            "box-shadow:{}px {}px {}px {}px {};",
-            num(sh.x),
-            num(sh.y),
-            num(sh.blur),
-            num(sh.spread),
-            color(&sh.color)
-        );
+        if svg_shape {
+            filters.push(format!(
+                "drop-shadow({}px {}px {}px {})",
+                num(sh.x),
+                num(sh.y),
+                num(sh.blur),
+                color(&sh.color)
+            ));
+        } else {
+            let _ = write!(
+                css,
+                "box-shadow:{}px {}px {}px {}px {};",
+                num(sh.x),
+                num(sh.y),
+                num(sh.blur),
+                num(sh.spread),
+                color(&sh.color)
+            );
+        }
     }
     if st.opacity < 1.0 {
         let _ = write!(css, "opacity:{};", num(st.opacity.clamp(0.0, 1.0)));
     }
     if st.blur > 0.0 {
-        let _ = write!(css, "filter:blur({}px);", num(st.blur));
+        filters.push(format!("blur({}px)", num(st.blur)));
+    }
+    if !filters.is_empty() {
+        let _ = write!(css, "filter:{};", filters.join(" "));
     }
     if st.backdrop_blur > 0.0 {
         let _ = write!(
@@ -1280,42 +1119,81 @@ mod tests {
         render_slide_fragment(doc, &doc.slides[0].id, &NoAssets).unwrap()
     }
 
-    #[test]
-    fn shape_path_scales_to_frame() {
-        assert_eq!(shape_path(ShapeKind::Triangle, 200.0, 100.0).unwrap(), "M100 0 L200 100 L0 100 Z");
-        assert!(shape_path(ShapeKind::Rect, 1.0, 1.0).is_none());
-        assert!(shape_path(ShapeKind::Heart, 100.0, 100.0).unwrap().starts_with("M50 22 C50 10"));
+    fn shape(kind: ShapeKind) -> Content {
+        Content::Shape {
+            shape: kind,
+            adjust: vec![],
+            flip_h: false,
+            flip_v: false,
+        }
     }
 
     #[test]
-    fn polygon_shape_exports_clip_path_and_svg_outline() {
+    fn polygon_shape_exports_svg_fill_and_outline() {
         let style = Style {
             fill: Fill::Solid { color: "#2563eb".into() },
             border: Some(Border {
                 width: 3.0,
                 color: "#000".into(),
-                style: BorderStyle::Solid,
+                style: BorderStyle::Dashed,
             }),
             ..Style::default()
         };
-        let html = slide_html(&doc_with(Content::Shape { shape: ShapeKind::Star5 }, style));
-        assert!(html.contains("clip-path:path("));
+        let html = slide_html(&doc_with(shape(ShapeKind::Star5), style));
         assert!(html.contains("class=\"sf-shape-svg\""));
-        assert!(html.contains("stroke-width=\"6\""));
-        // CSS border 는 쓰지 않는다
-        assert!(!html.contains("border:3px"));
+        assert!(html.contains("fill=\"#2563eb\" stroke=\"#000\" stroke-width=\"3\" stroke-dasharray=\"9 9\""));
+        // CSS 배경·테두리는 쓰지 않는다
+        assert!(!html.contains("border:3px") && !html.contains("background:#2563eb"));
     }
 
     #[test]
-    fn line_shape_draws_svg_line_without_background() {
+    fn rect_and_ellipse_keep_css_drawing() {
         let style = Style {
             fill: Fill::Solid { color: "#ff0000".into() },
             ..Style::default()
         };
-        let html = slide_html(&doc_with(Content::Shape { shape: ShapeKind::Line }, style));
-        assert!(html.contains("<line "));
-        assert!(html.contains("stroke=\"#ff0000\""));
+        let html = slide_html(&doc_with(shape(ShapeKind::Ellipse), style));
+        assert!(html.contains("background:#ff0000") && html.contains("border-radius:50%"));
+        assert!(!html.contains("sf-shape-svg"));
+    }
+
+    #[test]
+    fn line_shape_uses_fill_as_stroke_and_flip_mirrors() {
+        let style = Style {
+            fill: Fill::Solid { color: "#ff0000".into() },
+            ..Style::default()
+        };
+        let html = slide_html(&doc_with(shape(ShapeKind::Line), style.clone()));
+        assert!(html.contains("stroke=\"#ff0000\" stroke-width=\"4\""));
         assert!(!html.contains("background:#ff0000"));
+        let flipped = Content::Shape {
+            shape: ShapeKind::LineArrow,
+            adjust: vec![],
+            flip_h: true,
+            flip_v: false,
+        };
+        let html = slide_html(&doc_with(flipped, style));
+        assert!(html.contains("scale(-1 1)"));
+    }
+
+    #[test]
+    fn adjust_roundtrips_and_edit_info_flips_handles() {
+        let c = Content::Shape {
+            shape: ShapeKind::RoundRect,
+            adjust: vec![0.3],
+            flip_h: false,
+            flip_v: true,
+        };
+        let j = serde_json::to_string(&c).unwrap();
+        assert!(j.contains("\"adjust\":[0.3]") && j.contains("\"flipV\":true") && !j.contains("flipH"));
+        assert_eq!(serde_json::from_str::<Content>(&j).unwrap(), c);
+        // 예전 문서 (adjust 없음) 도 읽힌다
+        let old: Content = serde_json::from_str(r#"{"type":"shape","shape":"heart"}"#).unwrap();
+        assert_eq!(old, shape(ShapeKind::Heart));
+        let info = super::super::shapes::edit_info(ShapeKind::RoundRect, &[0.3], false, true, 200.0, 100.0);
+        assert_eq!(info["v"], serde_json::json!([0.3]));
+        // 뒤집으면 핸들도 아래쪽으로
+        assert_eq!(info["h"][0]["a"], serde_json::json!([0.0, 100.0]));
     }
 
     #[test]

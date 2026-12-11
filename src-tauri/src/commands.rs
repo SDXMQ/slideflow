@@ -3,7 +3,7 @@
 use serde::Serialize;
 use slideflow_core::assets::{AssetStore, register_asset};
 use slideflow_core::export::html::{DataUriResolver, RUNTIME_CSS, render_slide_fragment};
-use slideflow_core::model::{Asset, AssetKind};
+use slideflow_core::model::{Asset, AssetKind, ShapeKind};
 use slideflow_core::{Command, Editor, Presentation};
 use tauri::State;
 
@@ -153,4 +153,16 @@ pub fn render_show_deck(state: State<'_, AppState>) -> IpcResult<String> {
         ed.doc(),
         &DataUriResolver(&*assets),
     ))
+}
+
+/// 도형 편집 정보 (윤곽·조절 핸들·조절값). 캔버스의 노란 핸들과 끄는 동안 미리보기에 쓴다.
+#[tauri::command]
+pub fn shape_geom(kind: ShapeKind, adjust: Vec<f32>, flip_h: bool, flip_v: bool, w: f32, h: f32) -> serde_json::Value {
+    slideflow_core::export::shapes::edit_info(kind, &adjust, flip_h, flip_v, w, h)
+}
+
+/// 삽입 갤러리 미리보기 (모든 도형, size×size)
+#[tauri::command]
+pub fn shape_catalog(size: f32) -> serde_json::Value {
+    slideflow_core::export::shapes::catalog(size.clamp(8.0, 200.0))
 }
