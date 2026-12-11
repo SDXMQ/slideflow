@@ -440,6 +440,31 @@
 
   /* ───────────────────────── 컨트롤러 ───────────────────────── */
 
+  /* ── 텍스트 자동 맞춤: 넘치면 글자를 줄인다 (data-autofit="shrink") ── */
+  function fitText(scope) {
+    toArray(scope.querySelectorAll('.sf-el[data-autofit="shrink"] > .sf-text-body')).forEach(function (body) {
+      // 줄인 만큼 넓고 높게 잡은 뒤 scale 로 줄인다 (transform 은 배치에 영향이 없어 재기 쉽다)
+      var set = function (z) {
+        body.style.transform = z === 1 ? '' : 'scale(' + z + ')';
+        body.style.transformOrigin = z === 1 ? '' : '0 0';
+        body.style.width = 100 / z + '%';
+        body.style.height = 100 / z + '%';
+      };
+      set(1);
+      var fits = function () { return body.scrollHeight <= body.clientHeight + 1; };
+      if (fits()) return;
+      var lo = 0.2;
+      var hi = 1;
+      for (var k = 0; k < 8; k++) {
+        var mid = (lo + hi) / 2;
+        set(mid);
+        if (fits()) lo = mid;
+        else hi = mid;
+      }
+      set(lo);
+    });
+  }
+
   function Deck(root, options) {
     var opts = assign(
       {
@@ -479,6 +504,8 @@
     });
     if (!slides.length) slides = toArray(stage.querySelectorAll(':scope > .sf-slide')); // 모두 숨김이면 전부 보여 줌
     var steps = slides.map(buildSteps);
+    fitText(stage);
+    if (global.document.fonts && global.document.fonts.ready) global.document.fonts.ready.then(function () { fitText(stage); });
     var index = -1;
     var stepsDone = 0;
     var running = [];       // 현재 단계의 Animation 객체
@@ -956,6 +983,8 @@
     resolvePreset: resolvePreset,
     transitionKeyframes: transitionKeyframes,
     playSound: playSound,
+    /** 넘치는 텍스트(data-autofit="shrink")를 상자에 맞게 줄인다 */
+    fitText: fitText,
     presets: { entrances: ENTRANCES, emphases: EMPHASES }
   };
   global.SlideFlow = api;

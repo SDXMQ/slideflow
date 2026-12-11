@@ -626,6 +626,19 @@ impl Editor {
         Ok(())
     }
 
+    /// 직전 Undo 단계에 덧붙여 적용한다 (자동 맞춤처럼 방금 바꾼 것에 따라오는 조정).
+    /// Undo 한 번이면 둘 다 되돌아간다. 되돌릴 단계가 없으면 기록 없이 적용한다.
+    pub fn amend(&mut self, cmd: Command) -> Result<()> {
+        let inverse = cmd.apply(&mut self.doc)?;
+        if let Some(last) = self.undo.pop() {
+            self.undo.push(Command::Batch {
+                commands: vec![inverse, last],
+            });
+        }
+        self.revision += 1;
+        Ok(())
+    }
+
     pub fn undo(&mut self) -> bool {
         self.step(true)
     }

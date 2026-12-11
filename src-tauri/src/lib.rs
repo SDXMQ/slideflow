@@ -71,6 +71,7 @@ pub fn run() {
             commands::app_info,
             commands::get_document,
             commands::apply_command,
+            commands::amend_command,
             commands::editor_status,
             commands::undo,
             commands::redo,

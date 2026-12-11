@@ -62,6 +62,14 @@ pub fn apply_command(state: State<'_, AppState>, command: Command) -> IpcResult<
     Ok(EditorStatus::of(&ed))
 }
 
+/// 직전 Undo 단계에 덧붙여 적용 (자동 맞춤 높이 조정 등).
+#[tauri::command]
+pub fn amend_command(state: State<'_, AppState>, command: Command) -> IpcResult<EditorStatus> {
+    let mut ed = editor(&state)?;
+    ed.amend(command).map_err(|e| e.to_string())?;
+    Ok(EditorStatus::of(&ed))
+}
+
 /// 현재 Undo/Redo/저장 상태.
 #[tauri::command]
 pub fn editor_status(state: State<'_, AppState>) -> IpcResult<EditorStatus> {

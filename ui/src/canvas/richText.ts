@@ -1,5 +1,5 @@
 import type { Editor, JSONContent } from "@tiptap/react";
-import type { Paragraph, Run, TextAlign, TextContent } from "../model.ts";
+import { MAX_LIST_LEVEL, type Paragraph, type Run, type TextAlign, type TextContent } from "../model.ts";
 
 /**
  * 코어 텍스트(문단·런)와 Tiptap JSON 사이 변환, 그리고 편집 중인 Tiptap 인스턴스 등록.
@@ -17,6 +17,7 @@ export function runMarks(r: Run): Mark[] {
   if (r.bold) marks.push({ type: "bold" });
   if (r.italic) marks.push({ type: "italic" });
   if (r.underline) marks.push({ type: "underline" });
+  if (r.strike) marks.push({ type: "strike" });
   if (r.link) marks.push({ type: "link", attrs: { href: r.link } });
   const style: Record<string, string> = {};
   if (r.color) style.color = r.color;
@@ -24,9 +25,14 @@ export function runMarks(r: Run): Mark[] {
   if (r.font) style.fontFamily = r.font;
   if (r.weight) style.fontWeight = String(r.weight);
   if (r.letterSpacing) style.letterSpacing = `${r.letterSpacing}em`;
+  if (r.highlight) style.backgroundColor = r.highlight;
+  if (r.script) style.verticalAlign = r.script;
   if (Object.keys(style).length) marks.push({ type: "textStyle", attrs: style });
   return marks;
 }
+
+/** 문단 서식 중 Tiptap 문단 속성으로 들고 다니는 것 (typography.ts) */
+const PARA_NUMS = ["indent", "firstLine", "spaceBefore", "spaceAfter"] as const;
 
 function paragraphNode(p: Paragraph): JSONContent {
   const content: JSONContent[] = [];
@@ -39,24 +45,37 @@ function paragraphNode(p: Paragraph): JSONContent {
   }
   const attrs: Record<string, unknown> = { textAlign: p.align };
   if (p.lineHeight) attrs.lineHeight = String(p.lineHeight);
+  for (const k of PARA_NUMS) if (p[k] !== undefined) attrs[k] = p[k];
   return { type: "paragraph", attrs, ...(content.length ? { content } : {}) };
 }
 
 export function toDoc(t: TextContent): JSONContent {
   const content: JSONContent[] = [];
-  let list: JSONContent | null = null;
+  // 열린 목록들 (바깥부터). 수준 n 의 목록은 수준 n-1 목록의 마지막 항목 안에 있다 (코어 render_text 와 같은 규칙)
+  const open: JSONContent[] = [];
   for (const p of t.paragraphs) {
     if (!p.list) {
-      list = null;
+      open.length = 0;
       content.push(paragraphNode(p));
       continue;
     }
     const type = p.list === "bullet" ? "bulletList" : "orderedList";
-    if (!list || list.type !== type) {
-      list = { type, content: [] };
-      content.push(list);
+    const depth = Math.min(Math.min(p.level ?? 0, MAX_LIST_LEVEL) + 1, open.length + 1);
+    open.length = Math.min(open.length, depth);
+    if (open.length === depth && open[depth - 1].type !== type) open.length = depth - 1;
+    if (open.length < depth) {
+      const list: JSONContent = { type, content: [] };
+      if (type === "orderedList" && p.start && p.start !== 1) list.attrs = { start: p.start };
+      if (open.length === 0) content.push(list);
+      else {
+        const parent = open[open.length - 1].content!;
+        parent[parent.length - 1].content!.push(list);
+      }
+      open.push(list);
     }
-    list.content!.push({ type: "listItem", content: [paragraphNode(p)] });
+    // markerSize: 기호 크기를 첫 글자 크기에 맞추는 표시용 값 (코어 paragraph_css 와 같게, 되읽지 않는다)
+    const attrs = { ...(p.marker && { marker: p.marker }), ...(p.runs[0]?.size && { markerSize: p.runs[0].size }) };
+    open[depth - 1].content!.push({ type: "listItem", ...(Object.keys(attrs).length ? { attrs } : {}), content: [paragraphNode(p)] });
   }
   if (!content.length) content.push({ type: "paragraph" });
   return { type: "doc", content };
@@ -70,6 +89,7 @@ export function marksRun(marks: Mark[] | undefined, text: string): Run {
     if (m.type === "bold") r.bold = true;
     else if (m.type === "italic") r.italic = true;
     else if (m.type === "underline") r.underline = true;
+    else if (m.type === "strike") r.strike = true;
     else if (m.type === "link" && typeof m.attrs?.href === "string") r.link = m.attrs.href;
     else if (m.type === "textStyle") {
       const a = m.attrs ?? {};
@@ -81,6 +101,8 @@ export function marksRun(marks: Mark[] | undefined, text: string): Run {
       if (weight >= 100 && weight <= 900) r.weight = weight;
       const ls = typeof a.letterSpacing === "string" && a.letterSpacing.endsWith("em") ? parseFloat(a.letterSpacing) : NaN;
       if (Number.isFinite(ls) && ls !== 0) r.letterSpacing = ls;
+      if (typeof a.backgroundColor === "string" && a.backgroundColor) r.highlight = a.backgroundColor;
+      if (a.verticalAlign === "super" || a.verticalAlign === "sub") r.script = a.verticalAlign;
     }
   }
   return r;
@@ -90,6 +112,9 @@ const sameStyle = (a: Run, b: Run) =>
   !!a.bold === !!b.bold &&
   !!a.italic === !!b.italic &&
   !!a.underline === !!b.underline &&
+  !!a.strike === !!b.strike &&
+  a.script === b.script &&
+  a.highlight === b.highlight &&
   a.color === b.color &&
   a.size === b.size &&
   a.font === b.font &&
@@ -97,7 +122,15 @@ const sameStyle = (a: Run, b: Run) =>
   a.weight === b.weight &&
   a.letterSpacing === b.letterSpacing;
 
-function toParagraph(node: JSONContent, list: Paragraph["list"], fallback: Run): Paragraph {
+/** 목록 문단의 목록 정보 */
+interface ListInfo {
+  list: NonNullable<Paragraph["list"]>;
+  level: number;
+  marker?: string;
+  start?: number;
+}
+
+function toParagraph(node: JSONContent, li: ListInfo | undefined, fallback: Run): Paragraph {
   const runs: Run[] = [];
   for (const c of node.content ?? []) {
     const r = c.type === "hardBreak" ? marksRun(c.marks as Mark[], "\n") : c.type === "text" ? marksRun(c.marks as Mark[], c.text ?? "") : null;
@@ -110,22 +143,40 @@ function toParagraph(node: JSONContent, list: Paragraph["list"], fallback: Run):
   if (!runs.length) runs.push({ ...fallback, text: "" });
   const align = node.attrs?.textAlign as TextAlign;
   const lh = parseFloat(String(node.attrs?.lineHeight ?? ""));
-  return {
+  const p: Paragraph = {
     runs,
     align: ALIGNS.includes(align) ? align : "left",
-    ...(list ? { list } : {}),
+    ...(li ? { list: li.list } : {}),
     ...(lh > 0 ? { lineHeight: lh } : {}),
   };
+  if (li?.level) p.level = li.level;
+  if (li?.marker) p.marker = li.marker;
+  if (li?.start !== undefined && li.start !== 1) p.start = li.start;
+  for (const k of PARA_NUMS) {
+    const v = node.attrs?.[k];
+    if (typeof v === "number" && Number.isFinite(v)) p[k] = v;
+  }
+  return p;
 }
 
 export function fromDoc(doc: JSONContent, verticalAlign: TextContent["verticalAlign"], fallback: Run): TextContent {
   const paragraphs: Paragraph[] = [];
-  const walk = (nodes: JSONContent[] | undefined, list: Paragraph["list"]) => {
+  // level: 지금 목록 깊이 (바깥 목록 = 0). start 는 목록의 첫 문단에만 붙인다.
+  const walk = (nodes: JSONContent[] | undefined, li: ListInfo | undefined) => {
     for (const n of nodes ?? []) {
-      if (n.type === "paragraph") paragraphs.push(toParagraph(n, list, fallback));
-      else if (n.type === "bulletList") walk(n.content, "bullet");
-      else if (n.type === "orderedList") walk(n.content, "ordered");
-      else if (n.type === "listItem") walk(n.content, list);
+      if (n.type === "paragraph") {
+        paragraphs.push(toParagraph(n, li, fallback));
+        if (li) li = { ...li, start: undefined };
+      } else if (n.type === "bulletList" || n.type === "orderedList") {
+        const level = li ? Math.min(li.level + 1, MAX_LIST_LEVEL) : 0;
+        const start = n.type === "orderedList" ? Number(n.attrs?.start ?? 1) : undefined;
+        let first: number | undefined = start;
+        for (const item of n.content ?? []) {
+          const marker = typeof item.attrs?.marker === "string" && item.attrs.marker ? item.attrs.marker : undefined;
+          walk(item.content, { list: n.type === "bulletList" ? "bullet" : "ordered", level, marker, start: first });
+          first = undefined;
+        }
+      }
     }
   };
   walk(doc.content, undefined);
@@ -157,7 +208,7 @@ export function updateActiveRuns(fn: (r: Run) => void): boolean {
   const sel = state.selection;
   const from = sel.empty ? 0 : sel.from;
   const to = sel.empty ? state.doc.content.size : sel.to;
-  const managed = ["bold", "italic", "underline", "link", "textStyle"].map((n) => state.schema.marks[n]).filter(Boolean);
+  const managed = ["bold", "italic", "underline", "strike", "link", "textStyle"].map((n) => state.schema.marks[n]).filter(Boolean);
   const tr = state.tr;
   state.doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isText) return;

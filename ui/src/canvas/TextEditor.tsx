@@ -26,7 +26,13 @@ export function TextEditor({ element }: { element: Element }) {
   // 빈 문단에 쓸 서식: 원래 첫 런의 서식
   const fallback: Run = { ...(content.paragraphs[0]?.runs[0] ?? { text: "" }), text: "" };
   // 비교 기준도 같은 변환을 거친 모양으로 (키 순서·빈 문단 차이로 헛커밋하지 않게)
-  const originalJson = useRef(JSON.stringify(fromDoc(toDoc(content), content.verticalAlign, fallback)));
+  // 문단 밖 상자 설정(여백·자동 맞춤)은 Tiptap 이 모르니 따로 들고 있다가 붙인다
+  const extrasRef = useRef<Pick<TextContent, "inset" | "autofit">>({ inset: content.inset, autofit: content.autofit });
+  const withExtras = (t: TextContent): TextContent => {
+    const { inset, autofit } = extrasRef.current;
+    return { ...t, ...(inset && { inset }), ...(autofit && { autofit }) };
+  };
+  const originalJson = useRef(JSON.stringify(withExtras(fromDoc(toDoc(content), content.verticalAlign, fallback))));
   /** 마지막으로 바뀐 Tiptap 문서 (언마운트 때 인스턴스가 먼저 정리돼도 커밋할 수 있게) */
   const latest = useRef<JSONContent | null>(null);
 
@@ -37,7 +43,6 @@ export function TextEditor({ element }: { element: Element }) {
         blockquote: false,
         codeBlock: false,
         code: false,
-        strike: false,
         horizontalRule: false,
         trailingNode: false,
         dropcursor: false,
@@ -58,7 +63,7 @@ export function TextEditor({ element }: { element: Element }) {
     editorProps: { attributes: { class: "rt-editor sf-text-body", spellcheck: "false" } },
   });
 
-  const current = (): TextContent => fromDoc(tiptap.getJSON(), vAlignRef.current, fallback);
+  const current = (): TextContent => withExtras(fromDoc(tiptap.getJSON(), vAlignRef.current, fallback));
 
   // 리본이 선택 영역에 서식을 적용할 수 있게 등록
   useEffect(() => {
@@ -68,6 +73,7 @@ export function TextEditor({ element }: { element: Element }) {
       replace: (t) => {
         const { from, to } = tiptap.state.selection;
         vAlignRef.current = t.verticalAlign;
+        extrasRef.current = { inset: t.inset, autofit: t.autofit };
         setVAlign(t.verticalAlign);
         tiptap.commands.setContent(toDoc(t));
         latest.current = tiptap.getJSON();
@@ -85,7 +91,7 @@ export function TextEditor({ element }: { element: Element }) {
   // 바뀌었으면 1회 커밋. 끝날 때(언마운트)와, 저장·쇼 시작·닫기 전(flushPendingEdits)에 부른다.
   const commit = () => {
     if (!latest.current) return;
-    const next = fromDoc(latest.current, vAlignRef.current, fallback);
+    const next = withExtras(fromDoc(latest.current, vAlignRef.current, fallback));
     const json = JSON.stringify(next);
     if (json === originalJson.current) return;
     originalJson.current = json;
@@ -131,7 +137,9 @@ export function TextEditor({ element }: { element: Element }) {
     left: f.x,
     top: f.y,
     width: f.w,
-    height: f.h,
+    // 상자를 글에 맞춤: 편집하면서 바로 늘고 줄게 (끝나면 캔버스가 frame 높이를 맞춘다)
+    height: content.autofit === "resize" ? "auto" : f.h,
+    ...(content.inset && { padding: `${content.inset.top}px ${content.inset.right}px ${content.inset.bottom}px ${content.inset.left}px` }),
     transform: f.rotation ? `rotate(${f.rotation}deg)` : undefined,
     justifyContent: vAlign === "top" ? "flex-start" : vAlign === "bottom" ? "flex-end" : "center",
   };

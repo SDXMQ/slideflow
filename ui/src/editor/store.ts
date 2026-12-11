@@ -63,6 +63,8 @@ export interface EditorActions {
   whenIdle: () => Promise<void>;
   /** 커맨드 1회 커밋(= Undo 1단계) 후 refresh. 실패 시 error 표시 후 false */
   apply: (cmd: Command) => Promise<boolean>;
+  /** 직전 Undo 단계에 덧붙여 적용 (자동 맞춤처럼 따라오는 조정) */
+  amend: (cmd: Command) => Promise<boolean>;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
 
@@ -123,6 +125,21 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
           let ok = true;
           try {
             await api.applyCommand(cmd);
+          } catch (e) {
+            set({ error: String(e) });
+            ok = false;
+          }
+          await loadState();
+          return ok;
+        })
+      : Promise.resolve(false),
+
+  amend: (cmd) =>
+    hasBackend
+      ? enqueue(async () => {
+          let ok = true;
+          try {
+            await api.amendCommand(cmd);
           } catch (e) {
             set({ error: String(e) });
             ok = false;

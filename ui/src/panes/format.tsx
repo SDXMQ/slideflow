@@ -9,6 +9,7 @@ import { ColorField } from "./background.tsx";
 import { cssRules, joinColor, splitColor } from "./css.ts";
 import { CSS_SHAPES } from "../shapes/catalog.ts";
 import { ShapeSection } from "../shapes/ShapeSection.tsx";
+import { TextBoxSection } from "./TextBoxSection.tsx";
 import type { PaneDef } from "./registry.ts";
 
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -240,6 +241,7 @@ function FormatPane() {
       </fieldset>
 
       <ShapeSection els={els} />
+      <TextBoxSection els={els} />
 
       <fieldset className="bg-kinds">
         <legend>모양</legend>

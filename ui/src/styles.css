@@ -573,6 +573,8 @@ button {
   position: absolute;
   left: 0;
   top: 0;
+  /* .thumb 의 line-height: 0 이 슬라이드 글에 물려 줄이 겹치지 않게 */
+  line-height: normal;
   transform-origin: 0 0;
 }
 .thumb-add {
@@ -3344,4 +3346,57 @@ body.format-painter .canvas-viewport {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* ---------- 단락 대화 상자 · 목록 메뉴 · 텍스트 상자 칸 ---------- */
+.pg-dialog {
+  width: 400px;
+}
+.pg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.pg-row > span {
+  width: 72px;
+  flex: none;
+}
+.pg-row select,
+.pg-row input {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 4px;
+  font: inherit;
+}
+.pg-row input[type="number"] {
+  width: 84px;
+}
+.pg-row em {
+  font-style: normal;
+  color: var(--muted, #6b7280);
+}
+.pg-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.pg-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.pg-start input {
+  width: 64px;
+  height: 26px;
+}
+.tb-radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: 13px;
 }

@@ -174,7 +174,7 @@ export const updateSelectedRuns = async (fn: (r: Run) => void) => {
 };
 
 /** 선택 텍스트의 굵게/기울임/밑줄 토글 (모두 켜져 있으면 끄고, 아니면 켠다) */
-export async function toggleRunMark(key: "bold" | "italic" | "underline") {
+export async function toggleRunMark(key: "bold" | "italic" | "underline" | "strike") {
   const rt = activeRichText();
   if (rt) {
     rt.editor.chain().focus().toggleMark(key).run();

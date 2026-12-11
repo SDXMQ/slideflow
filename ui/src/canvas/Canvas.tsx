@@ -21,6 +21,7 @@ import { recordMoves, useAnimRec } from "../animation/record.ts";
 import { TextEditor } from "./TextEditor.tsx";
 import { startTableEditAt } from "./layers/table.tsx";
 import { openObjectPane } from "../editor/objects.ts";
+import { SlideFlow } from "../slideshow/runtime.ts";
 
 const PAD = 40;
 const SNAP_PX = 6;
@@ -118,6 +119,34 @@ export function Canvas() {
       el.style.transform = f.rotation ? `rotate(${f.rotation}deg)` : "";
     }
   }, [preview]);
+
+  // 텍스트 자동 맞춤: 넘치면 글자 줄이기(shrink), 상자 높이를 글에 맞추기(resize → 직전 Undo 단계에 덧붙여 frame 수정)
+  const amendedRef = useRef("");
+  useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root) return;
+    const run = () => {
+      if (contentRef.current !== root) return;
+      SlideFlow.fitText(root);
+      const s = editor();
+      const els = s.doc?.slides.find((x) => x.id === s.currentSlideId)?.elements ?? [];
+      const frames: [Id, Frame][] = [];
+      for (const node of root.querySelectorAll<HTMLElement>('.sf-el[data-autofit="resize"]')) {
+        const id = node.dataset.elId;
+        const body = node.querySelector<HTMLElement>(":scope > .sf-text-body");
+        const el = els.find((e) => e.id === id);
+        if (!id || !body || !el || id === s.editingTextId) continue;
+        const h = Math.ceil(body.offsetHeight + node.offsetHeight - node.clientHeight);
+        if (h > 0 && Math.abs(h - el.frame.h) > 1) frames.push([id, { ...el.frame, h }]);
+      }
+      const key = JSON.stringify(frames);
+      if (!frames.length || key === amendedRef.current) return;
+      amendedRef.current = key;
+      void s.amend({ type: "setFrames", frames });
+    };
+    run();
+    void document.fonts?.ready.then(run);
+  }, [slideHtml, editingTextId]);
 
   // 편집 중인 텍스트 요소는 렌더본을 숨긴다
   useLayoutEffect(() => {

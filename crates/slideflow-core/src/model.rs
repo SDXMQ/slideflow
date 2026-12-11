@@ -1194,6 +1194,45 @@ pub struct TextContent {
     pub paragraphs: Vec<Paragraph>,
     #[serde(default)]
     pub vertical_align: VerticalAlign,
+    /// 텍스트 상자 안쪽 여백 (px). None 이면 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inset: Option<Insets>,
+    /// 넘칠 때 처리 (자동 맞춤).
+    #[serde(default, skip_serializing_if = "AutoFit::is_none")]
+    pub autofit: AutoFit,
+}
+
+/// 안쪽 여백 (px).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Insets {
+    #[serde(default)]
+    pub left: f32,
+    #[serde(default)]
+    pub top: f32,
+    #[serde(default)]
+    pub right: f32,
+    #[serde(default)]
+    pub bottom: f32,
+}
+
+/// 텍스트 자동 맞춤.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AutoFit {
+    /// 넘쳐도 그대로
+    #[default]
+    None,
+    /// 넘치면 글자를 줄여 상자에 맞춤
+    Shrink,
+    /// 상자 높이를 글에 맞춤
+    Resize,
+}
+
+impl AutoFit {
+    pub fn is_none(&self) -> bool {
+        *self == AutoFit::None
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1216,7 +1255,35 @@ pub struct Paragraph {
     /// 줄 간격 (글자 크기의 배수, 예: 1.5). None 이면 기본값.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line_height: Option<f32>,
+    /// 목록 수준 (0 = 맨 바깥). 목록 문단에서만 쓴다.
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub level: u8,
+    /// 목록 표시: 글머리 기호는 글자 하나(예: "■"), 번호는 형식 이름(decimal, lowerAlpha, upperAlpha, lowerRoman, upperRoman, hangul, hangulConsonant).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marker: Option<String>,
+    /// 번호 목록 시작 번호 (이 문단이 새 목록을 열 때).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<u32>,
+    /// 텍스트 앞 들여쓰기 (px)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub indent: Option<f32>,
+    /// 첫 줄 들여쓰기 (px). 음수면 내어쓰기.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_line: Option<f32>,
+    /// 단락 앞 간격 (px). None 이면 기본값.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space_before: Option<f32>,
+    /// 단락 뒤 간격 (px). None 이면 기본값.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space_after: Option<f32>,
 }
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+/// 목록 수준 최댓값 (0~8, 9 단계).
+pub const MAX_LIST_LEVEL: u8 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1260,6 +1327,22 @@ pub struct Run {
     /// 자간 (em, 예: 0.05 = 글자 크기의 5%). 음수면 좁게.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub letter_spacing: Option<f32>,
+    /// 취소선
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike: bool,
+    /// 위/아래 첨자
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script: Option<Script>,
+    /// 텍스트 강조 색 (형광펜)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<Color>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Script {
+    Super,
+    Sub,
 }
 
 impl Run {

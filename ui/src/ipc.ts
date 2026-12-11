@@ -15,6 +15,7 @@ export const hasBackend = isTauri();
 export const api = {
   getDocument: () => invoke<Presentation>("get_document"),
   applyCommand: (command: Command) => invoke<EditorStatus>("apply_command", { command }),
+  amendCommand: (command: Command) => invoke<EditorStatus>("amend_command", { command }),
   undo: () => invoke<EditorStatus>("undo"),
   redo: () => invoke<EditorStatus>("redo"),
   status: () => invoke<EditorStatus>("editor_status"),

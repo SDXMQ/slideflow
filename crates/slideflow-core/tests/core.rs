@@ -1049,3 +1049,33 @@ fn anchor_and_fill_export_and_undo() {
     assert_eq!(ed.doc().slides[0].elements[0].anchor, None);
     assert_eq!(ed.doc().show.fit, StageFit::Letterbox);
 }
+
+#[test]
+fn amend_joins_previous_undo_step() {
+    let mut doc = Presentation::new("t");
+    let sid = doc.slides[0].id.clone();
+    let mut el = text_el("x");
+    el.id = "a".into();
+    doc.slide_mut(&sid).unwrap().elements.push(el);
+    let mut ed = Editor::new(doc);
+    let frame = |ed: &Editor| ed.doc().slides[0].elements[0].frame;
+    let before = frame(&ed);
+    let mut moved = before;
+    moved.x += 10.0;
+    ed.apply(Command::SetFrames {
+        frames: vec![("a".into(), moved)],
+    })
+    .unwrap();
+    let mut taller = moved;
+    taller.h += 50.0;
+    ed.amend(Command::SetFrames {
+        frames: vec![("a".into(), taller)],
+    })
+    .unwrap();
+    assert_eq!(frame(&ed), taller);
+    assert!(ed.undo());
+    assert_eq!(frame(&ed), before);
+    assert!(!ed.can_undo());
+    assert!(ed.redo());
+    assert_eq!(frame(&ed), taller);
+}

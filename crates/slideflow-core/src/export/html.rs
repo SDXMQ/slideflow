@@ -333,6 +333,13 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         esc_attr(&css)
     );
     out.push_str(&fx_attrs);
+    if let Content::Text(t) = &el.content {
+        match t.autofit {
+            AutoFit::None => {}
+            AutoFit::Shrink => out.push_str(" data-autofit=\"shrink\""),
+            AutoFit::Resize => out.push_str(" data-autofit=\"resize\""),
+        }
+    }
     push_interactions(out, el);
     // data-anim* 단일 속성 = 요소에서 가장 먼저 재생되는 애니메이션 (하위 호환).
     // 2개 이상이면 data-anims 에 전체 목록(JSON)을 더 넣고, 런타임은 그쪽을 우선한다.
@@ -457,24 +464,51 @@ fn render_text(out: &mut String, t: &TextContent) {
     };
     let _ = write!(
         out,
-        "<div class=\"sf-text-body\" style=\"display:flex;flex-direction:column;justify-content:{justify};width:100%;height:100%\">"
+        "<div class=\"sf-text-body\" style=\"display:flex;flex-direction:column;justify-content:{justify};width:100%;height:100%"
     );
-    let mut open_list: Option<ListKind> = None;
+    if let Some(i) = &t.inset {
+        let px = |v: f32| num(if v.is_finite() { v.clamp(0.0, 2000.0) } else { 0.0 });
+        let _ = write!(
+            out,
+            ";box-sizing:border-box;padding:{}px {}px {}px {}px",
+            px(i.top),
+            px(i.right),
+            px(i.bottom),
+            px(i.left)
+        );
+    }
+    out.push_str("\">");
+    // 열린 목록들 (바깥부터). 각 목록의 마지막 <li> 는 아직 닫지 않았다 (안쪽 목록이 그 안에 들어간다).
+    let mut open: Vec<ListKind> = vec![];
     for p in &t.paragraphs {
-        if open_list != p.list {
-            close_list(out, open_list);
-            match p.list {
-                Some(ListKind::Bullet) => out.push_str("<ul>"),
-                Some(ListKind::Ordered) => out.push_str("<ol>"),
-                None => {}
+        match p.list {
+            Some(kind) => {
+                let depth = (p.level.min(MAX_LIST_LEVEL) as usize + 1).min(open.len() + 1);
+                while open.len() > depth {
+                    close_list(out, open.pop());
+                }
+                if open.len() == depth {
+                    if open[depth - 1] == kind {
+                        out.push_str("</li>");
+                    } else {
+                        close_list(out, open.pop());
+                    }
+                }
+                if open.len() < depth {
+                    open_list(out, kind, p.start);
+                    open.push(kind);
+                }
+                out.push_str("<li");
             }
-            open_list = p.list;
+            None => {
+                while let Some(k) = open.pop() {
+                    close_list(out, Some(k));
+                }
+                out.push_str("<p");
+            }
         }
-        let tag = if p.list.is_some() { "li" } else { "p" };
-        let _ = write!(out, "<{tag} style=\"text-align:{}", align_css(p.align));
-        if let Some(lh) = p.line_height.filter(|v| v.is_finite() && *v > 0.0) {
-            let _ = write!(out, ";line-height:{}", num(lh.clamp(0.5, 5.0)));
-        }
+        let _ = write!(out, " style=\"text-align:{}", align_css(p.align));
+        paragraph_css(out, p);
         out.push_str("\">");
         if p.runs.iter().all(|r| r.text.is_empty()) {
             out.push_str("<br>");
@@ -482,17 +516,87 @@ fn render_text(out: &mut String, t: &TextContent) {
         for r in &p.runs {
             render_run(out, r);
         }
-        let _ = write!(out, "</{tag}>");
+        if p.list.is_none() {
+            out.push_str("</p>");
+        }
     }
-    close_list(out, open_list);
+    while let Some(k) = open.pop() {
+        close_list(out, Some(k));
+    }
     out.push_str("</div>");
 }
 
+fn open_list(out: &mut String, kind: ListKind, start: Option<u32>) {
+    match kind {
+        ListKind::Bullet => out.push_str("<ul>"),
+        ListKind::Ordered => match start.filter(|s| *s != 1) {
+            Some(s) => {
+                let _ = write!(out, "<ol start=\"{}\">", s.min(99_999));
+            }
+            None => out.push_str("<ol>"),
+        },
+    }
+}
+
+/// 마지막 <li> 와 목록을 닫는다.
 fn close_list(out: &mut String, list: Option<ListKind>) {
     match list {
-        Some(ListKind::Bullet) => out.push_str("</ul>"),
-        Some(ListKind::Ordered) => out.push_str("</ol>"),
+        Some(ListKind::Bullet) => out.push_str("</li></ul>"),
+        Some(ListKind::Ordered) => out.push_str("</li></ol>"),
         None => {}
+    }
+}
+
+/// 번호 형식 이름 → CSS list-style-type
+pub fn number_style_css(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "decimal" => "decimal",
+        "lowerAlpha" => "lower-alpha",
+        "upperAlpha" => "upper-alpha",
+        "lowerRoman" => "lower-roman",
+        "upperRoman" => "upper-roman",
+        "hangul" => "hangul",
+        "hangulConsonant" => "hangul-consonant",
+        _ => return None,
+    })
+}
+
+/// 문단 서식 (줄 간격·간격·들여쓰기·목록 기호). style 속성 안에 이어 쓴다.
+fn paragraph_css(out: &mut String, p: &Paragraph) {
+    let fin = |v: Option<f32>| v.filter(|v| v.is_finite());
+    if let Some(lh) = fin(p.line_height).filter(|v| *v > 0.0) {
+        let _ = write!(out, ";line-height:{}", num(lh.clamp(0.5, 5.0)));
+    }
+    if let Some(v) = fin(p.space_before) {
+        let _ = write!(out, ";margin-top:{}px", num(v.clamp(0.0, 1000.0)));
+    }
+    if let Some(v) = fin(p.space_after) {
+        let _ = write!(out, ";margin-bottom:{}px", num(v.clamp(0.0, 1000.0)));
+    }
+    if let Some(v) = fin(p.indent) {
+        let _ = write!(out, ";margin-left:{}px", num(v.clamp(-1000.0, 2000.0)));
+    }
+    if let Some(v) = fin(p.first_line) {
+        let _ = write!(out, ";text-indent:{}px", num(v.clamp(-1000.0, 1000.0)));
+    }
+    let Some(kind) = p.list else { return };
+    // 목록 기호는 <li> 글자 크기를 따르므로 첫 글자 크기에 맞춘다
+    if let Some(size) = p.runs.first().and_then(|r| r.size).filter(|s| s.is_finite() && *s > 0.0) {
+        let _ = write!(out, ";font-size:{}px", num(size));
+    }
+    let Some(m) = p.marker.as_deref() else { return };
+    match kind {
+        ListKind::Ordered => {
+            if let Some(css) = number_style_css(m) {
+                let _ = write!(out, ";list-style-type:{css}");
+            }
+        }
+        ListKind::Bullet => {
+            // 글자 하나만, CSS 문자열로
+            if let Some(c) = m.chars().find(|c| !c.is_control() && !matches!(c, '"' | '\\' | '<' | '>' | '&')) {
+                let _ = write!(out, ";list-style-type:'{c} '");
+            }
+        }
     }
 }
 
@@ -511,14 +615,31 @@ fn render_run(out: &mut String, r: &Run) {
     if r.italic {
         css.push_str("font-style:italic;");
     }
-    if r.underline {
-        css.push_str("text-decoration:underline;");
+    match (r.underline, r.strike) {
+        (true, true) => css.push_str("text-decoration:underline line-through;"),
+        (true, false) => css.push_str("text-decoration:underline;"),
+        (false, true) => css.push_str("text-decoration:line-through;"),
+        _ => {}
+    }
+    if let Some(h) = &r.highlight {
+        let _ = write!(css, "background-color:{};", color(h));
     }
     if let Some(c) = &r.color {
         let _ = write!(css, "color:{};", color(c));
     }
-    if let Some(s) = r.size {
-        let _ = write!(css, "font-size:{}px;", num(s));
+    match (r.script, r.size) {
+        (Some(sc), size) => {
+            let _ = write!(
+                css,
+                "vertical-align:{};font-size:{};",
+                if sc == Script::Super { "super" } else { "sub" },
+                size.map(|s| format!("{}px", num(s * 0.65))).unwrap_or_else(|| "0.65em".into())
+            );
+        }
+        (None, Some(s)) => {
+            let _ = write!(css, "font-size:{}px;", num(s));
+        }
+        (None, None) => {}
     }
     if let Some(f) = &r.font {
         let _ = write!(css, "font-family:{};", css_font_name(f));
@@ -1155,6 +1276,94 @@ mod tests {
         let html = slide_html(&doc_with(shape(ShapeKind::Ellipse), style));
         assert!(html.contains("background:#ff0000") && html.contains("border-radius:50%"));
         assert!(!html.contains("sf-shape-svg"));
+    }
+
+    fn list_para(text: &str, kind: ListKind, level: u8) -> Paragraph {
+        Paragraph {
+            runs: vec![Run::plain(text)],
+            list: Some(kind),
+            level,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn list_levels_nest_and_markers_render() {
+        let mut deep = list_para("셋", ListKind::Bullet, 5);
+        deep.marker = Some("■\"".into());
+        let mut num = list_para("넷", ListKind::Ordered, 0);
+        num.marker = Some("upperRoman".into());
+        num.start = Some(3);
+        let t = TextContent {
+            paragraphs: vec![
+                list_para("하나", ListKind::Bullet, 0),
+                list_para("둘", ListKind::Bullet, 1),
+                deep,
+                num,
+                Paragraph {
+                    runs: vec![Run::plain("끝")],
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let mut out = String::new();
+        render_text(&mut out, &t);
+        // 수준 5 는 한 단계 깊게만 (수준 2) 들어간다
+        assert!(
+            out.contains("<ul><li style=\"text-align:left\">하나<ul><li style=\"text-align:left\">둘<ul><li"),
+            "{out}"
+        );
+        assert!(out.contains("list-style-type:'■ '"), "{out}");
+        assert!(
+            out.contains(
+                "</li></ul></li></ul></li></ul><ol start=\"3\"><li style=\"text-align:left;list-style-type:upper-roman\">넷</li></ol><p"
+            ),
+            "{out}"
+        );
+        assert_eq!(out.matches("<ul>").count(), out.matches("</ul>").count());
+    }
+
+    #[test]
+    fn run_and_paragraph_formatting_render() {
+        let p = Paragraph {
+            runs: vec![Run {
+                text: "x".into(),
+                strike: true,
+                underline: true,
+                script: Some(Script::Super),
+                size: Some(40.0),
+                highlight: Some("#ffff00".into()),
+                ..Default::default()
+            }],
+            indent: Some(48.0),
+            first_line: Some(-24.0),
+            space_before: Some(12.0),
+            space_after: Some(0.0),
+            ..Default::default()
+        };
+        let t = TextContent {
+            paragraphs: vec![p],
+            inset: Some(Insets {
+                left: 10.0,
+                top: 5.0,
+                right: 10.0,
+                bottom: 5.0,
+            }),
+            autofit: AutoFit::Shrink,
+            ..Default::default()
+        };
+        let html = slide_html(&doc_with(Content::Text(t), Style::default()));
+        for want in [
+            "text-decoration:underline line-through",
+            "background-color:#ffff00",
+            "vertical-align:super;font-size:26px",
+            "margin-top:12px;margin-bottom:0px;margin-left:48px;text-indent:-24px",
+            "padding:5px 10px 5px 10px",
+            "data-autofit=\"shrink\"",
+        ] {
+            assert!(html.contains(want), "{want} 없음: {html}");
+        }
     }
 
     #[test]

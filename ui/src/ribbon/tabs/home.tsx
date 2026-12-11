@@ -34,8 +34,15 @@ import {
   Underline,
   UnfoldVertical,
   FolderOpen,
+  Highlighter,
+  IndentDecrease,
+  IndentIncrease,
+  Pilcrow,
+  Strikethrough,
+  Subscript,
+  Superscript,
 } from "lucide-react";
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import {
   addSlide,
   applyToSelection,
@@ -71,6 +78,7 @@ import type { RibbonTabDef } from "../registry.ts";
 import { ArrangeMenu } from "./home/arrange.tsx";
 import { FindReplace } from "./home/findReplace.tsx";
 import { FontPicker } from "./home/fontPicker.tsx";
+import { BulletMenu, NumberMenu, ParagraphDialog, setListStyle, stepIndent } from "./home/paragraph.tsx";
 import { Advanced } from "../../editor/mode.ts";
 
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
@@ -235,15 +243,15 @@ function HomeTab() {
       r.size = next;
     });
   const setAlign = (align: TextAlign) => updateSelectedText((t) => t.paragraphs.forEach((p) => (p.align = align)));
-  const setList = (kind: "bullet" | "ordered") => {
-    const on = !(para?.list === kind);
-    updateSelectedText((t) =>
-      t.paragraphs.forEach((p) => {
-        if (on) p.list = kind;
-        else delete p.list;
-      }),
-    );
+  const setList = (kind: "bullet" | "ordered") => setListStyle(kind, undefined, para?.list !== kind);
+  const setScript = (v: "super" | "sub") => {
+    const on = !allRuns((r) => r.script === v);
+    updateSelectedRuns((r) => {
+      if (on) r.script = v;
+      else delete r.script;
+    });
   };
+  const [paraDialog, setParaDialog] = useState(false);
 
   const insertShape = (shape: "rect" | "ellipse") =>
     insertElement({ ...newElement({ type: "shape", shape }, { x: 760, y: 340, w: 400, h: 400 }), style: { ...newElement({ type: "shape", shape }).style, fill: { type: "solid", color: theme[1] ?? "#2563eb" } } });
@@ -341,7 +349,9 @@ function HomeTab() {
               label="모든 서식 지우기"
               disabled={!hasText}
               onClick={() =>
-                updateSelectedRuns((r) => ["bold", "italic", "underline", "color", "size", "font", "weight", "letterSpacing"].forEach((k) => delete r[k as keyof Run]))
+                updateSelectedRuns((r) =>
+                  ["bold", "italic", "underline", "strike", "script", "highlight", "color", "size", "font", "weight", "letterSpacing"].forEach((k) => delete r[k as keyof Run]),
+                )
               }
             />
             <Advanced>
@@ -352,6 +362,11 @@ function HomeTab() {
             <RibbonButton size="icon" icon={Bold} label="굵게 (Ctrl+B)" active={allRuns((r) => !!r.bold)} disabled={!hasText} onClick={() => toggleMark("bold")} />
             <RibbonButton size="icon" icon={Italic} label="기울임꼴 (Ctrl+I)" active={allRuns((r) => !!r.italic)} disabled={!hasText} onClick={() => toggleMark("italic")} />
             <RibbonButton size="icon" icon={Underline} label="밑줄 (Ctrl+U)" active={allRuns((r) => !!r.underline)} disabled={!hasText} onClick={() => toggleMark("underline")} />
+            <RibbonButton size="icon" icon={Strikethrough} label="취소선" active={allRuns((r) => !!r.strike)} disabled={!hasText} onClick={() => toggleMark("strike")} />
+            <Advanced>
+              <RibbonButton size="icon" icon={Superscript} label="위 첨자 (Ctrl+Shift+=)" active={allRuns((r) => r.script === "super")} disabled={!hasText} onClick={() => setScript("super")} />
+              <RibbonButton size="icon" icon={Subscript} label="아래 첨자 (Ctrl+=)" active={allRuns((r) => r.script === "sub")} disabled={!hasText} onClick={() => setScript("sub")} />
+            </Advanced>
             <Advanced>
               <RibbonDropdown size="icon" icon={CaseSensitive} label="굵기·자간" disabled={!hasText}>
                 {(close) => (
@@ -407,6 +422,21 @@ function HomeTab() {
                 })
               }
             />
+            <ColorDropdown
+              icon={Highlighter}
+              label="텍스트 강조 색"
+              color={run?.highlight ?? "#fde047"}
+              themeColors={["#fde047", "#86efac", "#67e8f9", "#f9a8d4", "#c4b5fd", "#fdba74"]}
+              allowNone
+              noneLabel="색 없음"
+              disabled={!hasText}
+              onPick={(c) =>
+                updateSelectedRuns((r) => {
+                  if (c) r.highlight = c;
+                  else delete r.highlight;
+                })
+              }
+            />
           </RibbonRow>
         </RibbonStack>
       </RibbonGroup>
@@ -414,8 +444,14 @@ function HomeTab() {
       <RibbonGroup label="단락">
         <RibbonStack>
           <RibbonRow>
-            <RibbonButton size="icon" icon={List} label="글머리 기호" active={para?.list === "bullet"} disabled={!hasText} onClick={() => setList("bullet")} />
-            <RibbonButton size="icon" icon={ListOrdered} label="번호 매기기" active={para?.list === "ordered"} disabled={!hasText} onClick={() => setList("ordered")} />
+            <RibbonDropdown size="icon" split icon={List} label="글머리 기호" active={para?.list === "bullet"} disabled={!hasText} onClick={() => setList("bullet")}>
+              {(close) => <BulletMenu para={para} close={close} />}
+            </RibbonDropdown>
+            <RibbonDropdown size="icon" split icon={ListOrdered} label="번호 매기기" active={para?.list === "ordered"} disabled={!hasText} onClick={() => setList("ordered")}>
+              {(close) => <NumberMenu para={para} close={close} />}
+            </RibbonDropdown>
+            <RibbonButton size="icon" icon={IndentDecrease} label="목록 수준 줄임 (Shift+Tab)" disabled={!hasText} onClick={() => stepIndent(-1)} />
+            <RibbonButton size="icon" icon={IndentIncrease} label="목록 수준 늘림 (Tab)" disabled={!hasText} onClick={() => stepIndent(1)} />
             <Advanced>
               <RibbonDropdown size="icon" icon={AlignVerticalJustifyStart} label="텍스트 맞춤" disabled={!hasText}>
                 {(close) => (
@@ -476,9 +512,12 @@ function HomeTab() {
             ).map(([v, label, icon]) => (
               <RibbonButton key={v} size="icon" icon={icon} label={label} active={hasText && para?.align === v} disabled={!hasText} onClick={() => setAlign(v)} />
             ))}
+            <RibbonButton size="icon" icon={Pilcrow} label="단락 설정 (들여쓰기·간격)" disabled={!hasText} onClick={() => setParaDialog(true)} />
           </RibbonRow>
         </RibbonStack>
       </RibbonGroup>
+
+      {paraDialog && <ParagraphDialog para={para} onClose={() => setParaDialog(false)} />}
 
       <RibbonGroup label="그리기">
         <div className="shape-quick">

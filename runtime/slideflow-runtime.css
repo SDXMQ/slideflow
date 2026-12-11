@@ -91,6 +91,11 @@
   box-sizing: border-box;
 }
 
+/* 텍스트 자동 맞춤: 상자를 글에 맞춤 (높이는 에디터가 frame 에 맞춰 둔다) */
+.sf-el[data-autofit="resize"] > .sf-text-body {
+  height: auto !important;
+}
+
 /* 슬라이드 배경 이미지 (core가 섹션 첫 자식으로 출력, 애니메이션 대상 아님) */
 .sf-bg {
   position: absolute;

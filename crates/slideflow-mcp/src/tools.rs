@@ -1124,9 +1124,7 @@ fn update_element(session: &mut Session, args: &Value) -> ToolResult<String> {
                         text: line.to_string(),
                         ..template.clone()
                     }],
-                    align: first.align,
-                    list: first.list,
-                    line_height: first.line_height,
+                    ..first.clone()
                 })
                 .collect();
         }

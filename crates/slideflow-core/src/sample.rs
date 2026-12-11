@@ -6,6 +6,7 @@ fn text(paragraphs: Vec<Paragraph>, v: VerticalAlign) -> Content {
     Content::Text(TextContent {
         paragraphs,
         vertical_align: v,
+        ..Default::default()
     })
 }
 
@@ -15,6 +16,7 @@ fn para(runs: Vec<Run>, align: TextAlign) -> Paragraph {
         align,
         list: None,
         line_height: None,
+        ..Default::default()
     }
 }
 
@@ -246,6 +248,7 @@ pub fn demo() -> Presentation {
                     align: TextAlign::Left,
                     list: Some(ListKind::Bullet),
                     line_height: None,
+                    ..Default::default()
                 })
                 .collect(),
                 VerticalAlign::Middle,

@@ -46,6 +46,7 @@ export interface SlideFlowApi {
   init(root: HTMLElement, options?: DeckOptions): Deck;
   buildSteps(slide: Element): { auto: boolean; items: StepItem[] }[];
   playSound(name: string): void;
+  fitText(scope: ParentNode): void;
 }
 
 export const SlideFlow = (window as unknown as { SlideFlow: SlideFlowApi }).SlideFlow;

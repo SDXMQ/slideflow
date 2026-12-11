@@ -444,7 +444,15 @@ export interface Stroke {
 export interface TextContent {
   paragraphs: Paragraph[];
   verticalAlign: "top" | "middle" | "bottom";
+  /** 텍스트 상자 안쪽 여백 (px) */
+  inset?: { left: number; top: number; right: number; bottom: number };
+  /** 자동 맞춤: 없음(기본) / 넘치면 글자 줄이기 / 상자를 글에 맞추기 */
+  autofit?: "none" | "shrink" | "resize";
 }
+
+/** 번호 형식 (Paragraph.marker, 번호 목록일 때) */
+export type NumberFormat = "decimal" | "lowerAlpha" | "upperAlpha" | "lowerRoman" | "upperRoman" | "hangul" | "hangulConsonant";
+export const MAX_LIST_LEVEL = 8;
 
 export type TextAlign = "left" | "center" | "right" | "justify";
 
@@ -454,6 +462,19 @@ export interface Paragraph {
   list?: "bullet" | "ordered";
   /** 줄 간격 (글자 크기의 배수) */
   lineHeight?: number;
+  /** 목록 수준 0~8 */
+  level?: number;
+  /** 글머리 기호(글자 하나) 또는 번호 형식(NumberFormat) */
+  marker?: string;
+  /** 번호 목록 시작 번호 */
+  start?: number;
+  /** 텍스트 앞 들여쓰기 (px) */
+  indent?: number;
+  /** 첫 줄 들여쓰기 (px, 음수면 내어쓰기) */
+  firstLine?: number;
+  /** 단락 앞/뒤 간격 (px) */
+  spaceBefore?: number;
+  spaceAfter?: number;
 }
 
 export interface Run {
@@ -470,6 +491,12 @@ export interface Run {
   weight?: number;
   /** 자간 (em) */
   letterSpacing?: number;
+  /** 취소선 */
+  strike?: boolean;
+  /** 위/아래 첨자 */
+  script?: "super" | "sub";
+  /** 텍스트 강조 색 */
+  highlight?: Color;
 }
 
 /** 코어 Command (crates/slideflow-core/src/command.rs). 자주 쓰는 것만 타입을 좁혀 둔다. */
