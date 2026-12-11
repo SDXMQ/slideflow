@@ -160,7 +160,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setMode: (mode) => {
     saveMode(mode);
     // 그리기 탭(펜·지우개)은 고급 전용이라, 쉬운 모드로 바꾸면 선택 도구로 돌아간다
-    set((s) => ({ mode, tool: mode === "easy" && s.tool !== "textbox" ? "select" : s.tool }));
+    set((s) => ({ mode, tool: mode === "easy" && s.tool !== "textbox" && !s.tool.startsWith("shape:") ? "select" : s.tool }));
   },
   setZoom: (zoom) => set({ zoom }),
   setEffectiveScale: (effectiveScale) => set({ effectiveScale }),

@@ -183,6 +183,16 @@ export function shapeElement(kind: ShapeKind, frame?: Frame): Omit<Element, "id"
 
 export const insertShape = (kind: ShapeKind) => guarded(() => insertElement(shapeElement(kind)));
 
+/** 도형 기본 크기 (클릭만 했을 때) */
+export const shapeDefaultSize = (kind: ShapeKind) => SHAPE_SIZE[kind] ?? { w: 280, h: 280 };
+
+/** 도형 그리기 도구 값 (editor().tool). 캔버스에서 끌어서 그린다: canvas/layers/shapeDraw.tsx */
+export const shapeTool = (kind: ShapeKind) => `shape:${kind}`;
+export const shapeOfTool = (tool: string): ShapeKind | null => (tool.startsWith("shape:") ? (tool.slice(6) as ShapeKind) : null);
+
+/** 그 자리에 도형 삽입 (그리기 도구가 끝날 때) */
+export const insertShapeAt = (kind: ShapeKind, frame: Frame) => guarded(() => insertElement(shapeElement(kind, frame)));
+
 export async function insertIcon(name: string, nodes: SvgNode[]) {
   await guarded(() =>
     insertElement(newElement({ type: "icon", name, nodes, color: accentColor(), strokeWidth: 2 }, centered(200, 200))),
