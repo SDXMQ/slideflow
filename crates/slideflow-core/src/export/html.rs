@@ -14,6 +14,9 @@ use crate::model::*;
 
 pub const RUNTIME_JS: &str = include_str!(concat!(env!("OUT_DIR"), "/slideflow-runtime.js"));
 pub const RUNTIME_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/slideflow-runtime.css"));
+/// 발표 중 도구 (runtime/slideflow-tools.{js,css}, MIT). 런타임보다 먼저 실어야 덱에 붙는다.
+pub const TOOLS_JS: &str = include_str!(concat!(env!("OUT_DIR"), "/slideflow-tools.js"));
+pub const TOOLS_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/slideflow-tools.css"));
 
 /// 소스 JSON 을 담는 `<script>` 의 id.
 pub const SOURCE_SCRIPT_ID: &str = "slideflow-source";
@@ -97,6 +100,9 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
     push_head_meta(&mut out, doc);
     out.push_str("<style>\n");
     out.push_str(RUNTIME_CSS);
+    if opts.include_runtime && doc.show.tools {
+        out.push_str(TOOLS_CSS);
+    }
     super::effects::push_css(&mut out, doc);
     out.push('\n');
     out.push_str(&deck_css(doc, assets, &opts.system_fonts));
@@ -115,6 +121,11 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         );
     }
     if opts.include_runtime {
+        if doc.show.tools && !TOOLS_JS.is_empty() {
+            out.push_str("<script>\n");
+            out.push_str(&TOOLS_JS.replace("</script", "<\\/script"));
+            out.push_str("\n</script>\n");
+        }
         out.push_str("<script>\n");
         // `</script` 가 런타임 안에 있으면 깨지므로 방어.
         out.push_str(&RUNTIME_JS.replace("</script", "<\\/script"));
@@ -175,6 +186,14 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
     }
     if doc.show.fit == StageFit::Fill {
         out.push_str(" data-fit=\"fill\"");
+    }
+    if !doc.show.tools {
+        out.push_str(" data-tools=\"false\"");
+    }
+    for (attr, c) in [("data-pen-color", &doc.show.pen_color), ("data-laser-color", &doc.show.laser_color)] {
+        if let Some(c) = c.as_deref().map(color).filter(|c| c != "transparent") {
+            let _ = write!(out, " {attr}=\"{}\"", esc_attr(&c));
+        }
     }
     out.push_str(">\n");
     for slide in &doc.slides {

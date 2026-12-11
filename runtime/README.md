@@ -87,6 +87,31 @@ core의 HTML 내보내기는 이 두 파일을 **이 경로 그대로** 읽어 �
 → ↓ Space Enter PageDown: 다음 · ← ↑ Backspace PageUp: 이전 · Home/End · F: 전체 화면 · 클릭: 다음 · 터치 스와이프.
 재생 중에 "다음"을 누르면 그 단계를 끝 상태로 건너뛴다. URL 해시 `#/3` 으로 슬라이드를 지정한다.
 
+## 발표 중 도구 (`slideflow-tools.js` / `.css`, 선택)
+
+같은 MIT 이고 의존성이 없다. 런타임**보다 먼저** 실어 두면 덱이 만들어질 때 붙는다
+(늦게 실려도 이미 만든 덱에 붙는다). SlideFlow 내보내기는 쇼 설정의 "발표 도구"가 켜져 있으면 넣는다.
+
+| 키 | 동작 |
+|---|---|
+| Ctrl+L / Ctrl+P / Ctrl+I / Ctrl+E | 레이저 포인터 / 펜 / 형광펜 / 지우개 (다시 누르거나 Esc·Ctrl+A 면 화살표) |
+| E | 이 슬라이드의 잉크 모두 지우기 (잉크는 슬라이드마다 기억) |
+| B 또는 . / W 또는 , | 검은 화면 / 흰 화면 (아무 키나 누르면 돌아옴) |
+| G 또는 - | 모든 슬라이드 보기 (방향키·Enter·클릭으로 이동, Esc 로 닫기) |
+| Z | 슬라이드 확대 (누른 곳을 2배로, 다시 누르거나 Esc 로 원래대로) |
+| 숫자 + Enter | 그 번호 슬라이드로 |
+| S | 발표자 보기 창 (현재·다음 슬라이드, 노트와 글자 크기, 경과 시간·시각) |
+
+마우스를 움직이면 왼쪽 아래에 도구 모음(이전·다음·펜 메뉴·레이저·모든 슬라이드·확대·검은/흰 화면·발표자 보기)이 잠깐 보인다.
+덱 속성: `data-tools="false"`(끄기), `data-pen-color`, `data-laser-color`. 옵션: `SlideFlow.init(el, { tools: false })`
+또는 `{ tools: { toolbar: false, speakerView: false, mirror: true } }` (`mirror`: 다른 창이 조종하는 화면, 입력 없음).
+
+```js
+deck.tools.setMode('pen'); deck.tools.blank('black'); deck.tools.openOverview();
+deck.tools.ink();          // [{ slideId, strokes: [{ tool, color, width, points: [[x, y], …] }] }] (스테이지 px)
+el.addEventListener('sf:tool', e => other.tools.apply(e.detail)); // 다른 화면에 잉크·레이저·검은 화면을 그대로
+```
+
 ## JS API (에디터 미리보기용)
 
 ```js
@@ -95,6 +120,7 @@ deck.next(); deck.prev(); deck.goTo(2, { atEnd: true, instant: true });
 deck.render(slideIndex, stepsDone);   // 특정 단계 상태를 즉시 표시
 deck.state();                          // { index, step, steps, total, scale, slideId }
 SlideFlow.init(el, { autoAdvance: false, sound: false, loop: true }); // 자동 넘김·소리 끄기, 반복
+deck.slides();                         // 탐색 목록의 슬라이드 요소 (숨긴 슬라이드 제외)
 deck.layout(); deck.destroy();
 el.addEventListener('sf:slidechange', e => e.detail);   // 그 밖에 sf:step, sf:layout, sf:end
 ```

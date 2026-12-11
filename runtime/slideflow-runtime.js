@@ -823,6 +823,8 @@
     this.goToId = function (id) {
       for (var k = 0; k < slides.length; k++) if (slides[k].getAttribute('data-slide-id') === id) return self.goTo(k);
     };
+    /** 탐색 목록의 슬라이드 요소들 (숨긴 슬라이드 제외) */
+    this.slides = function () { return slides.slice(); };
     this.first = function () { self.goTo(0); };
     this.last = function () { self.goTo(slides.length - 1); };
     this.layout = layout;
@@ -838,6 +840,7 @@
       applyState(index, Math.max(0, Math.min(steps[index].length, n | 0)));
     };
     this.destroy = function () {
+      if (self.tools) self.tools.destroy();
       finishTransition();
       stopRunning();
       cleanups.forEach(function (fn) { fn(); });
@@ -927,6 +930,10 @@
     var startAt = opts.hash ? parseHash() : null;
     self.goTo(startAt === null ? 0 : startAt, { instant: true });
     if (opts.debug) checkOverflow(root);
+    // 발표 중 도구 (slideflow-tools.js 가 함께 실렸을 때). 덱의 data-tools="false" 나 tools:false 면 끈다.
+    if (global.SlideFlowTools && opts.tools !== false && root.getAttribute('data-tools') !== 'false') {
+      self.tools = global.SlideFlowTools.attach(self, root, assign({ keyboard: opts.keyboard }, opts.tools || {}));
+    }
     root.__slideflow = self;
   }
 

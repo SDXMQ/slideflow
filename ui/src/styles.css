@@ -1577,6 +1577,12 @@ body.format-painter .canvas-viewport {
 /* 슬라이드 쇼 (런타임 재생) */
 .slideshow.ss-runtime {
   display: block;
+  /* 발표 도구 모음을 쓰도록 포인터를 보이고, 3초 멈추면 숨긴다 */
+  cursor: default;
+}
+.slideshow.ss-runtime.is-idle,
+.slideshow.ss-audience {
+  cursor: none;
 }
 .ss-stage {
   position: absolute;
@@ -1652,7 +1658,6 @@ body.format-painter .canvas-viewport {
   padding: 10px;
   border-radius: 6px;
   background: #1b1e25;
-  font-size: 18px;
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -1674,6 +1679,35 @@ body.format-painter .canvas-viewport {
   flex: 1;
   text-align: center;
 }
+.ss-pv-now {
+  margin-left: 8px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  color: #9ca3af;
+}
+.ss-pv-notes-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ss-pv-notes-head span {
+  margin-right: auto;
+}
+.ss-pv-notes-head button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  border: 1px solid #374151;
+  border-radius: 6px;
+  background: #1f232b;
+  color: inherit;
+  cursor: pointer;
+}
+.ss-pv-notes-head button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .ss-pv-timer button,
 .ss-pv-nav button {
   display: grid;
@@ -1689,6 +1723,26 @@ body.format-painter .canvas-viewport {
 .ss-pv-timer button:hover,
 .ss-pv-nav button:hover {
   background: #2b313b;
+}
+
+/* 쇼 설정 메뉴: 펜·레이저 색 */
+.ss-color-row {
+  gap: 6px;
+  cursor: default;
+}
+.ss-color-row.is-disabled {
+  opacity: 0.5;
+}
+.ss-color-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgb(0 0 0 / 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ss-color-swatch.is-on {
+  box-shadow: 0 0 0 2px var(--sel);
 }
 
 /* 캔버스 위 전환·애니메이션 미리 보기 */

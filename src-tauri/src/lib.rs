@@ -60,6 +60,10 @@ pub fn run() {
         // 저장하지 않은 변경이 있으면 닫기를 막고 프런트에 묻게 한다 (저장/버리기/취소 뒤 quit_app)
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // 두 번째 모니터 쇼 창 같은 보조 창은 그냥 닫는다
+                if window.label() != "main" {
+                    return;
+                }
                 let state = window.state::<AppState>();
                 let dirty = state.editor.lock().map(|ed| ed.is_dirty()).unwrap_or(false);
                 if dirty || state.editing.load(Ordering::Relaxed) {
