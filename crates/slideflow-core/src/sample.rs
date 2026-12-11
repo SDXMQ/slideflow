@@ -68,6 +68,7 @@ pub fn demo() -> Presentation {
         slide.notes = "첫 슬라이드: SlideFlow 소개".into();
         slide.elements = vec![
             Element {
+                web: Default::default(),
                 id: ids[0].clone(),
                 frame: Frame {
                     x: 1240.0,
@@ -93,6 +94,7 @@ pub fn demo() -> Presentation {
                 anchor: None,
             },
             Element {
+                web: Default::default(),
                 id: ids[1].clone(),
                 frame: Frame {
                     x: 160.0,
@@ -121,6 +123,7 @@ pub fn demo() -> Presentation {
                 anchor: None,
             },
             Element {
+                web: Default::default(),
                 id: ids[2].clone(),
                 frame: Frame {
                     x: 220.0,
@@ -144,6 +147,7 @@ pub fn demo() -> Presentation {
                 anchor: None,
             },
             Element {
+                web: Default::default(),
                 id: ids[3].clone(),
                 frame: Frame {
                     x: 220.0,
@@ -182,6 +186,7 @@ pub fn demo() -> Presentation {
     };
     slide2.elements = vec![
         Element {
+            web: Default::default(),
             id: ids[4].clone(),
             frame: Frame {
                 x: 160.0,
@@ -202,6 +207,7 @@ pub fn demo() -> Presentation {
             anchor: None,
         },
         Element {
+            web: Default::default(),
             id: ids[5].clone(),
             frame: Frame {
                 x: 160.0,

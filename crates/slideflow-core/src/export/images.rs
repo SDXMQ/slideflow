@@ -139,6 +139,7 @@ mod tests {
             Some((1600, 800)),
         );
         doc.slides[0].elements.push(Element {
+            web: Default::default(),
             id: "e1".into(),
             frame: Frame {
                 x: 0.0,

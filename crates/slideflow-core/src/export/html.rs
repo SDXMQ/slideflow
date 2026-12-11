@@ -100,6 +100,11 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
     super::effects::push_css(&mut out, doc);
     out.push('\n');
     out.push_str(&deck_css(doc, assets, &opts.system_fonts));
+    if !doc.stylesheet.trim().is_empty() {
+        out.push_str("/* 문서 스타일시트 */\n");
+        out.push_str(&escape_style_close(&doc.stylesheet));
+        out.push('\n');
+    }
     out.push_str("</style>\n</head>\n<body>\n");
     out.push_str(&render_deck_markup(doc, assets));
     if opts.embed_source {
@@ -131,6 +136,20 @@ pub(crate) fn deck_css(doc: &Presentation, assets: &dyn AssetResolver, system_fo
         font_stack(&doc.theme.fonts.heading),
         font_stack(&doc.theme.fonts.body)
     );
+    out
+}
+
+/// `<style>` 안에 넣을 사용자 CSS 에서 `</style` 을 깨뜨린다 (대소문자 무시).
+pub(crate) fn escape_style_close(css: &str) -> String {
+    let lower = css.to_ascii_lowercase();
+    let mut out = String::with_capacity(css.len());
+    let mut last = 0;
+    for (i, _) in lower.match_indices("</style") {
+        out.push_str(&css[last..i]);
+        out.push_str("<\\/");
+        last = i + 2;
+    }
+    out.push_str(&css[last..]);
     out
 }
 
@@ -345,10 +364,29 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
             let _ = write!(css, "--sf-eh:{}px;", num(el.frame.h));
         }
     }
+    // 고급 모드 웹 속성: 클래스는 뒤에 붙이고, 요소 CSS 는 인라인 스타일 맨 끝에 둬서 앞 선언을 덮는다.
+    let mut class_list = classes.join(" ");
+    for c in el.web.classes.iter().filter(|c| crate::model::is_web_name(c)) {
+        class_list.push(' ');
+        class_list.push_str(c);
+    }
+    if !el.web.css.is_empty() {
+        let user = el.web.css.trim();
+        if !css.is_empty() && !css.ends_with(';') {
+            css.push(';');
+        }
+        css.push_str(user);
+    }
+    let id_attr = if crate::model::is_web_name(&el.web.html_id) {
+        format!(" id=\"{}\"", el.web.html_id)
+    } else {
+        String::new()
+    };
     let _ = write!(
         out,
-        "<div class=\"{}\" data-el-id=\"{}\"{} style=\"{}\"",
-        classes.join(" "),
+        "<div class=\"{}\"{} data-el-id=\"{}\"{} style=\"{}\"",
+        class_list,
+        id_attr,
         esc_attr(&el.id),
         anchor_attrs,
         esc_attr(&css)
@@ -1271,6 +1309,7 @@ mod tests {
         let mut doc = Presentation::new("t");
         let sid = doc.slides[0].id.clone();
         doc.slide_mut(&sid).unwrap().elements.push(Element {
+            web: Default::default(),
             id: "e1".into(),
             frame: Frame {
                 x: 0.0,

@@ -11,6 +11,7 @@ use slideflow_core::{Command, Editor, MemoryAssets, Presentation, assets};
 
 fn el(content: Content) -> Element {
     Element {
+        web: Default::default(),
         id: String::new(),
         frame: Frame {
             x: 10.0,

@@ -1,3 +1,4 @@
+import { scopeStylesheet } from "../editor/web.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Clipboard, Copy, Group, Scissors, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
 import {
@@ -40,6 +41,7 @@ export function Canvas() {
   const slideId = useEditor((s) => s.currentSlideId);
   const slideHtml = useEditor((s) => (s.currentSlideId ? s.slideHtml[s.currentSlideId] : "")) ?? "";
   const runtimeCss = useEditor((s) => s.runtimeCss);
+  const docStylesheet = useEditor((s) => s.doc?.stylesheet ?? "");
   const doc = useEditor((s) => s.doc);
   const selection = useEditor((s) => s.selection);
   const editingTextId = useEditor((s) => s.editingTextId);
@@ -320,6 +322,7 @@ export function Canvas() {
       data-tool={tool}
     >
       {runtimeCss && <style>{runtimeCss}</style>}
+      {docStylesheet.trim() && <style>{scopeStylesheet(docStylesheet)}</style>}
       <div className="canvas-inner" style={{ width: innerW, height: innerH }}>
         {showRuler && scale > 0 && <Rulers left={offX} top={offY} scale={scale} w={stageW} h={stageH} />}
         <div className="canvas-stage" style={contentStyle}>
@@ -478,3 +481,4 @@ function frameStyle(f: Frame): CSSProperties {
     transform: f.rotation ? `rotate(${f.rotation}deg)` : undefined,
   };
 }
+
