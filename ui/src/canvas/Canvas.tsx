@@ -1,3 +1,4 @@
+import { scopeStylesheet } from "../editor/web.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Clipboard, Copy, Group, Scissors, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
 import {
@@ -28,8 +29,8 @@ const SNAP_PX = 6;
 
 type Drag =
   | { kind: "move"; ids: Id[]; start: Record<Id, Frame>; px: number; py: number; moved: boolean }
-  | { kind: "resize"; id: Id; start: Frame; handle: Handle; px: number; py: number }
-  | { kind: "groupResize"; start: Record<Id, Frame>; box: Frame; handle: Handle; px: number; py: number }
+  | { kind: "resize"; id: Id; start: Frame; handle: Handle; px: number; py: number; lock: boolean }
+  | { kind: "groupResize"; start: Record<Id, Frame>; box: Frame; handle: Handle; px: number; py: number; lock: boolean }
   | { kind: "rotate"; id: Id; start: Frame }
   | { kind: "marquee"; x0: number; y0: number; x1: number; y1: number; additive: boolean; base: Id[] };
 
@@ -41,6 +42,7 @@ export function Canvas() {
   const slideId = useEditor((s) => s.currentSlideId);
   const slideHtml = useEditor((s) => (s.currentSlideId ? s.slideHtml[s.currentSlideId] : "")) ?? "";
   const runtimeCss = useEditor((s) => s.runtimeCss);
+  const docStylesheet = useEditor((s) => s.doc?.stylesheet ?? "");
   const doc = useEditor((s) => s.doc);
   const selection = useEditor((s) => s.selection);
   const editingTextId = useEditor((s) => s.editingTextId);
@@ -211,11 +213,12 @@ export function Canvas() {
         setPreview(next);
         setGuides(g);
       } else if (d.kind === "resize") {
-        const f = resizeFrame(d.start, d.handle, p.x - d.px, p.y - d.py, shift, e.ctrlKey);
+        // 비율 고정 개체는 늘 비율 유지 (Shift 는 고정 안 된 개체에서 비율 유지)
+        const f = resizeFrame(d.start, d.handle, p.x - d.px, p.y - d.py, shift || d.lock, e.ctrlKey);
         setPreview({ [d.id]: f });
       } else if (d.kind === "groupResize") {
         // 묶음 상자를 늘린 비율대로 각 요소의 위치·크기를 함께 바꾼다
-        const nb = resizeFrame(d.box, d.handle, p.x - d.px, p.y - d.py, shift, e.ctrlKey);
+        const nb = resizeFrame(d.box, d.handle, p.x - d.px, p.y - d.py, shift || d.lock, e.ctrlKey);
         const sx = nb.w / Math.max(d.box.w, 1e-6);
         const sy = nb.h / Math.max(d.box.h, 1e-6);
         const next: Record<Id, Frame> = {};
@@ -294,7 +297,8 @@ export function Canvas() {
   const startResize = (e: React.PointerEvent, id: Id, handle: Handle) => {
     e.stopPropagation();
     const p = toStage(e.clientX, e.clientY);
-    dragRef.current = { kind: "resize", id, start: frames[id], handle, px: p.x, py: p.y };
+    const lock = !!slide?.elements.find((el) => el.id === id)?.lockAspect;
+    dragRef.current = { kind: "resize", id, start: frames[id], handle, px: p.x, py: p.y, lock };
     viewportRef.current?.setPointerCapture(e.pointerId);
   };
 
@@ -303,7 +307,8 @@ export function Canvas() {
     const p = toStage(e.clientX, e.clientY);
     const start: Record<Id, Frame> = {};
     selection.forEach((sid) => frames[sid] && (start[sid] = frames[sid]));
-    dragRef.current = { kind: "groupResize", start, box, handle, px: p.x, py: p.y };
+    const lock = !!slide?.elements.some((el) => start[el.id] && el.lockAspect);
+    dragRef.current = { kind: "groupResize", start, box, handle, px: p.x, py: p.y, lock };
     viewportRef.current?.setPointerCapture(e.pointerId);
   };
 
@@ -349,6 +354,7 @@ export function Canvas() {
       data-tool={tool}
     >
       {runtimeCss && <style>{runtimeCss}</style>}
+      {docStylesheet.trim() && <style>{scopeStylesheet(docStylesheet)}</style>}
       <div className="canvas-inner" style={{ width: innerW, height: innerH }}>
         {showRuler && scale > 0 && <Rulers left={offX} top={offY} scale={scale} w={stageW} h={stageH} />}
         <div className="canvas-stage" style={contentStyle}>
@@ -507,3 +513,4 @@ function frameStyle(f: Frame): CSSProperties {
     transform: f.rotation ? `rotate(${f.rotation}deg)` : undefined,
   };
 }
+

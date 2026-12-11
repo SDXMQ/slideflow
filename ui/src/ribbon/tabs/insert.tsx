@@ -35,7 +35,8 @@ import {
   insertIcon,
   insertMedia,
   insertPicture,
-  insertShape,
+  shapeOfTool,
+  shapeTool,
   insertSymbol,
   insertTextBox,
   insertWordArt,
@@ -188,9 +189,11 @@ function InsertTab() {
         <RibbonDropdown size="large" icon={Shapes} label="도형" disabled={!hasDoc}>
           {(close) => (
             <ShapeGallery
+              current={shapeOfTool(tool) ?? undefined}
               onPick={(kind) => {
                 close();
-                void insertShape(kind);
+                // PowerPoint 처럼: 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기)
+                editor().setTool(shapeTool(kind));
               }}
             />
           )}

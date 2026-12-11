@@ -294,13 +294,20 @@
     return steps;
   }
 
+  /* 요소 자체 회전(도). 단일 HTML 은 style 속성에, zip 내보내기는 css/style.css 에 있다. */
+  function baseRotation(el) {
+    var base = /rotate\((-?[\d.]+)deg\)/.exec(el.style.transform || '');
+    if (base) return parseFloat(base[1]);
+    var m = /^matrix\(([^,]+),([^,]+)/.exec(getComputedStyle(el).transform || '');
+    return m ? Math.round((Math.atan2(parseFloat(m[2]), parseFloat(m[1])) * 180) / Math.PI * 1000) / 1000 : 0;
+  }
+
   /* move-to: 앞 움직임이 끝난 상태 → 이번 도착 상태. 상태는 원래 자리 기준이고 요소 자체 회전을 더한다. */
   function moveDef(el, to, moved) {
     if (!to || typeof to !== 'object') return null;
     var rec = null;
     for (var i = 0; i < moved.length; i++) if (moved[i].el === el) rec = moved[i];
-    var base = /rotate\((-?[\d.]+)deg\)/.exec(el.style.transform || '');
-    var rot0 = base ? parseFloat(base[1]) : 0;
+    var rot0 = baseRotation(el);
     var from = rec ? rec.st : { x: 0, y: 0, sx: 1, sy: 1, r: 0, o: 1 };
     var st = { x: num(to.x, 0), y: num(to.y, 0), sx: num(to.sx, 1), sy: num(to.sy, 1), r: num(to.r, 0), o: num(to.o, 1) };
     if (rec) rec.st = st;

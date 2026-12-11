@@ -11,7 +11,7 @@ use image::GenericImageView;
 
 use super::html::AssetResolver;
 use crate::assets::AssetStore;
-use crate::model::{Asset, AssetKind, Background, Content, Id, Presentation};
+use crate::model::{Asset, AssetKind, Background, Content, Fill, Id, Presentation};
 
 /// 표시 크기 대비 최대 배율.
 const MAX_SCALE: f32 = 2.0;
@@ -78,6 +78,9 @@ fn display_boxes(doc: &Presentation) -> BTreeMap<Id, (f32, f32)> {
             if let Content::Image { asset_id, .. } = &el.content {
                 add(asset_id, el.frame.w, el.frame.h);
             }
+            if let Fill::Image { asset_id, .. } = &el.style.fill {
+                add(asset_id, el.frame.w, el.frame.h);
+            }
         }
     }
     out
@@ -139,6 +142,8 @@ mod tests {
             Some((1600, 800)),
         );
         doc.slides[0].elements.push(Element {
+            lock_aspect: false,
+            web: Default::default(),
             id: "e1".into(),
             frame: Frame {
                 x: 0.0,

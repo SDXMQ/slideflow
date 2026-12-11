@@ -8,6 +8,8 @@ use slideflow_core::{Command, Presentation};
 
 fn ink_el(points: Vec<[f32; 2]>, highlighter: bool) -> Element {
     Element {
+        lock_aspect: false,
+        web: Default::default(),
         id: String::new(),
         frame: Frame {
             x: 100.0,

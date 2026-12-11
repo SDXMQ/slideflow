@@ -94,23 +94,17 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
         &stripped
     };
     let mut out = String::with_capacity(16 * 1024);
-    out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
-    out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-    let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
-    let _ = writeln!(out, "<title>{}</title>", esc_text(&doc.meta.title));
-    for url in font_css_urls(doc) {
-        let _ = writeln!(out, "<link rel=\"stylesheet\" href=\"{}\">", esc_attr(&url));
-    }
+    push_head_meta(&mut out, doc);
     out.push_str("<style>\n");
-    push_font_faces(&mut out, doc, assets, &opts.system_fonts);
     out.push_str(RUNTIME_CSS);
     super::effects::push_css(&mut out, doc);
-    let _ = writeln!(
-        out,
-        "\n.sf-deck{{--sf-font-heading:{};--sf-font-body:{};font-family:var(--sf-font-body)}}",
-        font_stack(&doc.theme.fonts.heading),
-        font_stack(&doc.theme.fonts.body)
-    );
+    out.push('\n');
+    out.push_str(&deck_css(doc, assets, &opts.system_fonts));
+    if !doc.stylesheet.trim().is_empty() {
+        out.push_str("/* 문서 스타일시트 */\n");
+        out.push_str(&escape_style_close(&doc.stylesheet));
+        out.push('\n');
+    }
     out.push_str("</style>\n</head>\n<body>\n");
     out.push_str(&render_deck_markup(doc, assets));
     if opts.embed_source {
@@ -129,6 +123,45 @@ pub fn render_deck(doc: &Presentation, assets: &dyn AssetResolver, opts: &Export
     }
     out.push_str("</body>\n</html>\n");
     out
+}
+
+/// 문서마다 달라지는 CSS: 가져온 글꼴·PC 글꼴 `@font-face` 와 테마 글꼴 변수.
+/// 단일 HTML 은 런타임 CSS 뒤에, zip 내보내기는 `css/style.css` 앞에 넣는다.
+pub(crate) fn deck_css(doc: &Presentation, assets: &dyn AssetResolver, system_fonts: &[SystemFontFile]) -> String {
+    let mut out = String::new();
+    push_font_faces(&mut out, doc, assets, system_fonts);
+    let _ = writeln!(
+        out,
+        ".sf-deck{{--sf-font-heading:{};--sf-font-body:{};font-family:var(--sf-font-body)}}",
+        font_stack(&doc.theme.fonts.heading),
+        font_stack(&doc.theme.fonts.body)
+    );
+    out
+}
+
+/// `<style>` 안에 넣을 사용자 CSS 에서 `</style` 을 깨뜨린다 (대소문자 무시).
+pub(crate) fn escape_style_close(css: &str) -> String {
+    let lower = css.to_ascii_lowercase();
+    let mut out = String::with_capacity(css.len());
+    let mut last = 0;
+    for (i, _) in lower.match_indices("</style") {
+        out.push_str(&css[last..i]);
+        out.push_str("<\\/");
+        last = i + 2;
+    }
+    out.push_str(&css[last..]);
+    out
+}
+
+/// `<head>` 공통 부분: charset, viewport, generator, 제목, 웹폰트 링크.
+pub(crate) fn push_head_meta(out: &mut String, doc: &Presentation) {
+    out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
+    out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
+    let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(out, "<title>{}</title>", esc_text(&doc.meta.title));
+    for url in font_css_urls(doc) {
+        let _ = writeln!(out, "<link rel=\"stylesheet\" href=\"{}\">", esc_attr(&url));
+    }
 }
 
 /// `<div class="sf-deck">…</div>` 덱 마크업 (런타임·소스 JSON 없음).
@@ -371,10 +404,29 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
             let _ = write!(css, "--sf-eh:{}px;", num(el.frame.h));
         }
     }
+    // 고급 모드 웹 속성: 클래스는 뒤에 붙이고, 요소 CSS 는 인라인 스타일 맨 끝에 둬서 앞 선언을 덮는다.
+    let mut class_list = classes.join(" ");
+    for c in el.web.classes.iter().filter(|c| crate::model::is_web_name(c)) {
+        class_list.push(' ');
+        class_list.push_str(c);
+    }
+    if !el.web.css.is_empty() {
+        let user = el.web.css.trim();
+        if !css.is_empty() && !css.ends_with(';') {
+            css.push(';');
+        }
+        css.push_str(user);
+    }
+    let id_attr = if crate::model::is_web_name(&el.web.html_id) {
+        format!(" id=\"{}\"", el.web.html_id)
+    } else {
+        String::new()
+    };
     let _ = write!(
         out,
-        "<div class=\"{}\" data-el-id=\"{}\"{} style=\"{}\"",
-        classes.join(" "),
+        "<div class=\"{}\"{} data-el-id=\"{}\"{} style=\"{}\"",
+        class_list,
+        id_attr,
         esc_attr(&el.id),
         anchor_attrs,
         esc_attr(&css)
@@ -434,6 +486,7 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
         let _ = write!(out, " data-anims=\"{}\"", esc_attr(&format!("[{}]", list.join(","))));
     }
     out.push('>');
+    render_fill_image(out, doc, el, assets);
     match &el.content {
         Content::Text(t) => render_text(out, t),
         Content::Shape { shape, adjust, .. } => {
@@ -775,6 +828,27 @@ fn frame_css(f: &Frame) -> String {
     s
 }
 
+/// 그림 채우기: 도형·텍스트 상자 뒤에 깔리는 `<img>`. 도형은 clip-path, 둥근 모서리는 `border-radius:inherit`
+/// 로 같이 잘린다. 뒤따르는 내용은 런타임 CSS 가 위로 올린다.
+fn render_fill_image(out: &mut String, doc: &Presentation, el: &Element, assets: &dyn AssetResolver) {
+    let Fill::Image { asset_id, fit } = &el.style.fill else {
+        return;
+    };
+    let fillable = matches!(&el.content, Content::Text(_)) || matches!(&el.content, Content::Shape { shape } if *shape != ShapeKind::Line);
+    if !fillable {
+        return;
+    }
+    if let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u))) {
+        let _ = write!(
+            out,
+            "<img class=\"sf-fill-img\" alt=\"\" data-asset-id=\"{}\" src=\"{}\" style=\"object-fit:{}\">",
+            esc_attr(&asset.id),
+            esc_attr(&url),
+            fit.css()
+        );
+    }
+}
+
 fn style_css(css: &mut String, st: &Style, content: &Content) {
     // SVG 로 그리는 도형: 채우기·테두리·그림자는 SVG 쪽 (그림자는 drop-shadow)
     let svg_shape = matches!(content, Content::Shape { shape, adjust, .. } if !super::shapes::css_drawn(*shape, adjust));
@@ -807,6 +881,8 @@ fn style_css(css: &mut String, st: &Style, content: &Content) {
         } else if st.radius > 0.0 {
             let _ = write!(css, "border-radius:{}px;", num(st.radius));
         }
+        // 그림 채우기는 요소 첫 자식 <img class="sf-fill-img"> 로 그린다 (render_fill_image).
+        Fill::Image { .. } => {}
     }
     let mut filters = vec![];
     if let Some(sh) = &st.shadow {
@@ -1104,7 +1180,7 @@ fn align_css(a: TextAlign) -> &'static str {
 
 // ---------- 메모 ----------
 
-fn without_memos(doc: &Presentation) -> Presentation {
+pub(crate) fn without_memos(doc: &Presentation) -> Presentation {
     let mut d = doc.clone();
     d.slides.iter_mut().for_each(|s| s.memos.clear());
     d
@@ -1264,6 +1340,8 @@ mod tests {
         let mut doc = Presentation::new("t");
         let sid = doc.slides[0].id.clone();
         doc.slide_mut(&sid).unwrap().elements.push(Element {
+            lock_aspect: false,
+            web: Default::default(),
             id: "e1".into(),
             frame: Frame {
                 x: 0.0,

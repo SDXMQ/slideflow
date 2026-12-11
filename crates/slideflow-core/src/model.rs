@@ -35,6 +35,9 @@ pub struct Presentation {
     /// 비어 있으면 마스터 없이 테마만 쓴다 (예전 문서).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layouts: Vec<Slide>,
+    /// 고급 모드: 문서 스타일시트 (CSS). 편집 화면과 내보낸 웹 모두에 적용된다.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub stylesheet: String,
 }
 
 /// 문서 글꼴 하나.
@@ -382,6 +385,12 @@ pub struct Element {
     /// 개체 틀: 레이아웃의 같은 종류·번호 개체 틀과 이어진다 (위치·서식을 따라감).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<Placeholder>,
+    /// 가로세로 비율 고정: 크기를 바꿀 때 비율을 지킨다 (편집 화면 동작만 바꾼다).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lock_aspect: bool,
+    /// 고급 모드: HTML id·클래스·요소 CSS. 내보낸 웹에 그대로 쓰인다.
+    #[serde(default, skip_serializing_if = "WebProps::is_empty")]
+    pub web: WebProps,
 }
 
 /// 개체 틀 표시.
@@ -401,6 +410,75 @@ pub enum PlaceholderKind {
     Subtitle,
     Body,
     Picture,
+}
+
+/// 고급 모드에서 정하는 웹 개발용 속성. 모두 비어 있으면 저장하지 않는다.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebProps {
+    /// HTML `id` 속성 (예: `hero`). 앵커 링크·스크립트에서 찾을 때 쓴다.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub html_id: String,
+    /// 추가 CSS 클래스 (예: `card`, `is-primary`). 문서 스타일시트에서 꾸민다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classes: Vec<String>,
+    /// 이 요소에만 적용할 CSS 선언 (예: `border-radius: 12px; cursor: pointer;`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
+}
+
+impl WebProps {
+    pub fn is_empty(&self) -> bool {
+        self.html_id.is_empty() && self.classes.is_empty() && self.css.is_empty()
+    }
+}
+
+/// 문서 스타일시트 최대 길이 (바이트).
+pub const STYLESHEET_MAX: usize = 200_000;
+/// 요소 CSS 최대 길이 (바이트).
+pub const ELEMENT_CSS_MAX: usize = 20_000;
+
+/// HTML id·클래스 이름으로 쓸 수 있는지: 영문자로 시작하고 영문·숫자·`-`·`_` 만.
+pub fn is_web_name(s: &str) -> bool {
+    let mut chars = s.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        && s.len() <= 64
+}
+
+/// 웹 속성 검사·정리: 앞뒤 공백 제거, 빈·중복 클래스 제거.
+pub fn validate_web_props(mut web: WebProps) -> crate::Result<WebProps> {
+    use crate::Error;
+    web.html_id = web.html_id.trim().to_string();
+    if !web.html_id.is_empty() && !is_web_name(&web.html_id) {
+        return Err(Error::Invalid(format!(
+            "HTML id 는 영문자로 시작하고 영문·숫자·-·_ 만 쓸 수 있어요: {}",
+            web.html_id
+        )));
+    }
+    let mut classes: Vec<String> = Vec::new();
+    for c in web.classes.iter().flat_map(|c| c.split_whitespace()) {
+        if !is_web_name(c) {
+            return Err(Error::Invalid(format!(
+                "클래스 이름은 영문자로 시작하고 영문·숫자·-·_ 만 쓸 수 있어요: {c}"
+            )));
+        }
+        if c.starts_with("sf-") {
+            return Err(Error::Invalid(format!("sf- 로 시작하는 클래스는 SlideFlow 가 씁니다: {c}")));
+        }
+        if !classes.iter().any(|x| x == c) {
+            classes.push(c.to_string());
+        }
+    }
+    if classes.len() > 32 {
+        return Err(Error::Invalid("클래스는 32개까지 붙일 수 있어요".into()));
+    }
+    web.classes = classes;
+    if web.css.len() > ELEMENT_CSS_MAX {
+        return Err(Error::Invalid("요소 CSS 가 너무 깁니다".into()));
+    }
+    web.css = web.css.trim().to_string();
+    Ok(web)
 }
 
 /// 상대 위치 기준. 화면비가 슬라이드와 다를 때 늘어난 여백을 어느 쪽에 둘지 정한다.
@@ -585,6 +663,35 @@ pub enum Fill {
         angle: f32,
         stops: Vec<GradientStop>,
     },
+    /// 그림 채우기 (도형·텍스트 상자). 도형 모양대로 잘린다.
+    Image {
+        asset_id: Id,
+        #[serde(default)]
+        fit: ImageFit,
+    },
+}
+
+/// 그림 채우기 맞춤 방식 (CSS `object-fit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ImageFit {
+    /// 잘라서 꽉 채우기 (`cover`)
+    #[default]
+    Cover,
+    /// 전체가 보이게 맞추기 (`contain`)
+    Contain,
+    /// 비율 무시하고 늘이기 (`fill`)
+    Stretch,
+}
+
+impl ImageFit {
+    pub fn css(self) -> &'static str {
+        match self {
+            ImageFit::Cover => "cover",
+            ImageFit::Contain => "contain",
+            ImageFit::Stretch => "fill",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1393,6 +1500,7 @@ impl Presentation {
     /// 빈 슬라이드 1장짜리 새 문서.
     pub fn new(title: impl Into<String>) -> Self {
         let mut p = Self {
+            stylesheet: String::new(),
             meta: Meta {
                 title: title.into(),
                 schema_version: SCHEMA_VERSION,

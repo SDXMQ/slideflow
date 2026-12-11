@@ -115,6 +115,16 @@ export async function insertPicture() {
   });
 }
 
+/** 그림 파일을 골라 에셋으로만 등록 (그림 채우기 등). 취소·실패면 null */
+export async function pickImageAsset(): Promise<Asset | null> {
+  const file = await pickFile("image/*");
+  if (!file) return null;
+  return guarded(async () => {
+    const size = await mediaSize(file, "image");
+    return addAsset(file, "image", size ?? undefined);
+  });
+}
+
 /** 비디오/오디오: 파일 선택 → 에셋 등록 → 미디어 요소 */
 export async function insertMedia(kind: "video" | "audio") {
   const file = await pickFile(kind === "video" ? "video/*" : "audio/*");
@@ -214,6 +224,16 @@ export function shapeElement(kind: ShapeKind, frame?: Frame): Omit<Element, "id"
 }
 
 export const insertShape = (kind: ShapeKind) => guarded(() => insertElement(shapeElement(kind)));
+
+/** 도형 기본 크기 (클릭만 했을 때) */
+export const shapeDefaultSize = (kind: ShapeKind) => SHAPE_SIZE[kind] ?? { w: 280, h: 280 };
+
+/** 도형 그리기 도구 값 (editor().tool). 캔버스에서 끌어서 그린다: canvas/layers/shapeDraw.tsx */
+export const shapeTool = (kind: ShapeKind) => `shape:${kind}`;
+export const shapeOfTool = (tool: string): ShapeKind | null => (tool.startsWith("shape:") ? (tool.slice(6) as ShapeKind) : null);
+
+/** 그 자리에 도형 삽입 (그리기 도구가 끝날 때) */
+export const insertShapeAt = (kind: ShapeKind, frame: Frame) => guarded(() => insertElement(shapeElement(kind, frame)));
 
 export async function insertIcon(name: string, nodes: SvgNode[]) {
   await guarded(() =>

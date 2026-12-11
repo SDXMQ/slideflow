@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use slideflow_core::export::html::{self, DataUriResolver, ExportOptions};
+use slideflow_core::export::site;
 use slideflow_core::format::sflow;
 use slideflow_core::{MemoryAssets, Presentation, import, sample};
 
@@ -32,11 +33,11 @@ enum Cmd {
         #[arg(long, default_value = "새 프레젠테이션")]
         title: String,
     },
-    /// 단일 HTML 로 내보내기
+    /// 단일 HTML 로 내보내기 (--zip 이면 HTML·CSS·JS·에셋을 나눈 웹사이트 zip)
     Export {
         /// 입력 (.sflow / .json / .html)
         input: PathBuf,
-        /// 출력 HTML (기본: 입력 이름.html)
+        /// 출력 파일 (기본: 입력 이름.html, --zip 이면 입력 이름.zip)
         #[arg(short, long)]
         output: Option<PathBuf>,
         /// 소스 JSON 을 내장하지 않음 (앱에서 다시 열 수 없게 됨)
@@ -48,6 +49,9 @@ enum Cmd {
         /// 슬라이드 메모를 빼고 내보냄 (HTML 주석과 내장 소스 JSON 모두)
         #[arg(long)]
         no_memos: bool,
+        /// index.html, css/, js/, assets/ 로 나눈 웹사이트 zip 으로 내보냄
+        #[arg(long)]
+        zip: bool,
     },
     /// 문서를 다른 형식으로 변환 (예: 내보낸 HTML → .sflow)
     Convert { input: PathBuf, output: PathBuf },
@@ -79,9 +83,10 @@ fn main() -> Result<()> {
             no_source,
             no_runtime,
             no_memos,
+            zip,
         } => {
             let (doc, assets) = read_doc(&input)?;
-            let output = output.unwrap_or_else(|| input.with_extension("html"));
+            let output = output.unwrap_or_else(|| input.with_extension(if zip { "zip" } else { "html" }));
             if output == input {
                 bail!("입력과 출력 경로가 같습니다: {}", output.display());
             }
@@ -91,6 +96,22 @@ fn main() -> Result<()> {
                 include_memos: !no_memos,
                 ..ExportOptions::default()
             };
+            if zip {
+                let files = site::render_site(&doc, &assets, &opts);
+                let f = File::create(&output).with_context(|| format!("쓰기 실패: {}", output.display()))?;
+                let w =
+                    site::write_zip(&files, std::io::BufWriter::new(f)).with_context(|| format!("zip 쓰기 실패: {}", output.display()))?;
+                w.into_inner()
+                    .map_err(|e| e.into_error())
+                    .with_context(|| format!("zip 쓰기 실패: {}", output.display()))?;
+                println!(
+                    "내보내기: {} ({} 슬라이드, 파일 {}개)",
+                    output.display(),
+                    doc.slides.len(),
+                    files.len()
+                );
+                return Ok(());
+            }
             let out = html::render_deck(&doc, &DataUriResolver(&assets), &opts);
             std::fs::write(&output, &out).with_context(|| format!("쓰기 실패: {}", output.display()))?;
             println!(

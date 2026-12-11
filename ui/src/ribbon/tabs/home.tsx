@@ -60,8 +60,9 @@ import {
 } from "../../editor/actions.ts";
 import { registerFont } from "../../design/fonts.ts";
 import { buildLayout, layoutChoices, slideFor, type LayoutPreset } from "../../editor/layouts.ts";
+import { shapeTool } from "../../editor/insert.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
-import { clone, type Element, type Run, type Style, type TextAlign } from "../../model.ts";
+import { clone, type Command, type Element, type Run, type Style, type TextAlign } from "../../model.ts";
 import {
   ColorDropdown,
   ColorPalette,
@@ -170,32 +171,55 @@ async function applyLayout(id: string) {
 }
 
 // ---------- 서식 복사 ----------
-let painter: { style: Style; run?: Run } | null = null;
+/**
+ * 서식 복사 (PowerPoint 처럼): 한 번 누르면 다음에 고른 개체 하나에, 두 번 누르면(빠르게)
+ * 끌 때까지 고르는 개체마다 적용한다. Esc 나 버튼을 다시 누르면 끝.
+ * 복사하는 것: 채우기·선·그림자·투명도·흐림(style), 효과, 텍스트면 첫 글자의 글꼴 서식.
+ */
+let painter: { style: Style; effects: Element["effects"]; run?: Run; sticky: boolean } | null = null;
 let painterUnsub: (() => void) | null = null;
+let painterStartedAt = 0;
 
-function startFormatPainter(src: Element, onDone: () => void) {
+function startFormatPainter(src: Element, onDone: () => void, sticky = false) {
   const run = src.content.type === "text" ? src.content.paragraphs[0]?.runs[0] : undefined;
-  painter = { style: clone(src.style), run: run && { ...run, text: "" } };
+  painter = { style: clone(src.style), effects: clone(src.effects), run: run && { ...run, text: "" }, sticky };
+  painterStartedAt = Date.now();
   painterUnsub?.();
   document.body.classList.add("format-painter");
-  painterUnsub = useEditor.subscribe((st, prev) => {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    stopFormatPainter();
+    onDone();
+  };
+  window.addEventListener("keydown", onKey);
+  const unsubStore = useEditor.subscribe((st, prev) => {
     if (st.selection === prev.selection || st.selection.length === 0) return;
     if (st.selection.length === 1 && st.selection[0] === src.id) return;
     const p = painter;
-    stopFormatPainter();
-    onDone();
     if (!p) return;
+    if (!p.sticky) {
+      stopFormatPainter();
+      onDone();
+    }
     applyToSelection((el) => {
+      const base: Command[] = [
+        { type: "setStyle", elementId: el.id, style: clone(p.style) },
+        { type: "setEffects", elementId: el.id, effects: clone(p.effects) },
+      ];
       if (el.content.type === "text" && p.run) {
         const { type: _t, ...rest } = el.content;
         const content = clone(rest);
         const { text: _x, link: _l, ...fmt } = p.run;
         content.paragraphs.forEach((para) => para.runs.forEach((r) => Object.assign(r, fmt)));
-        return { type: "batch", commands: [{ type: "setStyle", elementId: el.id, style: p.style }, { type: "setTextContent", elementId: el.id, content }] };
+        base.push({ type: "setTextContent", elementId: el.id, content });
       }
-      return { type: "setStyle", elementId: el.id, style: p.style };
+      return { type: "batch", commands: base };
     });
   });
+  painterUnsub = () => {
+    unsubStore();
+    window.removeEventListener("keydown", onKey);
+  };
 }
 
 function stopFormatPainter() {
@@ -203,6 +227,18 @@ function stopFormatPainter() {
   painterUnsub?.();
   painterUnsub = null;
   document.body.classList.remove("format-painter");
+}
+
+/** 서식 복사 버튼: 켜기 / (빠르게 두 번) 계속 켜 두기 / 끄기 */
+function toggleFormatPainter(src: Element | undefined, onDone: () => void) {
+  if (painter && !painter.sticky && Date.now() - painterStartedAt < 400 && src) {
+    startFormatPainter(src, onDone, true);
+  } else if (painter) {
+    stopFormatPainter();
+  } else if (src) {
+    startFormatPainter(src, onDone);
+  }
+  onDone();
 }
 
 // ---------- 스타일 편집 ----------
@@ -224,6 +260,7 @@ const QUICK_STYLES: { name: string; style: Partial<Style>; color: string }[] = [
 
 function HomeTab() {
   const sel = useSelectedElements();
+  const tool = useEditor((s) => s.tool);
   const clipboard = useEditor((s) => s.clipboard);
   const theme = useEditor((s) => s.doc?.theme.colors ?? NO_COLORS);
   const bodyFont = useEditor((s) => s.doc?.theme.fonts.body.family);
@@ -259,8 +296,8 @@ function HomeTab() {
   };
   const [paraDialog, setParaDialog] = useState(false);
 
-  const insertShape = (shape: "rect" | "ellipse") =>
-    insertElement({ ...newElement({ type: "shape", shape }, { x: 760, y: 340, w: 400, h: 400 }), style: { ...newElement({ type: "shape", shape }).style, fill: { type: "solid", color: theme[1] ?? "#2563eb" } } });
+  /** PowerPoint 처럼: 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기, 다시 누르면 취소) */
+  const insertShape = (shape: "rect" | "ellipse") => editor().setTool(tool === shapeTool(shape) ? "select" : shapeTool(shape));
   const insertTextBox = () => insertElement(newElement({ type: "text", ...textContent("텍스트를 입력하세요", { size: DEFAULT_SIZE }) }, { x: 560, y: 470, w: 800, h: 140 }));
 
   const fillColor = sel[0]?.style.fill.type === "solid" ? sel[0].style.fill.color : theme[1] ?? "#2563eb";
@@ -273,20 +310,14 @@ function HomeTab() {
         <RibbonStack>
           <RibbonButton icon={Scissors} label="잘라내기" disabled={!has} onClick={cutSelection} title="잘라내기 (Ctrl+X)" />
           <RibbonButton icon={Copy} label="복사" disabled={!has} onClick={copySelection} title="복사 (Ctrl+C)" />
-          <Advanced>
-            <RibbonButton
-              icon={Paintbrush}
-              label="서식 복사"
-              disabled={sel.length !== 1}
-              active={painter !== null}
-              onClick={() => {
-                if (painter) stopFormatPainter();
-                else if (sel[0]) startFormatPainter(sel[0], rerender);
-                rerender();
-              }}
-              title="서식 복사: 누른 뒤 다른 개체를 클릭하면 서식을 적용합니다"
-            />
-          </Advanced>
+          <RibbonButton
+            icon={Paintbrush}
+            label={painter?.sticky ? "서식 복사 (계속)" : "서식 복사"}
+            disabled={!painter && sel.length !== 1}
+            active={painter !== null}
+            onClick={() => toggleFormatPainter(sel[0], rerender)}
+            title="서식 복사: 누른 뒤 다른 개체를 클릭하면 서식을 적용합니다. 빠르게 두 번 누르면 여러 개체에 계속 적용하고, Esc 로 끝냅니다"
+          />
         </RibbonStack>
       </RibbonGroup>
 
@@ -540,10 +571,10 @@ function HomeTab() {
           <button type="button" className="shape-quick-item" title="텍스트 상자" onClick={insertTextBox}>
             <Type size={18} />
           </button>
-          <button type="button" className="shape-quick-item" title="사각형" onClick={() => insertShape("rect")}>
+          <button type="button" className={`shape-quick-item${tool === shapeTool("rect") ? " is-on" : ""}`} title="사각형 (끌어서 그리기)" aria-pressed={tool === shapeTool("rect")} onClick={() => insertShape("rect")}>
             <Square size={18} />
           </button>
-          <button type="button" className="shape-quick-item" title="타원" onClick={() => insertShape("ellipse")}>
+          <button type="button" className={`shape-quick-item${tool === shapeTool("ellipse") ? " is-on" : ""}`} title="타원 (끌어서 그리기)" aria-pressed={tool === shapeTool("ellipse")} onClick={() => insertShape("ellipse")}>
             <Circle size={18} />
           </button>
         </div>
