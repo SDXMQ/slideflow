@@ -13,7 +13,7 @@ import { fitStage } from "../stage/fit.ts";
 import { boundsOf, HANDLES, resizeFrame, rotationFromPointer, roundFrame, snapBox, type Handle } from "./geometry.ts";
 import { canvasLayers } from "./registry.ts";
 import { recordMoves, useAnimRec } from "../animation/record.ts";
-import { TextEditor } from "./TextEditor.tsx";
+import { editTextAt, TextEditor } from "./TextEditor.tsx";
 import { startTableEditAt } from "./layers/table.tsx";
 import { openObjectPane } from "../editor/objects.ts";
 import { SlideFlow } from "../slideshow/runtime.ts";
@@ -67,6 +67,8 @@ export function Canvas() {
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  /** 마지막으로 누른 개체 (두 번 클릭은 포인터 캡처 때문에 뷰포트로 오므로 이것으로 대상을 안다) */
+  const lastDownRef = useRef<Id | null>(null);
   const menu = useCanvasMenu((m) => m.menu);
   const openMenu = useCanvasMenu((m) => m.open);
   const closeMenu = useCanvasMenu((m) => m.close);
@@ -307,6 +309,7 @@ export function Canvas() {
   const startMove = (e: React.PointerEvent, id: Id) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    lastDownRef.current = id;
     const s = editor();
     let sel = s.selection;
     // 그룹 요소는 그룹째 (Alt: 그룹 안의 요소 하나만)
@@ -372,6 +375,25 @@ export function Canvas() {
     viewportRef.current?.setPointerCapture(e.pointerId);
   };
 
+  /**
+   * 개체 두 번 클릭: 텍스트는 누른 자리에 커서를 두고 편집, 그림은 자르기, 표는 칸 편집.
+   * 첫 번째 pointerdown 이 뷰포트에 포인터를 캡처하므로 dblclick 은 개체 대신 뷰포트로 온다.
+   */
+  const onDoubleClick = (e: React.MouseEvent) => {
+    if (tool !== "select") return;
+    const t = e.target as HTMLElement;
+    // 편집기·레이어 안쪽의 두 번 클릭(단어 고르기 등)은 그쪽 몫
+    if (t !== e.currentTarget && !t.closest(".sel-layer .hitbox")) return;
+    const id = lastDownRef.current;
+    const el = id ? slide?.elements.find((x) => x.id === id) : undefined;
+    if (!el) return;
+    e.stopPropagation();
+    if (el.content.type === "text") editTextAt(el.id, e.clientX, e.clientY);
+    else if (el.content.type === "image") !el.locked && useCrop.getState().start(el.id);
+    else if (el.content.type === "table") startTableEditAt(el.id, toStage(e.clientX, e.clientY));
+    else openObjectPane(el.content.type);
+  };
+
   const single = selection.length === 1 ? selection[0] : null;
   const selFrames = selection.map((id) => frames[id]).filter(Boolean);
   const groupBox = selection.length > 1 && selFrames.length ? boundsOf(selFrames) : null;
@@ -391,7 +413,9 @@ export function Canvas() {
     <div
       ref={viewportRef}
       className={`canvas-viewport${showRuler ? " with-ruler" : ""}`}
+      onPointerDownCapture={() => (lastDownRef.current = null)}
       onPointerDown={onBackgroundDown}
+      onDoubleClick={onDoubleClick}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
@@ -426,13 +450,6 @@ export function Canvas() {
                     const s = editor();
                     if (!s.selection.includes(el.id)) s.setSelection(expandToGroups(slide, [el.id]));
                     openMenu({ x: e.clientX, y: e.clientY, items: objectMenu(el) });
-                  }}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    if (el.content.type === "text") editor().setEditingText(el.id);
-                    else if (el.content.type === "image") !el.locked && useCrop.getState().start(el.id);
-                    else if (el.content.type === "table") startTableEditAt(el.id, toStage(e.clientX, e.clientY));
-                    else openObjectPane(el.content.type);
                   }}
                 >
                   {isSel && <div className="sel-outline" style={{ borderWidth: 1.5 / scale }} />}

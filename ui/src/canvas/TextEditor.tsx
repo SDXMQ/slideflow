@@ -10,6 +10,15 @@ import { fromDoc, setActiveRichText, toDoc } from "./richText.ts";
 import { SfTypography } from "./typography.ts";
 import { proofingAttrs, useProofing } from "../editor/proofing.ts";
 
+/** 두 번 클릭으로 편집을 열 때 커서를 둘 화면 좌표 (다음에 열리는 그 요소의 편집기가 한 번 쓴다) */
+let caretAt: { id: string; x: number; y: number; t: number } | null = null;
+
+/** 텍스트 요소를 편집 모드로 열고, 누른 자리(화면 좌표)에 커서를 둔다 */
+export function editTextAt(id: string, clientX: number, clientY: number) {
+  caretAt = { id, x: clientX, y: clientY, t: performance.now() };
+  editor().setEditingText(id);
+}
+
 /**
  * 텍스트 편집 모드 (DESIGN §10): 편집 중인 박스에만 Tiptap 을 붙인다.
  * - 편집 중 Ctrl+Z/Y 는 Tiptap 내부 히스토리만 쓴다 (전역 단축키는 contentEditable 에서 동작하지 않음).
@@ -87,9 +96,26 @@ export function TextEditor({ element }: { element: Element }) {
         tiptap.commands.focus();
       },
     });
-    tiptap.commands.focus("end");
-    tiptap.commands.selectAll();
-    return () => setActiveRichText(null);
+    // 개발 모드(StrictMode)는 효과를 두 번 돌리므로 쓴 뒤에 지운다. 오래된 요청은 무시
+    const at = caretAt?.id === element.id && performance.now() - caretAt.t < 1000 ? caretAt : null;
+    let raf = 0;
+    if (at) {
+      // 두 번 클릭: 편집기가 제자리에 그려진 뒤 누른 자리에 커서 (글 밖이면 끝으로)
+      tiptap.commands.focus("end");
+      raf = requestAnimationFrame(() => {
+        if (tiptap.isDestroyed) return;
+        caretAt = null;
+        const pos = tiptap.view.posAtCoords({ left: at.x, top: at.y });
+        if (pos) tiptap.chain().setTextSelection(pos.pos).focus().run();
+      });
+    } else {
+      tiptap.commands.focus("end");
+      tiptap.commands.selectAll();
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      setActiveRichText(null);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tiptap]);
 
