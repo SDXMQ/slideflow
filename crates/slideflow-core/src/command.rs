@@ -150,6 +150,11 @@ pub enum Command {
         interactions: Vec<crate::model::Interaction>,
         start_hidden: bool,
     },
+    /// 화면 채우기로 볼 때의 위치 기준. None 이면 절대 위치.
+    SetAnchor {
+        element_id: Id,
+        anchor: Option<crate::model::Anchor>,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -444,6 +449,11 @@ impl Command {
                     interactions: old,
                     start_hidden: old_hidden,
                 }
+            }
+            SetAnchor { element_id, anchor } => {
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.anchor, anchor);
+                SetAnchor { element_id, anchor: old }
             }
         })
     }

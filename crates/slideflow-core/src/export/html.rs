@@ -140,6 +140,9 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
     if doc.show.loop_until_esc {
         out.push_str(" data-loop=\"true\"");
     }
+    if doc.show.fit == StageFit::Fill {
+        out.push_str(" data-fit=\"fill\"");
+    }
     out.push_str(">\n");
     for slide in &doc.slides {
         render_slide(&mut out, doc, slide, assets);
@@ -317,11 +320,23 @@ fn render_element(out: &mut String, doc: &Presentation, el: &Element, assets: &d
     if el.start_hidden {
         classes.push("sf-int-hidden");
     }
+    // 화면 채우기 위치 기준 (런타임이 data-fit="fill" 일 때만 쓴다)
+    let mut anchor_attrs = String::new();
+    if let Some(a) = el.anchor {
+        let _ = write!(anchor_attrs, " data-ax=\"{}\" data-ay=\"{}\"", a.x.as_str(), a.y.as_str());
+        if a.x == AnchorX::Stretch {
+            let _ = write!(css, "--sf-ew:{}px;", num(el.frame.w));
+        }
+        if a.y == AnchorY::Stretch {
+            let _ = write!(css, "--sf-eh:{}px;", num(el.frame.h));
+        }
+    }
     let _ = write!(
         out,
-        "<div class=\"{}\" data-el-id=\"{}\" style=\"{}\"",
+        "<div class=\"{}\" data-el-id=\"{}\"{} style=\"{}\"",
         classes.join(" "),
         esc_attr(&el.id),
+        anchor_attrs,
         esc_attr(&css)
     );
     out.push_str(&fx_attrs);
@@ -1256,6 +1271,7 @@ mod tests {
             content,
             interactions: vec![],
             start_hidden: false,
+            anchor: None,
         });
         doc
     }

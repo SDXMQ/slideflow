@@ -1,4 +1,4 @@
-import { EyeOff, MonitorPlay, Play, Repeat, Settings2, SquarePlay } from "lucide-react";
+import { EyeOff, Maximize, MonitorPlay, Play, RectangleHorizontal, Repeat, Settings2, SquarePlay } from "lucide-react";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
 import { useShowPrefs } from "../../slideshow/showPrefs.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
@@ -10,11 +10,13 @@ function SlideShowTab() {
   const slide = useCurrentSlide();
   const presenter = useShowPrefs((s) => s.presenter);
   const loop = doc?.show?.loopUntilEsc ?? false;
+  const fit = doc?.show?.fit ?? "letterbox";
 
   const toggleHidden = () => {
     if (slide) editor().apply({ type: "setSlideHidden", slideId: slide.id, hidden: !slide.hidden });
   };
   const setLoop = (v: boolean) => editor().apply({ type: "setShowSettings", show: { ...(doc?.show ?? { loopUntilEsc: false }), loopUntilEsc: v } });
+  const setFit = (v: "letterbox" | "fill") => editor().apply({ type: "setShowSettings", show: { ...(doc?.show ?? { loopUntilEsc: false }), fit: v } });
 
   return (
     <>
@@ -49,6 +51,25 @@ function SlideShowTab() {
                 checked={presenter}
                 onClick={() => {
                   useShowPrefs.getState().setPresenter(!presenter);
+                  close();
+                }}
+              />
+              <MenuHeader>화면비가 다른 화면</MenuHeader>
+              <MenuItem
+                icon={RectangleHorizontal}
+                label="슬라이드 비율 유지 (검은 여백)"
+                checked={fit === "letterbox"}
+                onClick={() => {
+                  setFit("letterbox");
+                  close();
+                }}
+              />
+              <MenuItem
+                icon={Maximize}
+                label="화면 채우기 (요소는 위치 기준대로)"
+                checked={fit === "fill"}
+                onClick={() => {
+                  setFit("fill");
                   close();
                 }}
               />

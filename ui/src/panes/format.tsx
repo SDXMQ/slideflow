@@ -1,7 +1,7 @@
 import { boundsOf } from "../canvas/geometry.ts";
 import { applyToSelection, groupSelection, selectionHasGroup, ungroupSelection } from "../editor/actions.ts";
 import { editor, useEditor, useSelectedElements } from "../editor/store.ts";
-import type { Border, Command, Element, Frame, Style } from "../model.ts";
+import type { Anchor, AnchorX, AnchorY, Border, Command, Element, Frame, Style } from "../model.ts";
 import { RibbonNumber } from "../ribbon/components.tsx";
 import { ColorField } from "./background.tsx";
 import type { PaneDef } from "./registry.ts";
@@ -11,6 +11,27 @@ const round = (v: number) => Math.round(v * 10) / 10;
 /** 선택 요소들의 frame 을 한 번에 커밋 */
 function setFrames(els: Element[], fn: (f: Frame) => Frame) {
   return editor().apply({ type: "setFrames", frames: els.map((e) => [e.id, fn(e.frame)]) });
+}
+
+const ANCHOR_X: [AnchorX, string][] = [
+  ["left", "왼쪽"],
+  ["center", "가운데"],
+  ["right", "오른쪽"],
+  ["stretch", "양쪽 (늘이기)"],
+];
+const ANCHOR_Y: [AnchorY, string][] = [
+  ["top", "위"],
+  ["middle", "가운데"],
+  ["bottom", "아래"],
+  ["stretch", "위아래 (늘이기)"],
+];
+
+/** 가운데·가운데는 절대 위치와 같으므로 null 로 저장한다 */
+function setAnchors(next: (a: Anchor) => Anchor) {
+  return applyToSelection((el) => {
+    const a = next(el.anchor ?? { x: "center", y: "middle" });
+    return { type: "setAnchor", elementId: el.id, anchor: a.x === "center" && a.y === "middle" ? null : a } as Command;
+  });
 }
 
 function setStyles(fn: (s: Style) => Style) {
@@ -25,11 +46,13 @@ function setStyles(fn: (s: Style) => Style) {
 function FormatPane() {
   const els = useSelectedElements();
   const theme = useEditor((s) => s.doc?.theme.colors);
+  const fit = useEditor((s) => s.doc?.show?.fit ?? "letterbox");
   if (!els.length) return <div className="bg-pane bg-muted">개체를 선택하면 서식을 바꿀 수 있습니다.</div>;
 
   const multi = els.length > 1;
   const box = multi ? { ...boundsOf(els.map((e) => e.frame)), rotation: 0 } : els[0].frame;
   const first = els[0].style;
+  const anchor = els[0].anchor ?? { x: "center", y: "middle" };
 
   /** 묶음 상자를 next 로 옮기고 늘린다 (요소 하나면 frame 그대로) */
   const setBox = (next: Partial<Frame>) => {
@@ -63,6 +86,46 @@ function FormatPane() {
             그룹 해제
           </button>
         </div>
+      </fieldset>
+
+      <fieldset className="bg-kinds">
+        <legend>화면비가 다를 때 위치</legend>
+        <div className="bg-row">
+          <span>가로</span>
+          <select value={anchor.x} onChange={(e) => setAnchors((a) => ({ ...a, x: e.target.value as AnchorX }))}>
+            {ANCHOR_X.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="bg-row">
+          <span>세로</span>
+          <select value={anchor.y} onChange={(e) => setAnchors((a) => ({ ...a, y: e.target.value as AnchorY }))}>
+            {ANCHOR_Y.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </div>
+        <label title="쇼와 내보낸 HTML 에서 검은 여백 없이 화면을 채웁니다 (문서 전체 설정)">
+          <input
+            type="checkbox"
+            checked={fit === "fill"}
+            onChange={(e) => {
+              const show = editor().doc?.show ?? { loopUntilEsc: false };
+              editor().apply({ type: "setShowSettings", show: { ...show, fit: e.target.checked ? "fill" : "letterbox" } });
+            }}
+          />
+          화면 채우기로 보기
+        </label>
+        <span className="bg-muted">
+          {fit === "fill"
+            ? "가운데는 슬라이드 비율 영역 안의 절대 위치이고, 왼쪽·오른쪽·위·아래는 화면 가장자리에서 같은 거리를 지킵니다."
+            : "화면 채우기를 켜면 휴대폰·울트라와이드처럼 비율이 다른 화면에서 이 기준대로 자리를 잡습니다."}
+        </span>
       </fieldset>
 
       <fieldset className="bg-kinds">
