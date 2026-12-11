@@ -6,7 +6,7 @@
 
 **슬라이드를 만들고, HTML 파일 하나로 내보내 브라우저에서 바로 발표하세요.**
 
-[English](README.en.md) · [웹에서 써 보기](https://sdxmq.github.io/slideflow/app/) · [데모 보기](https://sdxmq.github.io/slideflow/demo/) · [설치 파일 받기](https://github.com/SDXMQ/slideflow/releases)
+[English](README.en.md) · [소개 페이지](https://sdxmq.github.io/slideflow/) · [데모 보기](https://sdxmq.github.io/slideflow/demo/) · [설치 파일 받기](https://github.com/SDXMQ/slideflow/releases)
 
 <img src="docs/media/demo-cover.png" width="420" alt="SlideFlow 로 내보낸 데모 덱 표지"> <img src="docs/media/demo-cards.png" width="420" alt="글래스 카드와 애니메이션이 있는 데모 슬라이드">
 

@@ -33,8 +33,8 @@ impl<'a> OptimizedImages<'a> {
             }
             let Some(bytes) = store.get(&asset.path) else { continue };
             let target = boxes.get(&asset.id).copied();
-            if let Some((mime, out)) = optimize(bytes, &asset.mime, target, quality) {
-                urls.insert(asset.id.clone(), data_uri(mime, &out));
+            if let Some(webp) = optimize(bytes, &asset.mime, target, quality) {
+                urls.insert(asset.id.clone(), data_uri("image/webp", &webp));
             }
         }
         Self { store, urls }
@@ -83,8 +83,8 @@ fn display_boxes(doc: &Presentation) -> BTreeMap<Id, (f32, f32)> {
     out
 }
 
-/// 줄이고 다시 압축 (MIME, 바이트). 원본보다 커지거나 처리할 수 없으면 None.
-fn optimize(bytes: &[u8], mime: &str, target: Option<(f32, f32)>, quality: f32) -> Option<(&'static str, Vec<u8>)> {
+/// 줄이고 WebP 로 다시 압축. 원본보다 커지거나 처리할 수 없으면 None.
+fn optimize(bytes: &[u8], mime: &str, target: Option<(f32, f32)>, quality: f32) -> Option<Vec<u8>> {
     if mime == "image/gif" || mime == "image/svg+xml" {
         return None; // 애니메이션·벡터는 그대로
     }
@@ -105,37 +105,10 @@ fn optimize(bytes: &[u8], mime: &str, target: Option<(f32, f32)>, quality: f32) 
         }
         _ => img,
     };
-    let (out_mime, out) = encode(&img, quality)?;
-    (out.len() < bytes.len()).then_some((out_mime, out))
-}
-
-/// 손실 WebP (libwebp).
-#[cfg(feature = "webp")]
-fn encode(img: &image::DynamicImage, quality: f32) -> Option<(&'static str, Vec<u8>)> {
     let rgba = img.to_rgba8();
     let encoded = webp::Encoder::from_rgba(rgba.as_raw(), rgba.width(), rgba.height()).encode(quality.clamp(0.0, 100.0));
-    Some(("image/webp", encoded.to_vec()))
-}
-
-/// libwebp 없는 빌드 (웹/wasm): 불투명하면 JPEG(품질 그대로), 투명하면 무손실 WebP.
-#[cfg(not(feature = "webp"))]
-fn encode(img: &image::DynamicImage, quality: f32) -> Option<(&'static str, Vec<u8>)> {
-    use image::ImageEncoder;
-    let rgba = img.to_rgba8();
-    let mut out = Vec::new();
-    if rgba.pixels().all(|p| p[3] == 255) {
-        let rgb = img.to_rgb8();
-        let q = quality.clamp(1.0, 100.0).round() as u8;
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, q)
-            .write_image(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
-            .ok()?;
-        Some(("image/jpeg", out))
-    } else {
-        image::codecs::webp::WebPEncoder::new_lossless(&mut out)
-            .write_image(rgba.as_raw(), rgba.width(), rgba.height(), image::ExtendedColorType::Rgba8)
-            .ok()?;
-        Some(("image/webp", out))
-    }
+    let out = encoded.to_vec();
+    (out.len() < bytes.len()).then_some(out)
 }
 
 #[cfg(test)]
@@ -153,7 +126,6 @@ mod tests {
         buf.into_inner()
     }
 
-    #[cfg(feature = "webp")]
     #[test]
     fn resizes_to_twice_display_size_and_encodes_webp() {
         let mut doc = Presentation::new("t");
@@ -196,24 +168,6 @@ mod tests {
         let back = image::load_from_memory(&bytes).unwrap();
         assert_eq!(back.dimensions(), (400, 200));
         // 투명도 유지
-        assert!(back.to_rgba8().get_pixel(0, 0)[3] < 32);
-    }
-
-    /// libwebp 없는 빌드 (웹 데모): 불투명 그림은 JPEG, 투명 그림은 무손실 WebP.
-    #[cfg(not(feature = "webp"))]
-    #[test]
-    fn falls_back_to_pure_rust_encoders() {
-        let opaque = image::RgbImage::from_fn(1600, 800, |x, y| image::Rgb([(x % 256) as u8, (y % 256) as u8, 90]));
-        let mut buf = std::io::Cursor::new(Vec::new());
-        opaque.write_to(&mut buf, image::ImageFormat::Png).unwrap();
-        let (mime, out) = optimize(&buf.into_inner(), "image/png", Some((200.0, 100.0)), 85.0).unwrap();
-        assert_eq!(mime, "image/jpeg");
-        assert_eq!(image::load_from_memory(&out).unwrap().dimensions(), (400, 200));
-
-        let (mime, out) = optimize(&png(1600, 800), "image/png", Some((200.0, 100.0)), 85.0).unwrap();
-        assert_eq!(mime, "image/webp");
-        let back = image::load_from_memory(&out).unwrap();
-        assert_eq!(back.dimensions(), (400, 200));
         assert!(back.to_rgba8().get_pixel(0, 0)[3] < 32);
     }
 

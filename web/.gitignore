@@ -1,4 +1,0 @@
-node_modules/
-dist/
-# wasm-bindgen 이 만드는 파일 (npm run wasm)
-src/wasm-pkg/

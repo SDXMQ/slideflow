@@ -25,3 +25,6 @@ debug/
 *.tmp
 # 검증 스크립트 출력 (runtime/tests/scale-glass-*.cjs)
 scale-glass-out/
+
+# 소개 페이지 빌드 결과 (web/build.sh)
+_site/
