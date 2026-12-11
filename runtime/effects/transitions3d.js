@@ -72,13 +72,14 @@
   }
 
   fx.change(function (detail, deck, ctx) {
-    var st = deck.__sfFxTrans || (deck.__sfFxTrans = { prev: -1, done: null });
+    var st = deck.__sfFxTrans || (deck.__sfFxTrans = { prev: -1, prevEl: null, done: null });
     if (st.done) st.done();
-    var slides = fx.toArray(deck.querySelectorAll('.sf-slide'));
+    // detail.index 는 숨긴 슬라이드를 뺀 번호라 querySelectorAll 목록과 다를 수 있다. 요소로 기억한다.
     var prevIndex = st.prev;
+    var from = st.prevEl;
+    var to = deck.querySelector('.sf-slide.sf-current');
     st.prev = detail.index;
-    var to = slides[detail.index];
-    var from = slides[prevIndex];
+    st.prevEl = to;
     if (!to || !from || from === to || ctx.reduced) return;
     var kind = to.getAttribute('data-transition');
     // 본 런타임이 전환을 재생 중일 때만 (즉시 이동이면 sf-leaving 이 없다)
