@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, type LucideIcon } from "lucide-react";
+import { useIsAdvanced } from "../editor/mode.ts";
 
 /**
  * 리본 공용 컴포넌트. 탭 파일은 이것들로 그룹/버튼을 조립한다.
@@ -19,9 +20,13 @@ import { ChevronDown, type LucideIcon } from "lucide-react";
  *     ...
  *   </RibbonStack>
  * </RibbonGroup>
+ *
+ * 고급 모드에서만 보일 그룹은 `<RibbonGroup label="…" advanced>`, 버튼 하나는 `<Advanced>…</Advanced>` (editor/mode.ts).
  */
 
-export function RibbonGroup({ label, children }: { label: string; children: ReactNode }) {
+export function RibbonGroup({ label, children, advanced }: { label: string; children: ReactNode; advanced?: boolean }) {
+  const isAdvanced = useIsAdvanced();
+  if (advanced && !isAdvanced) return null;
   return (
     <div className="rb-group">
       <div className="rb-group-body">{children}</div>

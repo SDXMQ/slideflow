@@ -147,5 +147,5 @@ function FontsPane() {
   );
 }
 
-const pane: PaneDef = { id: "fonts", title: "글꼴", Component: FontsPane, width: 320 };
+const pane: PaneDef = { id: "fonts", title: "글꼴", Component: FontsPane, width: 320, level: "advanced" };
 export default pane;

@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { UiLevel } from "../editor/modePrefs.ts";
 
 /**
  * 리본 탭 정의. ui/src/ribbon/tabs/ 안의 각 파일이 `export default` 로 하나씩 내보내면
@@ -20,6 +21,8 @@ export interface RibbonTabDef {
   backstage?: boolean;
   /** 선택 상태에 따라 보이는 상황별 탭이면, 보일지 판단하는 함수 */
   visible?: () => boolean;
+  /** "advanced" 면 고급 모드에서만 보인다 (editor/mode.ts). 없으면 두 모드 모두 */
+  level?: UiLevel;
 }
 
 const modules = import.meta.glob<{ default: RibbonTabDef }>("./tabs/*.tsx", { eager: true });

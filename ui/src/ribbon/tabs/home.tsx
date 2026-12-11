@@ -70,6 +70,7 @@ import {
 import type { RibbonTabDef } from "../registry.ts";
 import { ArrangeMenu } from "./home/arrange.tsx";
 import { FindReplace } from "./home/findReplace.tsx";
+import { Advanced } from "../../editor/mode.ts";
 
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
 const DEFAULT_SIZE = 32;
@@ -257,18 +258,20 @@ function HomeTab() {
         <RibbonStack>
           <RibbonButton icon={Scissors} label="잘라내기" disabled={!has} onClick={cutSelection} title="잘라내기 (Ctrl+X)" />
           <RibbonButton icon={Copy} label="복사" disabled={!has} onClick={copySelection} title="복사 (Ctrl+C)" />
-          <RibbonButton
-            icon={Paintbrush}
-            label="서식 복사"
-            disabled={sel.length !== 1}
-            active={painter !== null}
-            onClick={() => {
-              if (painter) stopFormatPainter();
-              else if (sel[0]) startFormatPainter(sel[0], rerender);
-              rerender();
-            }}
-            title="서식 복사: 누른 뒤 다른 개체를 클릭하면 서식을 적용합니다"
-          />
+          <Advanced>
+            <RibbonButton
+              icon={Paintbrush}
+              label="서식 복사"
+              disabled={sel.length !== 1}
+              active={painter !== null}
+              onClick={() => {
+                if (painter) stopFormatPainter();
+                else if (sel[0]) startFormatPainter(sel[0], rerender);
+                rerender();
+              }}
+              title="서식 복사: 누른 뒤 다른 개체를 클릭하면 서식을 적용합니다"
+            />
+          </Advanced>
         </RibbonStack>
       </RibbonGroup>
 
@@ -347,50 +350,54 @@ function HomeTab() {
                 updateSelectedRuns((r) => ["bold", "italic", "underline", "color", "size", "font", "weight", "letterSpacing"].forEach((k) => delete r[k as keyof Run]))
               }
             />
-            <RibbonButton size="icon" icon={FolderOpen} label="글꼴 관리 (웹 글꼴·PC 글꼴·글꼴 파일 가져오기)" onClick={() => editor().toggleRightPane("fonts")} />
+            <Advanced>
+              <RibbonButton size="icon" icon={FolderOpen} label="글꼴 관리 (웹 글꼴·PC 글꼴·글꼴 파일 가져오기)" onClick={() => editor().toggleRightPane("fonts")} />
+            </Advanced>
           </RibbonRow>
           <RibbonRow>
             <RibbonButton size="icon" icon={Bold} label="굵게 (Ctrl+B)" active={allRuns((r) => !!r.bold)} disabled={!hasText} onClick={() => toggleMark("bold")} />
             <RibbonButton size="icon" icon={Italic} label="기울임꼴 (Ctrl+I)" active={allRuns((r) => !!r.italic)} disabled={!hasText} onClick={() => toggleMark("italic")} />
             <RibbonButton size="icon" icon={Underline} label="밑줄 (Ctrl+U)" active={allRuns((r) => !!r.underline)} disabled={!hasText} onClick={() => toggleMark("underline")} />
-            <RibbonDropdown size="icon" icon={CaseSensitive} label="굵기·자간" disabled={!hasText}>
-              {(close) => (
-                <>
-                  <MenuHeader>굵기</MenuHeader>
-                  {WEIGHTS.map(([w, label]) => (
-                    <MenuItem
-                      key={w}
-                      label={`${label} (${w})`}
-                      checked={(run?.weight ?? (run?.bold ? 700 : 400)) === w}
-                      onClick={() => {
-                        close();
-                        updateSelectedRuns((r) => {
-                          delete r.bold;
-                          if (w === 400) delete r.weight;
-                          else r.weight = w;
-                        });
-                      }}
-                    />
-                  ))}
-                  <MenuSeparator />
-                  <MenuHeader>자간</MenuHeader>
-                  {SPACINGS.map(([v, label]) => (
-                    <MenuItem
-                      key={v}
-                      label={label}
-                      checked={(run?.letterSpacing ?? 0) === v}
-                      onClick={() => {
-                        close();
-                        updateSelectedRuns((r) => {
-                          if (v === 0) delete r.letterSpacing;
-                          else r.letterSpacing = v;
-                        });
-                      }}
-                    />
-                  ))}
-                </>
-              )}
-            </RibbonDropdown>
+            <Advanced>
+              <RibbonDropdown size="icon" icon={CaseSensitive} label="굵기·자간" disabled={!hasText}>
+                {(close) => (
+                  <>
+                    <MenuHeader>굵기</MenuHeader>
+                    {WEIGHTS.map(([w, label]) => (
+                      <MenuItem
+                        key={w}
+                        label={`${label} (${w})`}
+                        checked={(run?.weight ?? (run?.bold ? 700 : 400)) === w}
+                        onClick={() => {
+                          close();
+                          updateSelectedRuns((r) => {
+                            delete r.bold;
+                            if (w === 400) delete r.weight;
+                            else r.weight = w;
+                          });
+                        }}
+                      />
+                    ))}
+                    <MenuSeparator />
+                    <MenuHeader>자간</MenuHeader>
+                    {SPACINGS.map(([v, label]) => (
+                      <MenuItem
+                        key={v}
+                        label={label}
+                        checked={(run?.letterSpacing ?? 0) === v}
+                        onClick={() => {
+                          close();
+                          updateSelectedRuns((r) => {
+                            if (v === 0) delete r.letterSpacing;
+                            else r.letterSpacing = v;
+                          });
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+              </RibbonDropdown>
+            </Advanced>
             <ColorDropdown
               icon={Baseline}
               label="글꼴 색"
@@ -415,52 +422,54 @@ function HomeTab() {
           <RibbonRow>
             <RibbonButton size="icon" icon={List} label="글머리 기호" active={para?.list === "bullet"} disabled={!hasText} onClick={() => setList("bullet")} />
             <RibbonButton size="icon" icon={ListOrdered} label="번호 매기기" active={para?.list === "ordered"} disabled={!hasText} onClick={() => setList("ordered")} />
-            <RibbonDropdown size="icon" icon={AlignVerticalJustifyStart} label="텍스트 맞춤" disabled={!hasText}>
-              {(close) => (
-                <>
-                  {(
-                    [
-                      ["top", "위쪽", AlignVerticalJustifyStart],
-                      ["middle", "중간", AlignVerticalJustifyCenter],
-                      ["bottom", "아래쪽", AlignVerticalJustifyEnd],
-                    ] as const
-                  ).map(([v, label, icon]) => (
-                    <MenuItem
-                      key={v}
-                      icon={icon}
-                      label={label}
-                      checked={vAlign === v}
-                      onClick={() => {
-                        close();
-                        updateSelectedText((t) => (t.verticalAlign = v));
-                      }}
-                    />
-                  ))}
-                </>
-              )}
-            </RibbonDropdown>
-            <RibbonDropdown size="icon" icon={UnfoldVertical} label="줄 간격" disabled={!hasText}>
-              {(close) => (
-                <>
-                  {LINE_HEIGHTS.map((v) => (
-                    <MenuItem
-                      key={v}
-                      label={v === 0 ? "기본" : Number.isInteger(v) ? v.toFixed(1) : String(v)}
-                      checked={(para?.lineHeight ?? 0) === v}
-                      onClick={() => {
-                        close();
-                        updateSelectedText((t) =>
-                          t.paragraphs.forEach((p) => {
-                            if (v === 0) delete p.lineHeight;
-                            else p.lineHeight = v;
-                          }),
-                        );
-                      }}
-                    />
-                  ))}
-                </>
-              )}
-            </RibbonDropdown>
+            <Advanced>
+              <RibbonDropdown size="icon" icon={AlignVerticalJustifyStart} label="텍스트 맞춤" disabled={!hasText}>
+                {(close) => (
+                  <>
+                    {(
+                      [
+                        ["top", "위쪽", AlignVerticalJustifyStart],
+                        ["middle", "중간", AlignVerticalJustifyCenter],
+                        ["bottom", "아래쪽", AlignVerticalJustifyEnd],
+                      ] as const
+                    ).map(([v, label, icon]) => (
+                      <MenuItem
+                        key={v}
+                        icon={icon}
+                        label={label}
+                        checked={vAlign === v}
+                        onClick={() => {
+                          close();
+                          updateSelectedText((t) => (t.verticalAlign = v));
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+              </RibbonDropdown>
+              <RibbonDropdown size="icon" icon={UnfoldVertical} label="줄 간격" disabled={!hasText}>
+                {(close) => (
+                  <>
+                    {LINE_HEIGHTS.map((v) => (
+                      <MenuItem
+                        key={v}
+                        label={v === 0 ? "기본" : Number.isInteger(v) ? v.toFixed(1) : String(v)}
+                        checked={(para?.lineHeight ?? 0) === v}
+                        onClick={() => {
+                          close();
+                          updateSelectedText((t) =>
+                            t.paragraphs.forEach((p) => {
+                              if (v === 0) delete p.lineHeight;
+                              else p.lineHeight = v;
+                            }),
+                          );
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+              </RibbonDropdown>
+            </Advanced>
           </RibbonRow>
           <RibbonRow>
             {(
