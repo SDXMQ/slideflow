@@ -1,8 +1,9 @@
 import { Play, Redo2, Save, Undo2 } from "lucide-react";
 import { useEditor } from "../editor/store.ts";
 import { saveDocument } from "../editor/file.ts";
+import { ModeSwitch } from "./ModeSwitch.tsx";
 
-/** 상단 제목 줄: 빠른 실행(저장/실행 취소/다시 실행/처음부터 쇼) + 문서 제목 */
+/** 상단 제목 줄: 빠른 실행(저장/실행 취소/다시 실행/처음부터 쇼) + 문서 제목 + 쉬운/고급 모드 스위치 */
 export function TitleBar() {
   const title = useEditor((s) => s.doc?.meta.title ?? "SlideFlow");
   const status = useEditor((s) => s.status);
@@ -34,6 +35,7 @@ export function TitleBar() {
         {status.dirty && <span className="dirty-dot" title="저장되지 않은 변경 사항">•</span>}
         <span className="app-name"> - SlideFlow</span>
       </div>
+      <ModeSwitch />
     </header>
   );
 }

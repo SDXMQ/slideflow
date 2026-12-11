@@ -1,5 +1,6 @@
 import { boundsOf } from "../canvas/geometry.ts";
 import { applyToSelection, groupSelection, selectionHasGroup, ungroupSelection } from "../editor/actions.ts";
+import { useIsAdvanced } from "../editor/mode.ts";
 import { editor, useEditor, useSelectedElements } from "../editor/store.ts";
 import type { Anchor, AnchorX, AnchorY, Border, Command, Element, Frame, Style } from "../model.ts";
 import { RibbonNumber } from "../ribbon/components.tsx";
@@ -34,17 +35,33 @@ function setAnchors(next: (a: Anchor) => Anchor) {
   });
 }
 
+/**
+ * 쉬운 모드에서는 보이지 않는 설정이 이 개체에 들어 있는지 (있으면 서식 창에 안내를 띄운다).
+ * 모드는 보이는 것만 바꾸므로, 숨은 설정 때문에 개체가 예상과 다르게 보일 때 이유를 알려 준다.
+ */
+export function advancedSettingsOf(el: Element): string[] {
+  const out: string[] = [];
+  if (el.anchor) out.push("화면비 위치 기준");
+  if (el.style.blur > 0) out.push("흐림");
+  if (el.style.backdropBlur > 0) out.push("배경 흐림");
+  if (el.effects.length) out.push("효과");
+  if (el.interactions?.length || el.startHidden) out.push("인터랙션");
+  return out;
+}
+
 function setStyles(fn: (s: Style) => Style) {
   return applyToSelection((el) => ({ type: "setStyle", elementId: el.id, style: fn(el.style) }) as Command);
 }
 
 /**
  * 서식 창: 선택 개체의 위치·크기·회전, 채우기, 선, 모서리, 투명도.
+ * 쉬운 모드에서는 "화면비가 다를 때 위치" 같은 세부 설정을 숨기고, 숨은 설정이 있으면 안내를 띄운다.
  * 여러 개를 고르면 위치·크기는 묶음 상자 기준이고 바꾸면 모두 같이 옮기고 늘린다.
  * 값은 입력을 마칠 때(Enter·포커스 이동) 커밋 1회 = Undo 1단계.
  */
 function FormatPane() {
   const els = useSelectedElements();
+  const advanced = useIsAdvanced();
   const theme = useEditor((s) => s.doc?.theme.colors);
   const fit = useEditor((s) => s.doc?.show?.fit ?? "letterbox");
   if (!els.length) return <div className="bg-pane bg-muted">개체를 선택하면 서식을 바꿀 수 있습니다.</div>;
@@ -66,9 +83,18 @@ function FormatPane() {
   const fillColor = first.fill.type === "solid" ? first.fill.color : null;
   const border = first.border;
   const setBorder = (b: Border | undefined) => setStyles((s) => ({ ...s, border: b }));
+  const hidden = advanced ? [] : [...new Set(els.flatMap(advancedSettingsOf))];
 
   return (
     <div className="bg-pane fmt-pane">
+      {hidden.length > 0 && (
+        <div className="fmt-hidden-note" role="note">
+          <span>고급 설정이 적용되어 있어요: {hidden.join(", ")}</span>
+          <button type="button" className="fmt-btn" onClick={() => editor().setMode("advanced")}>
+            고급 모드로 보기
+          </button>
+        </div>
+      )}
       <fieldset className="bg-kinds">
         <legend>{multi ? `위치·크기 (${els.length}개 묶음)` : "위치·크기"}</legend>
         <div className="fmt-grid">
@@ -88,45 +114,47 @@ function FormatPane() {
         </div>
       </fieldset>
 
-      <fieldset className="bg-kinds">
-        <legend>화면비가 다를 때 위치</legend>
-        <div className="bg-row">
-          <span>가로</span>
-          <select value={anchor.x} onChange={(e) => setAnchors((a) => ({ ...a, x: e.target.value as AnchorX }))}>
-            {ANCHOR_X.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="bg-row">
-          <span>세로</span>
-          <select value={anchor.y} onChange={(e) => setAnchors((a) => ({ ...a, y: e.target.value as AnchorY }))}>
-            {ANCHOR_Y.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </div>
-        <label title="쇼와 내보낸 HTML 에서 검은 여백 없이 화면을 채웁니다 (문서 전체 설정)">
-          <input
-            type="checkbox"
-            checked={fit === "fill"}
-            onChange={(e) => {
-              const show = editor().doc?.show ?? { loopUntilEsc: false };
-              editor().apply({ type: "setShowSettings", show: { ...show, fit: e.target.checked ? "fill" : "letterbox" } });
-            }}
-          />
-          화면 채우기로 보기
-        </label>
-        <span className="bg-muted">
-          {fit === "fill"
-            ? "가운데는 슬라이드 비율 영역 안의 절대 위치이고, 왼쪽·오른쪽·위·아래는 화면 가장자리에서 같은 거리를 지킵니다."
-            : "화면 채우기를 켜면 휴대폰·울트라와이드처럼 비율이 다른 화면에서 이 기준대로 자리를 잡습니다."}
-        </span>
-      </fieldset>
+      {advanced && (
+        <fieldset className="bg-kinds">
+          <legend>화면비가 다를 때 위치</legend>
+          <div className="bg-row">
+            <span>가로</span>
+            <select value={anchor.x} onChange={(e) => setAnchors((a) => ({ ...a, x: e.target.value as AnchorX }))}>
+              {ANCHOR_X.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="bg-row">
+            <span>세로</span>
+            <select value={anchor.y} onChange={(e) => setAnchors((a) => ({ ...a, y: e.target.value as AnchorY }))}>
+              {ANCHOR_Y.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          <label title="쇼와 내보낸 HTML 에서 검은 여백 없이 화면을 채웁니다 (문서 전체 설정)">
+            <input
+              type="checkbox"
+              checked={fit === "fill"}
+              onChange={(e) => {
+                const show = editor().doc?.show ?? { loopUntilEsc: false };
+                editor().apply({ type: "setShowSettings", show: { ...show, fit: e.target.checked ? "fill" : "letterbox" } });
+              }}
+            />
+            화면 채우기로 보기
+          </label>
+          <span className="bg-muted">
+            {fit === "fill"
+              ? "가운데는 슬라이드 비율 영역 안의 절대 위치이고, 왼쪽·오른쪽·위·아래는 화면 가장자리에서 같은 거리를 지킵니다."
+              : "화면 채우기를 켜면 휴대폰·울트라와이드처럼 비율이 다른 화면에서 이 기준대로 자리를 잡습니다."}
+          </span>
+        </fieldset>
+      )}
 
       <fieldset className="bg-kinds">
         <legend>채우기</legend>

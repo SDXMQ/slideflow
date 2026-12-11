@@ -47,6 +47,7 @@ import {
 import { SHAPES, ShapePreview } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
+import { Advanced } from "../../editor/mode.ts";
 
 
 const SYMBOLS: { label: string; chars: string }[] = [
@@ -223,21 +224,23 @@ function InsertTab() {
           )}
         </RibbonDropdown>
         <RibbonStack>
-          <RibbonButton icon={Box} label="3D 모델" disabled={!hasDoc} title="glb·gltf·obj·stl 파일 넣기 (슬라이드 쇼에서 돌려 볼 수 있음)" onClick={() => void insertModel3d()} />
-          <RibbonDropdown icon={Network} label="다이어그램" disabled={!hasDoc} title="프로세스·주기·조직도 같은 도해 삽입">
-            {(close) =>
-              DIAGRAM_LAYOUTS.map((l) => (
-                <MenuItem
-                  key={l.layout}
-                  label={l.name}
-                  onClick={() => {
-                    close();
-                    void insertDiagram(l.layout);
-                  }}
-                />
-              ))
-            }
-          </RibbonDropdown>
+          <Advanced>
+            <RibbonButton icon={Box} label="3D 모델" disabled={!hasDoc} title="glb·gltf·obj·stl 파일 넣기 (슬라이드 쇼에서 돌려 볼 수 있음)" onClick={() => void insertModel3d()} />
+            <RibbonDropdown icon={Network} label="다이어그램" disabled={!hasDoc} title="프로세스·주기·조직도 같은 도해 삽입">
+              {(close) =>
+                DIAGRAM_LAYOUTS.map((l) => (
+                  <MenuItem
+                    key={l.layout}
+                    label={l.name}
+                    onClick={() => {
+                      close();
+                      void insertDiagram(l.layout);
+                    }}
+                  />
+                ))
+              }
+            </RibbonDropdown>
+          </Advanced>
           <RibbonDropdown icon={ChartColumn} label="차트" disabled={!hasDoc}>
             {(close) =>
               CHART_KINDS.map((k) => (
@@ -299,7 +302,9 @@ function InsertTab() {
             </>
           )}
         </RibbonDropdown>
-        <RibbonButton size="large" icon={PanelBottom} label="머리글/바닥글" disabled={!hasDoc} onClick={() => setFooter({})} />
+        <Advanced>
+          <RibbonButton size="large" icon={PanelBottom} label="머리글/바닥글" disabled={!hasDoc} onClick={() => setFooter({})} />
+        </Advanced>
         <RibbonDropdown size="large" icon={WandSparkles} label="텍스트 효과" disabled={!hasDoc} title="꾸민 텍스트 삽입">
           {(close) => (
             <div className="ins-wordart-grid">
@@ -320,35 +325,39 @@ function InsertTab() {
             </div>
           )}
         </RibbonDropdown>
-        <RibbonStack>
-          <RibbonButton icon={Calendar} label="날짜 및 시간" disabled={!hasDoc} onClick={() => setFooter({ focus: "date" })} />
-          <RibbonButton icon={Hash} label="슬라이드 번호" disabled={!hasDoc} onClick={() => setFooter({ focus: "number" })} />
-        </RibbonStack>
+        <Advanced>
+          <RibbonStack>
+            <RibbonButton icon={Calendar} label="날짜 및 시간" disabled={!hasDoc} onClick={() => setFooter({ focus: "date" })} />
+            <RibbonButton icon={Hash} label="슬라이드 번호" disabled={!hasDoc} onClick={() => setFooter({ focus: "number" })} />
+          </RibbonStack>
+        </Advanced>
       </RibbonGroup>
 
       <RibbonGroup label="기호">
-        <RibbonDropdown size="large" icon={Sigma} label="수식" disabled={!hasDoc} title="LaTeX 로 수식 삽입">
-          {(close) => [
-            <MenuItem
-              key="new"
-              label="새 수식"
-              onClick={() => {
-                close();
-                void insertEquation("");
-              }}
-            />,
-            ...EQUATION_PRESETS.map(([name, latex]) => (
+        <Advanced>
+          <RibbonDropdown size="large" icon={Sigma} label="수식" disabled={!hasDoc} title="LaTeX 로 수식 삽입">
+            {(close) => [
               <MenuItem
-                key={name}
-                label={name}
+                key="new"
+                label="새 수식"
                 onClick={() => {
                   close();
-                  void insertEquation(latex);
+                  void insertEquation("");
                 }}
-              />
-            )),
-          ]}
-        </RibbonDropdown>
+              />,
+              ...EQUATION_PRESETS.map(([name, latex]) => (
+                <MenuItem
+                  key={name}
+                  label={name}
+                  onClick={() => {
+                    close();
+                    void insertEquation(latex);
+                  }}
+                />
+              )),
+            ]}
+          </RibbonDropdown>
+        </Advanced>
         <RibbonDropdown size="large" icon={Omega} label="기호" disabled={!hasDoc} title="선택한 텍스트 상자 끝(없으면 새 텍스트 상자)에 기호 삽입">
           {(close) => (
             <div className="ins-symbols">
@@ -381,23 +390,25 @@ function InsertTab() {
       <RibbonGroup label="미디어">
         <RibbonButton size="large" icon={Video} label="비디오" disabled={!hasDoc} title="이 PC의 비디오 파일 삽입" onClick={() => insertMedia("video")} />
         <RibbonButton size="large" icon={Music} label="오디오" disabled={!hasDoc} title="이 PC의 오디오 파일 삽입" onClick={() => insertMedia("audio")} />
-        <RibbonStack>
-          <RibbonButton
-            icon={Play}
-            label="자동 재생"
-            title="슬라이드 쇼에서 슬라이드가 나타나면 자동 재생"
-            disabled={media.length === 0}
-            active={mediaOpt("autoplay")}
-            onClick={() => setMediaOptions({ autoplay: !mediaOpt("autoplay") })}
-          />
-          <RibbonButton
-            icon={Repeat}
-            label="반복 재생"
-            disabled={media.length === 0}
-            active={mediaOpt("loop")}
-            onClick={() => setMediaOptions({ loop: !mediaOpt("loop") })}
-          />
-        </RibbonStack>
+        <Advanced>
+          <RibbonStack>
+            <RibbonButton
+              icon={Play}
+              label="자동 재생"
+              title="슬라이드 쇼에서 슬라이드가 나타나면 자동 재생"
+              disabled={media.length === 0}
+              active={mediaOpt("autoplay")}
+              onClick={() => setMediaOptions({ autoplay: !mediaOpt("autoplay") })}
+            />
+            <RibbonButton
+              icon={Repeat}
+              label="반복 재생"
+              disabled={media.length === 0}
+              active={mediaOpt("loop")}
+              onClick={() => setMediaOptions({ loop: !mediaOpt("loop") })}
+            />
+          </RibbonStack>
+        </Advanced>
       </RibbonGroup>
 
       {footer && <FooterDialog focus={footer.focus} onClose={() => setFooter(null)} />}

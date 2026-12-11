@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api, hasBackend, type EditorStatus } from "../ipc.ts";
 import type { Command, Element, Id, Presentation, Slide } from "../model.ts";
+import { loadMode, saveMode, type UiMode } from "./modePrefs.ts";
 
 /**
  * 에디터 상태 (프런트 전용). 문서의 단일 원본은 Rust 코어이고(DESIGN §3),
@@ -33,6 +34,8 @@ export interface EditorState {
   rightPane: string | null;
 
   view: ViewMode;
+  /** 화면 모드: 쉬운 모드 / 고급 모드 (editor/mode.ts) */
+  mode: UiMode;
   /** "fit" 또는 배율 (1 = 100%) */
   zoom: number | "fit";
   /** 실제 적용 중인 캔버스 배율 (fit 계산 결과 포함, 상태 표시줄용) */
@@ -68,6 +71,8 @@ export interface EditorActions {
   /** 같은 id면 닫는다 */
   toggleRightPane: (id: string) => void;
   setView: (v: ViewMode) => void;
+  /** 쉬운 모드 / 고급 모드 전환 (localStorage 에 기억) */
+  setMode: (m: UiMode) => void;
   setZoom: (z: number | "fit") => void;
   setEffectiveScale: (s: number) => void;
   toggle: (key: "showNotes" | "showRuler" | "showGrid" | "showGuides") => void;
@@ -92,6 +97,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   tool: "select",
   rightPane: null,
   view: "normal",
+  mode: loadMode(),
   zoom: "fit",
   effectiveScale: 1,
   showNotes: true,
@@ -163,6 +169,11 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setTool: (tool) => set({ tool, editingTextId: null }),
   toggleRightPane: (id) => set((s) => ({ rightPane: s.rightPane === id ? null : id })),
   setView: (view) => set({ view }),
+  setMode: (mode) => {
+    saveMode(mode);
+    // 그리기 탭(펜·지우개)은 고급 전용이라, 쉬운 모드로 바꾸면 선택 도구로 돌아간다
+    set((s) => ({ mode, tool: mode === "easy" && s.tool !== "textbox" ? "select" : s.tool }));
+  },
   setZoom: (zoom) => set({ zoom }),
   setEffectiveScale: (effectiveScale) => set({ effectiveScale }),
   toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<EditorState>),

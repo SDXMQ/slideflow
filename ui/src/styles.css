@@ -98,7 +98,6 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding-right: 120px;
 }
 .app-name {
   opacity: 0.8;
@@ -2825,4 +2824,78 @@ body.format-painter .canvas-viewport {
 .at-tag.is-active {
   outline: 2px solid #111827;
   outline-offset: 1px;
+}
+
+/* ---------- 쉬운 모드 / 고급 모드 (editor/mode.ts, shell/ModeSwitch.tsx) ---------- */
+.mode-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 6px;
+}
+.mode-switch-title {
+  background: rgb(255 255 255 / 0.16);
+}
+.mode-switch-ribbon {
+  background: var(--hover);
+  align-self: center;
+}
+.mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mode-switch-title .mode-opt:hover:not(.is-active) {
+  background: rgb(255 255 255 / 0.14);
+}
+.mode-switch-title .mode-opt.is-active {
+  background: #fff;
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.mode-switch-ribbon .mode-opt:hover:not(.is-active) {
+  background: var(--pressed);
+}
+.mode-switch-ribbon .mode-opt.is-active {
+  background: var(--popover-bg);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.mode-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.mode-switch-title .mode-opt:focus-visible {
+  outline-color: #fff;
+}
+.fmt-hidden-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.rb-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 170px;
+  white-space: normal;
+  line-height: 1.3;
 }

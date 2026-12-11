@@ -31,7 +31,7 @@ function SlideShowTab() {
           onClick={() => editor().startShow("current")}
         />
       </RibbonGroup>
-      <RibbonGroup label="설정">
+      <RibbonGroup label="설정" advanced>
         <RibbonDropdown size="large" icon={Settings2} label="쇼 설정" disabled={!doc}>
           {(close) => (
             <>
@@ -86,7 +86,7 @@ function SlideShowTab() {
           onClick={toggleHidden}
         />
       </RibbonGroup>
-      <RibbonGroup label="모니터">
+      <RibbonGroup label="모니터" advanced>
         <RibbonStack>
           <RibbonButton
             icon={MonitorPlay}
