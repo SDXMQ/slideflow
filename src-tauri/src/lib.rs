@@ -2,6 +2,7 @@
 //! 문서 모델과 편집 로직은 `slideflow-core`에 위임한다 (DESIGN.md §2).
 
 mod commands;
+mod export_commands;
 mod file_commands;
 mod fonts;
 mod recent;
@@ -91,6 +92,9 @@ pub fn run() {
             file_commands::save_document,
             file_commands::export_html,
             file_commands::export_site,
+            export_commands::export_pdf,
+            export_commands::export_images,
+            export_commands::print_page,
             commands::add_asset,
             commands::get_asset,
             fonts::list_system_fonts,

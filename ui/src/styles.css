@@ -3763,3 +3763,129 @@ body.format-painter .canvas-viewport {
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
+
+/* ---------- 인쇄 · 그림 내보내기 (shell/BackstageOutput.tsx, editor/print.ts) ---------- */
+.bs-range {
+  width: 160px;
+  padding: 4px 6px;
+  font: inherit;
+}
+.bs-range.is-bad {
+  outline: 1px solid #d13438;
+}
+.bs-check {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.bs-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#sf-print-root {
+  display: none;
+}
+#sf-print-root.is-measuring {
+  display: block;
+  position: fixed;
+  left: -100000px;
+  top: 0;
+}
+#sf-print-root .sfp-page {
+  display: grid;
+  box-sizing: border-box;
+  align-content: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #fff;
+  break-after: page;
+  page-break-after: always;
+}
+#sf-print-root .sfp-page:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+#sf-print-root .sfp-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#sf-print-root .sfp-slide {
+  position: relative;
+  overflow: hidden;
+}
+#sf-print-root .sfp-slide > .slide-render {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+#sf-print-root.is-framed .sfp-slide {
+  outline: 1px solid #8a8a8a;
+}
+#sf-print-root.is-gray {
+  filter: grayscale(1);
+}
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  /* 인쇄 영역이 있을 때만 앱 화면을 숨긴다 */
+  body:has(> #sf-print-root) > :not(#sf-print-root) {
+    display: none !important;
+  }
+  #sf-print-root {
+    display: block !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* 제목 표시줄 자동 저장 토글 (shell/TitleBar.tsx) */
+.autosave {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.autosave:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+.autosave-track {
+  position: relative;
+  width: 28px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+}
+.autosave-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: left 0.15s;
+}
+.autosave.is-on .autosave-track {
+  background: rgb(255 255 255 / 0.95);
+  border-color: rgb(255 255 255 / 0.95);
+}
+.autosave.is-on .autosave-knob {
+  left: 16px;
+  background: var(--accent);
+}
+.autosave-state {
+  min-width: 1.5em;
+}

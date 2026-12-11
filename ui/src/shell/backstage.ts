@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 /**
  * 백스테이지(파일 탭) 열림 상태. 리본 탭 바와 시작 화면(앱을 켜면 "홈" 페이지)이 같이 쓴다.
- * page 는 파일 탭 안의 쪽 (home·new·open·info·export·options).
+ * page 는 파일 탭 안의 쪽 (home·new·open·info·print·export·options).
  */
 export const useBackstage = create<{ open: string | null; page: string }>(() => ({ open: null, page: "home" }));
 

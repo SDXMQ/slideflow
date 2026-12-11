@@ -4,5 +4,6 @@ pub mod effects;
 pub mod html;
 pub mod images;
 pub mod objects;
+pub mod pdf;
 pub mod shapes;
 pub mod site;

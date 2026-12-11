@@ -10,6 +10,7 @@ import {
   FolderX,
   House,
   Info,
+  Printer,
   Save,
   SaveAll,
   Settings,
@@ -19,12 +20,13 @@ import { closeDocument, exportHtml, exportSite, openDocument, saveDocument, save
 import { loadAskMode, saveAskMode } from "../../editor/mode.ts";
 import { editor, useEditor } from "../../editor/store.ts";
 import { setBackstagePage, setShowStartScreen, showStartScreen, useBackstage } from "../../shell/backstage.ts";
+import { PrintPage, RasterExportCards } from "../../shell/BackstageOutput.tsx";
 import { RecentPanel, TemplateRow } from "../../shell/StartHome.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
 /**
  * 파일 (백스테이지) = 시작 화면.
- * 홈(새로 만들기 서식 + 최근 항목) / 새로 만들기 / 열기 / 정보 / 저장 / 다른 이름으로 저장 / 내보내기 / 닫기 / 옵션
+ * 홈(새로 만들기 서식 + 최근 항목) / 새로 만들기 / 열기 / 정보 / 저장 / 다른 이름으로 저장 / 인쇄 / 내보내기 / 닫기 / 옵션
  */
 function FileTab({ onClose }: { onClose: () => void }) {
   const page = useBackstage((s) => s.page);
@@ -67,6 +69,7 @@ function FileTab({ onClose }: { onClose: () => void }) {
         {item(Info, "정보", () => setPage("info"), page === "info")}
         {item(Save, "저장", run(saveDocument))}
         {item(SaveAll, "다른 이름으로 저장", run(saveDocumentAs))}
+        {item(Printer, "인쇄", () => setPage("print"), page === "print")}
         {item(FileCode, "내보내기", () => setPage("export"), page === "export")}
         {item(FolderX, "닫기", async () => {
           if (await closeDocument()) setPage("home");
@@ -166,9 +169,11 @@ function FileTab({ onClose }: { onClose: () => void }) {
             {fileInfo.fromHtml && <p className="bs-note">HTML에서 연 문서입니다. 이미지가 압축본일 수 있으니 .sflow로 저장하세요.</p>}
           </>
         )}
+        {page === "print" && <PrintPage />}
         {page === "export" && (
           <>
             <h1>내보내기</h1>
+            <RasterExportCards />
             <div className="bs-card">
               <FileCode size={32} strokeWidth={1.4} />
               <div>

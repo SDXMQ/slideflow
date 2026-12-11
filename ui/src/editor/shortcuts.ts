@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
 import { openDocument, saveDocument } from "./file.ts";
 import { newPresentation } from "../shell/ModePickDialog.tsx";
+import { openBackstage } from "../shell/backstage.ts";
 import { currentSlide, editor } from "./store.ts";
 import { nextSpellTarget } from "./proofing.ts";
 
@@ -21,7 +22,7 @@ export function useGlobalShortcuts() {
       // 키를 누르고 있을 때 반복되면 안 되는 한 번짜리 명령 (실행 취소·방향키 이동은 반복 허용)
       // 입력 칸에서는 F5·Ctrl+S/O/N 만 막고 나머지(글자 지우기 등)는 그대로 둔다.
       if (e.repeat && !(ctrl && (key === "z" || key === "y")) && !e.key.startsWith("Arrow")) {
-        const global = e.key === "F5" || (ctrl && (key === "s" || key === "o" || key === "n"));
+        const global = e.key === "F5" || (ctrl && (key === "s" || key === "o" || key === "n" || key === "p"));
         if (global || (!typing && (ctrl || e.key === "Enter" || e.key === "Delete" || e.key === "Backspace"))) e.preventDefault();
         return;
       }
@@ -40,6 +41,12 @@ export function useGlobalShortcuts() {
       if (ctrl && key === "o") {
         e.preventDefault();
         openDocument();
+        return;
+      }
+      // 인쇄: 웹뷰 기본 인쇄 대신 파일 → 인쇄 쪽 (PowerPoint 와 같게)
+      if (ctrl && key === "p" && !e.shiftKey) {
+        e.preventDefault();
+        openBackstage("file", "print");
         return;
       }
       if (ctrl && key === "n" && !e.shiftKey) {

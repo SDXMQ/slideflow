@@ -5,9 +5,10 @@ import { hasBackend } from "../ipc.ts";
 import { openDocumentAt, saveDocument, settle, type FileInfo, applyLoaded } from "./file.ts";
 import { openBackstage, showStartScreen } from "../shell/backstage.ts";
 import { editor } from "./store.ts";
+import { AUTO_SAVE_MS, autoSaveTick } from "./autoSave.ts";
 
 /**
- * 앱 세션: 시작 파일 열기(.sflow 파일 연결), 복구본 확인, 자동 저장, 닫을 때 저장 확인.
+ * 앱 세션: 시작 파일 열기(.sflow 파일 연결), 복구본 확인, 자동 저장(복구본·문서 파일), 닫을 때 저장 확인.
  * 복구본은 앱 데이터 폴더에만 쓰고 사용자의 파일은 건드리지 않는다 (src-tauri/src/session.rs).
  */
 
@@ -61,11 +62,14 @@ function attach(): () => void {
   const timer = setInterval(() => {
     if (editor().status.dirty) invoke("autosave").catch(() => {});
   }, AUTOSAVE_MS);
+  // 제목 표시줄의 자동 저장이 켜져 있으면 문서 파일에도 저장 (editor/autoSave.ts)
+  const fileTimer = setInterval(() => void autoSaveTick(), AUTO_SAVE_MS);
 
   const unlisten = listen("sf:close-requested", () => void confirmClose());
 
   return () => {
     clearInterval(timer);
+    clearInterval(fileTimer);
     void unlisten.then((f) => f());
   };
 }
