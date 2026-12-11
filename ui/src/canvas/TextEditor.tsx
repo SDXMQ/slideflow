@@ -8,6 +8,7 @@ import { editor } from "../editor/store.ts";
 import type { Element, Run, TextContent } from "../model.ts";
 import { fromDoc, setActiveRichText, toDoc } from "./richText.ts";
 import { SfTypography } from "./typography.ts";
+import { proofingAttrs, useProofing } from "../editor/proofing.ts";
 
 /**
  * 텍스트 편집 모드 (DESIGN §10): 편집 중인 박스에만 Tiptap 을 붙인다.
@@ -60,10 +61,14 @@ export function TextEditor({ element }: { element: Element }) {
     onUpdate: ({ editor: ed }) => {
       latest.current = ed.getJSON();
     },
-    editorProps: { attributes: { class: "rt-editor sf-text-body", spellcheck: "false" } },
+    // 맞춤법 검사: 검토 탭 설정을 따른다 (함수라서 설정을 바꾸면 다음 갱신 때 반영)
+    editorProps: { attributes: () => ({ class: "rt-editor sf-text-body", ...proofingAttrs() }) },
   });
 
   const current = (): TextContent => withExtras(fromDoc(tiptap.getJSON(), vAlignRef.current, fallback));
+
+  // 편집 중에 맞춤법 설정을 바꾸면 바로 속성을 다시 계산한다
+  useEffect(() => useProofing.subscribe(() => !tiptap.isDestroyed && tiptap.view.setProps({})), [tiptap]);
 
   // 리본이 선택 영역에 서식을 적용할 수 있게 등록
   useEffect(() => {

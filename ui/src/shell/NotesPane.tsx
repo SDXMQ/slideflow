@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { passToGlobal } from "../canvas/TextEditor.tsx";
 import { registerPendingEdit } from "../editor/pending.ts";
 import { editor, useCurrentSlide } from "../editor/store.ts";
+import { useProofing } from "../editor/proofing.ts";
 
 /** 슬라이드별 발표자 노트. 포커스를 잃을 때(또는 저장·쇼·닫기 전) 바뀐 경우에만 setSlideNotes 1회 커밋 */
 export function NotesPane() {
   const slide = useCurrentSlide();
+  const spellcheck = useProofing((s) => s.spellcheck);
+  const lang = useProofing((s) => s.lang);
   const [draft, setDraft] = useState(slide?.notes ?? "");
   useEffect(() => setDraft(slide?.notes ?? ""), [slide?.id, slide?.notes]);
 
@@ -30,6 +33,8 @@ export function NotesPane() {
       <textarea
         className="notes-input"
         placeholder="클릭하여 슬라이드 노트 추가"
+        spellCheck={spellcheck}
+        lang={lang}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onFocus={() => {

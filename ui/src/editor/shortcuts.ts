@@ -3,6 +3,7 @@ import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSele
 import { openDocument, saveDocument } from "./file.ts";
 import { newPresentation } from "../shell/ModePickDialog.tsx";
 import { currentSlide, editor } from "./store.ts";
+import { nextSpellTarget } from "./proofing.ts";
 
 /**
  * 전역 단축키 (DESIGN §10). 입력 칸·텍스트 편집 중에는 무시한다.
@@ -44,6 +45,11 @@ export function useGlobalShortcuts() {
       if (ctrl && key === "n" && !e.shiftKey) {
         e.preventDefault();
         void newPresentation();
+        return;
+      }
+      if (e.key === "F7") {
+        e.preventDefault();
+        void nextSpellTarget();
         return;
       }
       if (typing) return;
