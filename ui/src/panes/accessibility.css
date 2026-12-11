@@ -1,0 +1,25 @@
+/* 접근성 창 */
+.a11y-pane { display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
+.a11y-section h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+.a11y-section.is-error h3 { color: #c42b1c; }
+.a11y-section.is-warning h3 { color: #9d5d00; }
+.a11y-group-head, .a11y-item-head {
+  display: flex; width: 100%; align-items: center; gap: 4px;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  padding: 4px 2px; border-radius: 3px;
+}
+.a11y-group-head:hover, .a11y-item-head:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
+.a11y-count { margin-left: auto; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.a11y-item { margin-left: 18px; }
+.a11y-item-head { flex-direction: column; align-items: flex-start; gap: 0; }
+.a11y-item.is-active > .a11y-item-head { background: var(--selected, rgba(43, 87, 154, 0.12)); }
+.a11y-where { font-weight: 500; }
+.a11y-detail { opacity: 0.75; }
+.a11y-help { padding: 6px 4px 8px; display: flex; flex-direction: column; gap: 6px; }
+.a11y-help p { margin: 0; line-height: 1.45; }
+.a11y-fix { display: flex; flex-direction: column; gap: 6px; }
+.a11y-fix textarea { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; }
+.a11y-btn { align-self: flex-start; font: inherit; padding: 3px 10px; cursor: pointer; }
+.a11y-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 24px 8px; text-align: center; color: #107c10; }
+.a11y-empty p { margin: 0; color: var(--text, inherit); }
+.a11y-note { margin: 0; font-size: 11px; opacity: 0.7; line-height: 1.4; }

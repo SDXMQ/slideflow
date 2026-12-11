@@ -1,9 +1,10 @@
-import { SpellCheck, TextSearch } from "lucide-react";
+import { Accessibility, SpellCheck, TextSearch } from "lucide-react";
+import { editor, useEditor } from "../../editor/store.ts";
 import { nextSpellTarget, PROOFING_LANGS, useProofing } from "../../editor/proofing.ts";
 import { RibbonButton, RibbonGroup, RibbonSelect, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
-/** 검토 탭: 언어 교정(맞춤법 검사) */
+/** 검토 탭: 언어 교정(맞춤법 검사), 접근성 검사 */
 
 function ProofingGroup() {
   const spellcheck = useProofing((s) => s.spellcheck);
@@ -33,10 +34,27 @@ function ProofingGroup() {
   );
 }
 
+function AccessibilityGroup() {
+  const open = useEditor((s) => s.rightPane === "accessibility");
+  return (
+    <RibbonGroup label="접근성">
+      <RibbonButton
+        size="large"
+        icon={Accessibility}
+        label="접근성 검사"
+        active={open}
+        title="대체 텍스트 누락, 읽기 순서, 색 대비 등 장애가 있는 사람이 읽기 어려운 부분을 찾습니다"
+        onClick={() => editor().toggleRightPane("accessibility")}
+      />
+    </RibbonGroup>
+  );
+}
+
 function ReviewTab() {
   return (
     <>
       <ProofingGroup />
+      <AccessibilityGroup />
     </>
   );
 }
