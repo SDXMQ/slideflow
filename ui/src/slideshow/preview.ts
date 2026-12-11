@@ -40,12 +40,25 @@ export function previewTransition() {
   });
 }
 
-/** 현재 슬라이드의 애니메이션을 처음부터 끝까지 재생 (only: 그 클릭만) */
-export function previewAnimations(only?: number) {
+/** 나머지 요소의 애니메이션 속성을 떼어 낸다 (그 요소들은 제자리에 가만히 보인다) */
+export function keepAnimationsOf(html: string, ids: string[]): string {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  tpl.content.querySelectorAll<HTMLElement>(".sf-el").forEach((el) => {
+    if (ids.includes(el.dataset.elId ?? "")) return;
+    for (const a of [...el.attributes]) if (a.name.startsWith("data-anim")) el.removeAttribute(a.name);
+  });
+  return tpl.innerHTML;
+}
+
+/** 현재 슬라이드의 애니메이션을 처음부터 끝까지 재생 (only: 그 클릭만, onlyEls: 이 요소들의 애니메이션만) */
+export function previewAnimations(only?: number, onlyEls?: string[]) {
   const s = editor();
   const slide = currentSlide(s);
   if (!slide) return;
+  let html = unhide(s.slideHtml[slide.id] ?? "");
+  if (onlyEls?.length) html = keepAnimationsOf(html, onlyEls);
   usePreview.setState({
-    preview: { kind: "animation", sections: [unhide(s.slideHtml[slide.id] ?? "")], key: Date.now(), only },
+    preview: { kind: "animation", sections: [html], key: Date.now(), only },
   });
 }
