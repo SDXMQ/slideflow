@@ -122,10 +122,26 @@ export async function duplicateSelection() {
   if (els.length) await paste(clone(els));
 }
 
+// 방향키를 누르고 있으면 앞 명령이 반영되기 전에 다음 키가 온다. 화면의 옛 위치가 아니라
+// 마지막으로 보낸 위치에서 이어서 옮겨, 이동이 빠지거나 되돌아가지 않게 한다.
+const nudgeBase = new Map<Id, Frame>();
+let nudgesInFlight = 0;
+
 export async function nudgeSelection(dx: number, dy: number) {
   const els = selectedElements();
   if (!els.length) return;
-  await editor().apply({ type: "setFrames", frames: els.map((e) => [e.id, { ...e.frame, x: e.frame.x + dx, y: e.frame.y + dy }]) });
+  const frames = els.map((e): [Id, Frame] => {
+    const f = nudgeBase.get(e.id) ?? e.frame;
+    const next = { ...f, x: f.x + dx, y: f.y + dy };
+    nudgeBase.set(e.id, next);
+    return [e.id, next];
+  });
+  nudgesInFlight++;
+  try {
+    await editor().apply({ type: "setFrames", frames });
+  } finally {
+    if (--nudgesInFlight === 0) nudgeBase.clear();
+  }
 }
 
 export function selectAll() {
