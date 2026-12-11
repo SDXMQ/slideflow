@@ -958,3 +958,29 @@ fn imported_font_is_embedded_as_subset_only_when_used() {
     assert!(ed.undo());
     assert_eq!(ed.doc().fonts.len(), 1);
 }
+
+#[test]
+fn typography_exports_weight_spacing_and_line_height() {
+    let mut doc = Presentation::new("t");
+    let mut el = text_el("가나다");
+    if let Content::Text(t) = &mut el.content {
+        let p = &mut t.paragraphs[0];
+        p.line_height = Some(1.6);
+        p.runs[0].bold = true;
+        p.runs[0].weight = Some(300);
+        p.runs[0].letter_spacing = Some(-0.02);
+    }
+    el.id = "e9".into();
+    doc.slides[0].elements.push(el);
+    let html = html::render_deck_markup(&doc, &NoAssets);
+    assert!(html.contains("line-height:1.6"), "{html}");
+    assert!(html.contains("font-weight:300;"));
+    assert!(!html.contains("font-weight:700"), "굵기가 굵게보다 우선");
+    assert!(html.contains("letter-spacing:-0.02em"));
+
+    // 새 필드는 기본값이면 JSON 에 쓰지 않는다 (예전 파일과 같은 모양)
+    let plain = Presentation::new("t").to_json().unwrap();
+    assert!(!plain.contains("lineHeight") && !plain.contains("letterSpacing"));
+    let back = Presentation::from_json(&doc.to_json().unwrap()).unwrap();
+    assert_eq!(back, doc);
+}

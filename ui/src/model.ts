@@ -456,6 +456,8 @@ export interface Paragraph {
   runs: Run[];
   align: TextAlign;
   list?: "bullet" | "ordered";
+  /** 줄 간격 (글자 크기의 배수) */
+  lineHeight?: number;
 }
 
 export interface Run {
@@ -468,6 +470,10 @@ export interface Run {
   size?: number;
   font?: string;
   link?: string;
+  /** 글꼴 굵기 100~900 (있으면 bold 보다 우선) */
+  weight?: number;
+  /** 자간 (em) */
+  letterSpacing?: number;
 }
 
 /** 코어 Command (crates/slideflow-core/src/command.rs). 자주 쓰는 것만 타입을 좁혀 둔다. */

@@ -10,6 +10,7 @@ import {
   AlignVerticalJustifyStart,
   Baseline,
   Bold,
+  CaseSensitive,
   Circle,
   ClipboardPaste,
   Copy,
@@ -31,6 +32,7 @@ import {
   SquareDashedMousePointer,
   Type,
   Underline,
+  UnfoldVertical,
   FolderOpen,
 } from "lucide-react";
 import { useEffect, useReducer } from "react";
@@ -71,6 +73,25 @@ import { FindReplace } from "./home/findReplace.tsx";
 
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
 const DEFAULT_SIZE = 32;
+const WEIGHTS: [number, string][] = [
+  [100, "아주 가늘게"],
+  [300, "가늘게"],
+  [400, "보통"],
+  [500, "중간"],
+  [600, "약간 굵게"],
+  [700, "굵게"],
+  [800, "아주 굵게"],
+  [900, "가장 굵게"],
+];
+const SPACINGS: [number, string][] = [
+  [-0.05, "매우 좁게"],
+  [-0.025, "좁게"],
+  [0, "표준"],
+  [0.05, "넓게"],
+  [0.1, "매우 넓게"],
+];
+/** 0 = 기본 */
+const LINE_HEIGHTS = [0, 1, 1.15, 1.5, 2, 2.5, 3];
 const DEFAULT_COLOR = "#111827";
 /** 선택자에서 매번 새 배열을 돌려주면 zustand 가 무한 렌더링하므로 상수 사용 */
 const NO_COLORS: string[] = [];
@@ -322,7 +343,9 @@ function HomeTab() {
               icon={RemoveFormatting}
               label="모든 서식 지우기"
               disabled={!hasText}
-              onClick={() => updateSelectedRuns((r) => ["bold", "italic", "underline", "color", "size", "font"].forEach((k) => delete r[k as keyof Run]))}
+              onClick={() =>
+                updateSelectedRuns((r) => ["bold", "italic", "underline", "color", "size", "font", "weight", "letterSpacing"].forEach((k) => delete r[k as keyof Run]))
+              }
             />
             <RibbonButton size="icon" icon={FolderOpen} label="글꼴 관리 (웹 글꼴·PC 글꼴·글꼴 파일 가져오기)" onClick={() => editor().toggleRightPane("fonts")} />
           </RibbonRow>
@@ -330,6 +353,44 @@ function HomeTab() {
             <RibbonButton size="icon" icon={Bold} label="굵게 (Ctrl+B)" active={allRuns((r) => !!r.bold)} disabled={!hasText} onClick={() => toggleMark("bold")} />
             <RibbonButton size="icon" icon={Italic} label="기울임꼴 (Ctrl+I)" active={allRuns((r) => !!r.italic)} disabled={!hasText} onClick={() => toggleMark("italic")} />
             <RibbonButton size="icon" icon={Underline} label="밑줄 (Ctrl+U)" active={allRuns((r) => !!r.underline)} disabled={!hasText} onClick={() => toggleMark("underline")} />
+            <RibbonDropdown size="icon" icon={CaseSensitive} label="굵기·자간" disabled={!hasText}>
+              {(close) => (
+                <>
+                  <MenuHeader>굵기</MenuHeader>
+                  {WEIGHTS.map(([w, label]) => (
+                    <MenuItem
+                      key={w}
+                      label={`${label} (${w})`}
+                      checked={(run?.weight ?? (run?.bold ? 700 : 400)) === w}
+                      onClick={() => {
+                        close();
+                        updateSelectedRuns((r) => {
+                          delete r.bold;
+                          if (w === 400) delete r.weight;
+                          else r.weight = w;
+                        });
+                      }}
+                    />
+                  ))}
+                  <MenuSeparator />
+                  <MenuHeader>자간</MenuHeader>
+                  {SPACINGS.map(([v, label]) => (
+                    <MenuItem
+                      key={v}
+                      label={label}
+                      checked={(run?.letterSpacing ?? 0) === v}
+                      onClick={() => {
+                        close();
+                        updateSelectedRuns((r) => {
+                          if (v === 0) delete r.letterSpacing;
+                          else r.letterSpacing = v;
+                        });
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+            </RibbonDropdown>
             <ColorDropdown
               icon={Baseline}
               label="글꼴 색"
@@ -372,6 +433,28 @@ function HomeTab() {
                       onClick={() => {
                         close();
                         updateSelectedText((t) => (t.verticalAlign = v));
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+            </RibbonDropdown>
+            <RibbonDropdown size="icon" icon={UnfoldVertical} label="줄 간격" disabled={!hasText}>
+              {(close) => (
+                <>
+                  {LINE_HEIGHTS.map((v) => (
+                    <MenuItem
+                      key={v}
+                      label={v === 0 ? "기본" : Number.isInteger(v) ? v.toFixed(1) : String(v)}
+                      checked={(para?.lineHeight ?? 0) === v}
+                      onClick={() => {
+                        close();
+                        updateSelectedText((t) =>
+                          t.paragraphs.forEach((p) => {
+                            if (v === 0) delete p.lineHeight;
+                            else p.lineHeight = v;
+                          }),
+                        );
                       }}
                     />
                   ))}

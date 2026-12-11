@@ -963,6 +963,9 @@ pub struct Paragraph {
     pub align: TextAlign,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list: Option<ListKind>,
+    /// 줄 간격 (글자 크기의 배수, 예: 1.5). None 이면 기본값.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_height: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1001,6 +1004,12 @@ pub struct Run {
     pub font: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
+    /// 글꼴 굵기 100~900. 있으면 `bold` 보다 우선한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<u16>,
+    /// 자간 (em, 예: 0.05 = 글자 크기의 5%). 음수면 좁게.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter_spacing: Option<f32>,
 }
 
 impl Run {
