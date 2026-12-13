@@ -35,6 +35,8 @@ pub struct FileState {
     pub from_html: bool,
     /// 시작 인자로 받은 파일 (파일 연결). 프런트가 한 번 가져간다.
     pub startup: Option<PathBuf>,
+    /// Rust 측 저장 대화상자로 확정된 내보내기 경로 (PDF·그림 내보내기 1회용)
+    pub pending_export: Option<PathBuf>,
 }
 
 impl AppState {
@@ -182,10 +184,15 @@ pub fn run() {
             commands::runtime_css,
             file_commands::file_info,
             file_commands::new_document,
-            file_commands::open_document,
+            file_commands::open_document_dialog,
+            file_commands::open_recent_document,
+            file_commands::open_startup_document,
             file_commands::save_document,
-            file_commands::export_html,
-            file_commands::export_site,
+            file_commands::save_document_as,
+            file_commands::export_html_dialog,
+            file_commands::export_site_dialog,
+            export_commands::pick_export_pdf,
+            export_commands::pick_export_images,
             export_commands::export_pdf,
             export_commands::export_images,
             export_commands::print_page,
@@ -204,7 +211,6 @@ pub fn run() {
             session::recovery_info,
             session::restore_recovery,
             session::clear_recovery,
-            session::startup_path,
             session::quit_app,
             session::set_editing,
         ])

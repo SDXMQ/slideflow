@@ -3,18 +3,19 @@
 //! 슬라이드 그림은 UI 가 화면과 같은 렌더러로 만들어 raw 본문으로 보낸다 (그림 바이트를 이어 붙임).
 //! 경로처럼 한글이 들어갈 수 있는 값은 `x-sf-meta` 헤더에 퍼센트 인코딩한 JSON 으로 받는다.
 
-use std::path::{Path, PathBuf};
-
 use serde::Deserialize;
 use slideflow_core::export::pdf;
+use tauri::State;
+use tauri_plugin_dialog::DialogExt;
+
+use crate::AppState;
+use crate::file_commands::{ext, lock, sanitize_filename, with_ext};
 
 type IpcResult<T> = Result<T, String>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Meta {
-    /// 대화 상자에서 고른 경로
-    path: String,
     /// 이어 붙인 그림마다의 바이트 수
     sizes: Vec<usize>,
     #[serde(default)]
@@ -79,20 +80,79 @@ fn read_owned(request: &tauri::ipc::Request<'_>) -> IpcResult<(Meta, Vec<Vec<u8>
     Ok((meta, parts))
 }
 
-fn ext(p: &Path) -> Option<String> {
-    p.extension().map(|e| e.to_string_lossy().to_lowercase())
+/// Rust 측 저장 대화상자로 PDF 경로를 고르고 `pending_export` 에 기록한다. 선택했으면 true.
+#[tauri::command]
+pub async fn pick_export_pdf(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<bool> {
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}.pdf"))
+            .add_filter("PDF", &["pdf"])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("저장 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(false);
+    };
+    lock(&state.file)?.pending_export = Some(with_ext(p, "pdf"));
+    Ok(true)
+}
+
+/// Rust 측 저장 대화상자로 그림(PNG·JPG) 경로를 고르고 `pending_export` 에 기록한다. 선택했으면 true.
+#[tauri::command]
+pub async fn pick_export_images(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: State<'_, AppState>,
+    kind: String,
+    single: bool,
+    slide_number: Option<usize>,
+) -> IpcResult<bool> {
+    let norm_kind = match kind.as_str() {
+        "png" => "png",
+        "jpg" | "jpeg" => "jpg",
+        other => return Err(format!("지원하지 않는 그림 형식: {other}")),
+    };
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let default_name = if single {
+        format!("{title}-{}.{norm_kind}", slide_number.unwrap_or(1))
+    } else {
+        format!("{title}.{norm_kind}")
+    };
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let mut dlg = app.dialog().file().set_parent(&window).set_file_name(default_name);
+        dlg = if norm_kind == "png" {
+            dlg.add_filter("PNG 그림", &["png"])
+        } else {
+            dlg.add_filter("JPEG 그림", &["jpg", "jpeg"])
+        };
+        dlg.blocking_save_file().and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("저장 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(false);
+    };
+    let target = match (norm_kind, ext(&p).as_deref()) {
+        ("png", Some("png")) => p,
+        ("jpg", Some("jpg" | "jpeg")) => p,
+        _ => p.with_extension(norm_kind),
+    };
+    lock(&state.file)?.pending_export = Some(target);
+    Ok(true)
 }
 
 /// PDF 내보내기: 슬라이드마다 JPEG 한 장 = 한 쪽. 저장한 경로를 돌려준다.
 #[tauri::command]
-pub async fn export_pdf(request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+pub async fn export_pdf(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+    let target = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;
     let (meta, pages) = read_owned(&request)?;
     drop(request);
     tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
-        let mut target = PathBuf::from(&meta.path);
-        if ext(&target).as_deref() != Some("pdf") {
-            target.set_extension("pdf");
-        }
         let (w, h) = pdf::page_size_pt(meta.width, meta.height);
         let refs: Vec<&[u8]> = pages.iter().map(Vec::as_slice).collect();
         let bytes = pdf::jpeg_pdf(&refs, w, h, &meta.title).map_err(|e| e.to_string())?;
@@ -106,11 +166,11 @@ pub async fn export_pdf(request: tauri::ipc::Request<'_>) -> IpcResult<String> {
 /// 그림 내보내기 (PNG·JPG). 한 장이면 고른 경로에, `folder` 면 경로 이름의 폴더에
 /// `슬라이드1.png` 처럼 저장한다 (PowerPoint 와 같게). 저장한 파일이나 폴더 경로를 돌려준다.
 #[tauri::command]
-pub async fn export_images(request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+pub async fn export_images(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+    let chosen = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;
     let (meta, images) = read_owned(&request)?;
     drop(request);
     tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
-        let chosen = PathBuf::from(&meta.path);
         let kind = match ext(&chosen).as_deref() {
             Some("jpg" | "jpeg") => "jpg",
             Some("png") => "png",
@@ -143,7 +203,7 @@ pub fn print_page(webview: tauri::Webview) -> IpcResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::percent_decode;
+    use super::{Meta, percent_decode, sanitize_filename};
 
     #[test]
     fn decodes_percent() {
@@ -151,5 +211,19 @@ mod tests {
         assert_eq!(percent_decode("abc").unwrap(), "abc");
         assert!(percent_decode("%E").is_err());
         assert!(percent_decode("%FF").is_err());
+    }
+
+    #[test]
+    fn parses_meta_without_path() {
+        let meta: Meta =
+            serde_json::from_str(r#"{"sizes":[10,20],"title":"데모","width":1920,"height":1080,"numbers":[1,2],"folder":true}"#).unwrap();
+        assert_eq!(meta.sizes, vec![10, 20]);
+        assert!(meta.folder);
+    }
+
+    #[test]
+    fn sanitizes_filenames() {
+        assert_eq!(sanitize_filename("a<b>c:d/e\\f|g?h*i"), "a_b_c_d_e_f_g_h_i");
+        assert_eq!(sanitize_filename("...  "), "프레젠테이션");
     }
 }

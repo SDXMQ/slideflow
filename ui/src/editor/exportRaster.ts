@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 import { hasBackend } from "../ipc.ts";
 import type { Id } from "../model.ts";
 import { settle } from "./file.ts";
@@ -75,12 +74,12 @@ export async function exportPdf(range: SlideRange, width: number, includeHidden:
     return null;
   }
   const title = editor().doc?.meta.title || "프레젠테이션";
-  const path = await save({ defaultPath: `${title}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] });
-  if (!path) return null;
   try {
+    const pickedOk = await invoke<boolean>("pick_export_pdf");
+    if (!pickedOk) return null;
     const { blobs, fontsMissing } = await renderSlideImages(picked.ids, { width, type: "image/jpeg", quality: 0.92 }, onProgress);
     const { w, h } = stageSize();
-    const saved = await sendImages("export_pdf", blobs, { path, title, width: w, height: h });
+    const saved = await sendImages("export_pdf", blobs, { title, width: w, height: h });
     return { path: saved, fontsMissing };
   } catch (e) {
     editor().setError(`PDF 내보내기 실패: ${e}`);
@@ -97,19 +96,17 @@ export async function exportImages(kind: "png" | "jpg", range: SlideRange, width
     editor().setError("내보낼 슬라이드가 없습니다. 슬라이드 번호를 확인하세요.");
     return null;
   }
-  const title = editor().doc?.meta.title || "프레젠테이션";
   const single = picked.ids.length === 1;
-  const name = single ? `${title}-${picked.numbers[0]}` : title;
-  const path = await save({
-    defaultPath: `${name}.${kind}`,
-    filters: [kind === "png" ? { name: "PNG 그림", extensions: ["png"] } : { name: "JPEG 그림", extensions: ["jpg", "jpeg"] }],
-  });
-  if (!path) return null;
   try {
+    const pickedOk = await invoke<boolean>("pick_export_images", {
+      kind,
+      single,
+      slideNumber: single ? picked.numbers[0] : null,
+    });
+    if (!pickedOk) return null;
     const type = kind === "png" ? "image/png" : "image/jpeg";
     const { blobs, fontsMissing } = await renderSlideImages(picked.ids, { width, type, quality: 0.92 }, onProgress);
-    const withExt = /\.(png|jpe?g)$/i.test(path) ? path : `${path}.${kind}`;
-    const saved = await sendImages("export_images", blobs, { path: withExt, numbers: picked.numbers, folder: !single });
+    const saved = await sendImages("export_images", blobs, { numbers: picked.numbers, folder: !single });
     return { path: saved, fontsMissing };
   } catch (e) {
     editor().setError(`그림 내보내기 실패: ${e}`);

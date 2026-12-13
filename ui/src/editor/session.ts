@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { hasBackend } from "../ipc.ts";
-import { openDocumentAt, saveDocument, settle, type FileInfo, applyLoaded } from "./file.ts";
+import { openStartup, saveDocument, settle, type FileInfo, applyLoaded } from "./file.ts";
 import { openBackstage, showStartScreen } from "../shell/backstage.ts";
 import { editor } from "./store.ts";
 import { AUTO_SAVE_MS, autoSaveTick } from "./autoSave.ts";
@@ -27,11 +27,7 @@ export function startSession(): () => void {
   if (!initialized) initialized = true;
   else return attach();
   void (async () => {
-    const startup = await invoke<string | null>("startup_path").catch(() => null);
-    if (startup) {
-      await openDocumentAt(startup);
-      return;
-    }
+    if (await openStartup()) return;
     const rec = await invoke<RecoveryInfo | null>("recovery_info").catch(() => null);
     // 연 파일도 복구본도 없으면 시작 화면 (옵션에서 끌 수 있다)
     if (!rec) {

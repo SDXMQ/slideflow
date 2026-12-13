@@ -120,12 +120,6 @@ pub fn clear_recovery(app: AppHandle) -> IpcResult<()> {
     Ok(())
 }
 
-/// 시작 인자로 받은 문서 경로 (파일 연결로 더블클릭해 열었을 때). 한 번만 돌려준다.
-#[tauri::command]
-pub fn startup_path(state: State<'_, AppState>) -> IpcResult<Option<String>> {
-    Ok(lock(&state.file)?.startup.take().map(|p| p.display().to_string()))
-}
-
 /// 프런트가 텍스트·노트 편집을 시작하거나 끝낼 때 알린다. 편집 중이면 닫기를 프런트에 먼저 묻는다.
 #[tauri::command]
 pub fn set_editing(state: State<'_, AppState>, editing: bool) {

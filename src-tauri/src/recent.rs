@@ -93,6 +93,16 @@ pub(crate) fn touch(app: &AppHandle, path: &Path) {
     let _ = write(app, &list);
 }
 
+fn is_in_list(list: &[Entry], path: &Path) -> bool {
+    let target = path.to_string_lossy();
+    list.iter().any(|e| same(&e.path, &target))
+}
+
+/// 최근 파일 목록(`recent.json`)에 등록된 경로인지 확인한다 (임의 경로 IPC 열기 방지).
+pub(crate) fn is_known(app: &AppHandle, path: &Path) -> bool {
+    is_in_list(&load(app), path)
+}
+
 #[tauri::command]
 pub fn recent_files(app: AppHandle) -> Vec<RecentFile> {
     load(&app)
@@ -131,4 +141,23 @@ pub fn remove_recent(app: AppHandle, path: String) -> IpcResult<()> {
     let mut list = load(&app);
     list.retain(|e| !same(&e.path, &path));
     write(&app, &list)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checks_known_recent_paths() {
+        let list = vec![Entry {
+            path: r"C:\Talks\deck.sflow".into(),
+            opened_at: 1,
+            pinned: false,
+        }];
+        assert!(is_in_list(&list, Path::new(r"C:\Talks\deck.sflow")));
+        if cfg!(windows) {
+            assert!(is_in_list(&list, Path::new(r"c:\talks\DECK.sflow")));
+        }
+        assert!(!is_in_list(&list, Path::new(r"C:\Secret\other.sflow")));
+    }
 }

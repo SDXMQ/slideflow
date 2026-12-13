@@ -1,5 +1,5 @@
-//! 파일 IPC: 새로 만들기 / 열기(.sflow, 내보낸 .html) / 저장(.sflow) / HTML·웹사이트(zip) 내보내기.
-//! 경로는 프런트가 파일 대화상자(tauri-plugin-dialog)로 고른 것을 받는다.
+//! 파일 IPC: 새로 만들기 / 열기(.sflow, 내보낸 .html, .pptx) / 저장(.sflow) / HTML·웹사이트(zip) 내보내기.
+//! 보안상 열기·다른 이름으로 저장·내보내기 경로는 Rust 측 네이티브 대화상자 또는 최근 목록·시작 인자 검증을 통해서만 허용한다.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -16,6 +16,7 @@ use slideflow_core::import::pptx as pptx_import;
 use slideflow_core::model::{Element, Theme};
 use slideflow_core::{Command, MemoryAssets, Presentation};
 use tauri::State;
+use tauri_plugin_dialog::DialogExt;
 
 use crate::AppState;
 
@@ -93,10 +94,27 @@ pub fn new_document(state: State<'_, AppState>, theme: Option<Theme>, elements: 
     info(&state)
 }
 
-/// `.sflow`, SlideFlow 가 내보낸 `.html`, PowerPoint `.pptx` 열기.
-#[tauri::command]
-pub async fn open_document(app: tauri::AppHandle, state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
-    let p = PathBuf::from(&path);
+/// 문서 제목을 파일 이름에 안전하게 쓸 수 있도록 Windows 금지 문자를 정리한다.
+pub(crate) fn sanitize_filename(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches(|c: char| c.is_whitespace() || c == '.');
+    if trimmed.is_empty() {
+        "프레젠테이션".into()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+async fn open_path(app: &tauri::AppHandle, state: &AppState, p: PathBuf) -> IpcResult<FileInfo> {
     let p_io = p.clone();
     let (doc, assets, saved_path, from_html) = tauri::async_runtime::spawn_blocking(move || -> IpcResult<_> {
         let is_html = matches!(ext(&p_io).as_deref(), Some("html" | "htm"));
@@ -118,18 +136,12 @@ pub async fn open_document(app: tauri::AppHandle, state: State<'_, AppState>, pa
     })
     .await
     .map_err(|e| format!("열기 작업 실패: {e}"))??;
-    replace(&state, doc, assets, saved_path, from_html)?;
-    crate::recent::touch(&app, &p);
-    info(&state)
+    replace(state, doc, assets, saved_path, from_html)?;
+    crate::recent::touch(app, &p);
+    info(state)
 }
 
-/// `.sflow` 저장. path 가 없으면 마지막 경로에 저장, 그것도 없으면 "NO_PATH" 오류.
-#[tauri::command]
-pub async fn save_document(app: tauri::AppHandle, state: State<'_, AppState>, path: Option<String>) -> IpcResult<FileInfo> {
-    let target = match path {
-        Some(p) => with_ext(PathBuf::from(p), sflow::EXTENSION),
-        None => lock(&state.file)?.path.clone().ok_or("NO_PATH")?,
-    };
+async fn save_to_path(app: &tauri::AppHandle, state: &AppState, target: PathBuf) -> IpcResult<FileInfo> {
     let (doc, assets, rev) = {
         let ed = lock(&state.editor)?;
         let assets = lock(&state.assets)?;
@@ -150,29 +162,122 @@ pub async fn save_document(app: tauri::AppHandle, state: State<'_, AppState>, pa
     .await
     .map_err(|e| format!("저장 작업 실패: {e}"))??;
     lock(&state.editor)?.mark_saved_revision(rev);
-    crate::recent::touch(&app, &target);
+    crate::recent::touch(app, &target);
     {
         let mut file = lock(&state.file)?;
         file.path = Some(target);
         file.from_html = false;
     }
     // 저장했으니 복구본은 낡았다
-    let _ = crate::session::clear_recovery(app);
-    info(&state)
+    let _ = crate::session::clear_recovery(app.clone());
+    info(state)
 }
 
-/// 단일 HTML 내보내기 (소스 JSON·런타임 포함).
-/// `image_quality`: 이미지를 표시 크기 2배까지 줄이고 이 품질(1~100)의 WebP 로 다시 압축 (DESIGN §6).
-/// None 이면 원본 이미지를 그대로 넣는다.
+/// Rust 측 열기 대화상자로 `.sflow`, `.html`, `.pptx` 를 선택해 연다. 취소하면 None.
 #[tauri::command]
-pub async fn export_html(state: State<'_, AppState>, path: String, image_quality: Option<f32>) -> IpcResult<String> {
-    let target = with_ext(PathBuf::from(path), "html");
+pub async fn open_document_dialog(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<Option<FileInfo>> {
+    let app_dlg = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app_dlg
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("열 수 있는 파일", &["sflow", "html", "htm", "pptx"])
+            .add_filter("SlideFlow 프레젠테이션", &["sflow"])
+            .add_filter("HTML 프레젠테이션", &["html", "htm"])
+            .add_filter("PowerPoint 프레젠테이션", &["pptx"])
+            .blocking_pick_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("열기 대화상자 실패: {e}"))?;
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    Ok(Some(open_path(&app, &state, path).await?))
+}
+
+/// 최근 파일 목록(`recent.json`)에 등록된 경로만 검증 후 연다.
+#[tauri::command]
+pub async fn open_recent_document(app: tauri::AppHandle, state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
+    let p = PathBuf::from(&path);
+    if !crate::recent::is_known(&app, &p) {
+        return Err("허용되지 않은 최근 파일 경로입니다".into());
+    }
+    open_path(&app, &state, p).await
+}
+
+/// 실행 인자(.sflow/.html 파일 연결)로 받은 시작 파일을 한 번 꺼내 연다.
+#[tauri::command]
+pub async fn open_startup_document(app: tauri::AppHandle, state: State<'_, AppState>) -> IpcResult<Option<FileInfo>> {
+    let startup = lock(&state.file)?.startup.take();
+    let Some(p) = startup else {
+        return Ok(None);
+    };
+    Ok(Some(open_path(&app, &state, p).await?))
+}
+
+/// 현재 열려 있는 `.sflow` 경로에 저장. 저장한 경로가 없으면 `"NO_PATH"` 오류.
+#[tauri::command]
+pub async fn save_document(app: tauri::AppHandle, state: State<'_, AppState>) -> IpcResult<FileInfo> {
+    let target = lock(&state.file)?.path.clone().ok_or("NO_PATH")?;
+    save_to_path(&app, &state, target).await
+}
+
+/// Rust 측 저장 대화상자로 새 `.sflow` 경로를 골라 저장. 취소하면 None.
+#[tauri::command]
+pub async fn save_document_as(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<Option<FileInfo>> {
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let app_dlg = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app_dlg
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}.sflow"))
+            .add_filter("SlideFlow 프레젠테이션", &["sflow"])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("저장 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(None);
+    };
+    let target = with_ext(p, sflow::EXTENSION);
+    Ok(Some(save_to_path(&app, &state, target).await?))
+}
+
+/// Rust 측 저장 대화상자로 단일 HTML 내보내기. 취소하면 None.
+#[tauri::command]
+pub async fn export_html_dialog(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: State<'_, AppState>,
+    image_quality: Option<f32>,
+) -> IpcResult<Option<String>> {
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}.html"))
+            .add_filter("HTML 프레젠테이션", &["html", "htm"])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("내보내기 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(None);
+    };
+    let target = with_ext(p, "html");
     let (doc, assets) = {
         let ed = lock(&state.editor)?;
         let assets = lock(&state.assets)?;
         (ed.doc().clone(), assets.clone())
     };
-    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+    let out = tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
         let opts = ExportOptions {
             system_fonts: crate::fonts::system_font_files(&doc),
             ..ExportOptions::default()
@@ -185,20 +290,35 @@ pub async fn export_html(state: State<'_, AppState>, path: String, image_quality
         Ok(target.display().to_string())
     })
     .await
-    .map_err(|e| format!("내보내기 작업 실패: {e}"))?
+    .map_err(|e| format!("내보내기 작업 실패: {e}"))??;
+    Ok(Some(out))
 }
 
-/// 웹사이트 zip 내보내기: index.html, css/, js/, assets/ 로 나눈다 (core `export::site`).
-/// 에셋은 원본 파일 그대로 넣는다.
+/// Rust 측 저장 대화상자로 웹사이트 zip 내보내기. 취소하면 None.
 #[tauri::command]
-pub async fn export_site(state: State<'_, AppState>, path: String) -> IpcResult<String> {
-    let target = with_ext(PathBuf::from(path), "zip");
+pub async fn export_site_dialog(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<Option<String>> {
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}.zip"))
+            .add_filter("웹사이트 (zip)", &["zip"])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("내보내기 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(None);
+    };
+    let target = with_ext(p, "zip");
     let (doc, assets) = {
         let ed = lock(&state.editor)?;
         let assets = lock(&state.assets)?;
         (ed.doc().clone(), assets.clone())
     };
-    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+    let out = tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
         let opts = ExportOptions {
             system_fonts: crate::fonts::system_font_files(&doc),
             ..ExportOptions::default()
@@ -210,14 +330,15 @@ pub async fn export_site(state: State<'_, AppState>, path: String) -> IpcResult<
         Ok(target.display().to_string())
     })
     .await
-    .map_err(|e| format!("내보내기 작업 실패: {e}"))?
+    .map_err(|e| format!("내보내기 작업 실패: {e}"))??;
+    Ok(Some(out))
 }
 
-fn ext(p: &Path) -> Option<String> {
+pub(crate) fn ext(p: &Path) -> Option<String> {
     p.extension().map(|e| e.to_string_lossy().to_lowercase())
 }
 
-fn with_ext(p: PathBuf, want: &str) -> PathBuf {
+pub(crate) fn with_ext(p: PathBuf, want: &str) -> PathBuf {
     if ext(&p).as_deref() == Some(want) {
         p
     } else {
