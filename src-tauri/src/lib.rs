@@ -10,9 +10,10 @@ mod session;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use slideflow_core::{Editor, MemoryAssets, sample};
+use slideflow_core::{AssetStore, Editor, MemoryAssets, sample};
+use tauri::http::{self, StatusCode, header};
 use tauri::{Emitter, Manager};
 
 /// 앱 전체에서 공유하는 편집 상태. 영속 상태의 단일 원본 (DESIGN.md §3).
@@ -24,6 +25,8 @@ pub struct AppState {
     /// 프런트에서 아직 커밋하지 않은 텍스트·노트 편집이 있는지 (session::set_editing).
     /// 문서가 깨끗해도 닫기 전에 프런트가 커밋할 기회를 준다.
     pub editing: AtomicBool,
+    /// 문서 교체 세대 번호 (`sf-asset` URL 캐시 무효화용)
+    pub doc_gen: AtomicU64,
 }
 
 #[derive(Default)]
@@ -49,8 +52,98 @@ impl AppState {
                 ..FileState::default()
             }),
             editing: AtomicBool::new(false),
+            doc_gen: AtomicU64::new(1),
         }
     }
+}
+
+fn asset_error_response(status: StatusCode, msg: &'static [u8]) -> http::Response<Vec<u8>> {
+    http::Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .body(msg.to_vec())
+        .unwrap()
+}
+
+/// `Range: bytes=start-end` 헤더를 `[start, end]` (inclusive) 로 해석한다.
+fn parse_byte_range(hdr: &str, total: usize) -> Option<(usize, usize)> {
+    if total == 0 {
+        return None;
+    }
+    let spec = hdr.trim().strip_prefix("bytes=")?;
+    // 다중 범위는 단일 응답으로 폴백한다
+    if spec.contains(',') {
+        return None;
+    }
+    let (a, b) = spec.split_once('-')?;
+    let a = a.trim();
+    let b = b.trim();
+    if a.is_empty() {
+        let suffix: usize = b.parse().ok()?;
+        if suffix == 0 {
+            return None;
+        }
+        let start = total.saturating_sub(suffix);
+        return Some((start, total - 1));
+    }
+    let start: usize = a.parse().ok()?;
+    if start >= total {
+        return None;
+    }
+    let end = if b.is_empty() {
+        total - 1
+    } else {
+        b.parse::<usize>().ok()?.min(total - 1)
+    };
+    (start <= end).then_some((start, end))
+}
+
+fn serve_asset(app: &tauri::AppHandle, request: http::Request<Vec<u8>>) -> http::Response<Vec<u8>> {
+    let asset_id = request.uri().path().rsplit('/').next().unwrap_or("");
+    if asset_id.is_empty() || !asset_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return asset_error_response(StatusCode::NOT_FOUND, b"asset not found");
+    }
+    let state = app.state::<AppState>();
+    let lookup = state
+        .editor
+        .lock()
+        .ok()
+        .and_then(|ed| ed.doc().asset(asset_id).map(|a| (a.path.clone(), a.mime.clone())));
+    let Some((path, mime)) = lookup else {
+        return asset_error_response(StatusCode::NOT_FOUND, b"asset not found");
+    };
+    let bytes = state.assets.lock().ok().and_then(|assets| assets.get(&path).map(|b| b.to_vec()));
+    let Some(bytes) = bytes else {
+        return asset_error_response(StatusCode::NOT_FOUND, b"asset bytes not found");
+    };
+
+    let total = bytes.len();
+    if let Some(range_hdr) = request.headers().get(header::RANGE).and_then(|v| v.to_str().ok())
+        && let Some((start, end)) = parse_byte_range(range_hdr, total)
+    {
+        let slice = bytes[start..=end].to_vec();
+        return http::Response::builder()
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_TYPE, &mime)
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCEPT_RANGES, "bytes")
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))
+            .header(header::CONTENT_LENGTH, slice.len())
+            .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+            .body(slice)
+            .unwrap();
+    }
+
+    http::Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, &mime)
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, total)
+        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .body(bytes)
+        .unwrap()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -58,6 +151,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new())
+        .register_uri_scheme_protocol("sf-asset", |ctx, request| serve_asset(ctx.app_handle(), request))
         // 저장하지 않은 변경이 있으면 닫기를 막고 프런트에 묻게 한다 (저장/버리기/취소 뒤 quit_app)
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -116,4 +210,19 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("SlideFlow 실행 중 오류");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_byte_range;
+
+    #[test]
+    fn parses_byte_ranges() {
+        assert_eq!(parse_byte_range("bytes=0-99", 500), Some((0, 99)));
+        assert_eq!(parse_byte_range("bytes=100-", 500), Some((100, 499)));
+        assert_eq!(parse_byte_range("bytes=-50", 500), Some((450, 499)));
+        assert_eq!(parse_byte_range("bytes=0-9999", 500), Some((0, 499)));
+        assert_eq!(parse_byte_range("bytes=500-", 500), None);
+        assert_eq!(parse_byte_range("bytes=0-1", 0), None);
+    }
 }

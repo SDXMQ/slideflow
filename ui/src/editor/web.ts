@@ -16,9 +16,11 @@ export function isWebName(s: string): boolean {
   return s.length <= 64 && /^[A-Za-z][A-Za-z0-9_-]*$/.test(s);
 }
 
-/** 코드 보기에서 너무 긴 data: URI 를 줄여 보여 준다 */
-function shortenDataUris(s: string): string {
-  return s.replace(/data:([a-z0-9.+/-]+);base64,[A-Za-z0-9+/=]{48,}/gi, (_m, mime: string) => `data:${mime};base64,…`);
+/** 코드 보기에서 너무 긴 data: URI 와 앱 내부 에셋 URL 을 읽기 쉽게 줄여 보여 준다 */
+export function shortenDataUris(s: string): string {
+  return s
+    .replace(/data:([a-z0-9.+/-]+);base64,[A-Za-z0-9+/=]{48,}/gi, (_m, mime: string) => `data:${mime};base64,…`)
+    .replace(/(?:http:\/\/sf-asset\.localhost|sf-asset:\/\/localhost)\/\d+\/([A-Za-z0-9_-]+)/g, "assets/$1");
 }
 
 /** CSS 선언 문자열을 한 줄에 하나씩 */

@@ -7,6 +7,7 @@
 use std::fs::File;
 use std::io::BufWriter;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -37,27 +38,35 @@ fn recovery_dir(app: &AppHandle) -> IpcResult<PathBuf> {
 
 /// 변경 사항이 있으면 복구본을 쓴다. 썼으면 true.
 #[tauri::command]
-pub fn autosave(app: AppHandle, state: State<'_, AppState>) -> IpcResult<bool> {
-    let ed = lock(&state.editor)?;
-    if !ed.is_dirty() {
-        return Ok(false);
-    }
-    let dir = recovery_dir(&app)?;
-    let assets = lock(&state.assets)?;
-    let tmp = dir.join("recovery.sflow.tmp");
-    let f = File::create(&tmp).map_err(|e| e.to_string())?;
-    sflow::save(BufWriter::new(f), ed.doc(), &*assets).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, dir.join("recovery.sflow")).map_err(|e| e.to_string())?;
-    let meta = RecoveryInfo {
-        path: lock(&state.file)?.path.as_ref().map(|p| p.display().to_string()),
-        saved_at: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0),
-        title: ed.doc().meta.title.clone(),
+pub async fn autosave(app: AppHandle, state: State<'_, AppState>) -> IpcResult<bool> {
+    let (doc, assets, saved_path) = {
+        let ed = lock(&state.editor)?;
+        if !ed.is_dirty() {
+            return Ok(false);
+        }
+        let assets = lock(&state.assets)?;
+        let path = lock(&state.file)?.path.as_ref().map(|p| p.display().to_string());
+        (ed.doc().clone(), assets.clone(), path)
     };
-    std::fs::write(dir.join("recovery.json"), serde_json::to_vec(&meta).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    Ok(true)
+    let dir = recovery_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<bool> {
+        let tmp = dir.join("recovery.sflow.tmp");
+        let f = File::create(&tmp).map_err(|e| e.to_string())?;
+        sflow::save(BufWriter::new(f), &doc, &assets).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, dir.join("recovery.sflow")).map_err(|e| e.to_string())?;
+        let meta = RecoveryInfo {
+            path: saved_path,
+            saved_at: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
+            title: doc.meta.title.clone(),
+        };
+        std::fs::write(dir.join("recovery.json"), serde_json::to_vec(&meta).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| format!("자동 저장 실패: {e}"))?
 }
 
 /// 남아 있는 복구본 (지난 실행이 저장하지 않고 끝났을 때).
@@ -75,13 +84,18 @@ pub fn recovery_info(app: AppHandle) -> IpcResult<Option<RecoveryInfo>> {
 
 /// 복구본을 연다. 원래 경로를 이어받고, 저장 필요 상태로 둔다.
 #[tauri::command]
-pub fn restore_recovery(app: AppHandle, state: State<'_, AppState>) -> IpcResult<FileInfo> {
+pub async fn restore_recovery(app: AppHandle, state: State<'_, AppState>) -> IpcResult<FileInfo> {
     let dir = recovery_dir(&app)?;
-    let meta: Option<RecoveryInfo> = std::fs::read(dir.join("recovery.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok());
-    let f = File::open(dir.join("recovery.sflow")).map_err(|e| format!("복구본을 열 수 없음: {e}"))?;
-    let (mut doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
+    let (mut doc, assets, meta) = tauri::async_runtime::spawn_blocking(move || -> IpcResult<_> {
+        let meta: Option<RecoveryInfo> = std::fs::read(dir.join("recovery.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok());
+        let f = File::open(dir.join("recovery.sflow")).map_err(|e| format!("복구본을 열 수 없음: {e}"))?;
+        let (doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
+        Ok((doc, assets, meta))
+    })
+    .await
+    .map_err(|e| format!("복구 작업 실패: {e}"))??;
     doc.ensure_master();
     {
         let mut ed = lock(&state.editor)?;
@@ -89,6 +103,7 @@ pub fn restore_recovery(app: AppHandle, state: State<'_, AppState>) -> IpcResult
         ed.mutate_untracked(|_| ());
     }
     *lock(&state.assets)? = assets;
+    state.doc_gen.fetch_add(1, Ordering::Relaxed);
     {
         let mut file = lock(&state.file)?;
         file.path = meta.and_then(|m| m.path).map(PathBuf::from);

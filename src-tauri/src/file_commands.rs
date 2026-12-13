@@ -4,6 +4,7 @@
 use std::fs::File;
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
 use serde::Serialize;
 use slideflow_core::export::html::{DataUriResolver, ExportOptions, render_deck};
@@ -42,11 +43,18 @@ pub(crate) fn info(state: &AppState) -> IpcResult<FileInfo> {
     })
 }
 
-fn replace(state: &AppState, mut doc: Presentation, assets: MemoryAssets, path: Option<PathBuf>, from_html: bool) -> IpcResult<()> {
+pub(crate) fn replace(
+    state: &AppState,
+    mut doc: Presentation,
+    assets: MemoryAssets,
+    path: Option<PathBuf>,
+    from_html: bool,
+) -> IpcResult<()> {
     // 마스터가 없는 예전 문서도 레이아웃을 쓸 수 있게 (저장 전에는 바뀐 것으로 치지 않는다)
     doc.ensure_master();
     lock(&state.editor)?.replace_doc(doc);
     *lock(&state.assets)? = assets;
+    state.doc_gen.fetch_add(1, Ordering::Relaxed);
     let mut file = lock(&state.file)?;
     file.path = path;
     file.from_html = from_html;
@@ -87,48 +95,61 @@ pub fn new_document(state: State<'_, AppState>, theme: Option<Theme>, elements: 
 
 /// `.sflow`, SlideFlow 가 내보낸 `.html`, PowerPoint `.pptx` 열기.
 #[tauri::command]
-pub fn open_document(app: tauri::AppHandle, state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
+pub async fn open_document(app: tauri::AppHandle, state: State<'_, AppState>, path: String) -> IpcResult<FileInfo> {
     let p = PathBuf::from(&path);
-    let is_html = matches!(ext(&p).as_deref(), Some("html" | "htm"));
-    if is_html {
-        let text = std::fs::read_to_string(&p).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
-        let (doc, assets) = html_import::import(&text).map_err(|e| e.to_string())?;
-        // HTML 원본에 덮어쓰지 않도록 저장 경로는 비워 둔다 (다음 저장 때 .sflow 경로를 묻는다).
-        replace(&state, doc, assets, None, true)?;
-    } else if ext(&p).as_deref() == Some("pptx") {
-        // PowerPoint 원본은 덮어쓰지 않는다 (다음 저장 때 .sflow 경로를 묻는다).
-        let bytes = std::fs::read(&p).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
-        let (doc, assets) = pptx_import::import(&bytes).map_err(|e| e.to_string())?;
-        replace(&state, doc, assets, None, false)?;
-    } else {
-        let f = File::open(&p).map_err(|e| format!("파일을 열 수 없음: {e}"))?;
-        let (doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
-        replace(&state, doc, assets, Some(p.clone()), false)?;
-    }
+    let p_io = p.clone();
+    let (doc, assets, saved_path, from_html) = tauri::async_runtime::spawn_blocking(move || -> IpcResult<_> {
+        let is_html = matches!(ext(&p_io).as_deref(), Some("html" | "htm"));
+        if is_html {
+            let text = std::fs::read_to_string(&p_io).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
+            let (doc, assets) = html_import::import(&text).map_err(|e| e.to_string())?;
+            // HTML 원본에 덮어쓰지 않도록 저장 경로는 비워 둔다 (다음 저장 때 .sflow 경로를 묻는다).
+            Ok((doc, assets, None, true))
+        } else if ext(&p_io).as_deref() == Some("pptx") {
+            // PowerPoint 원본은 덮어쓰지 않는다 (다음 저장 때 .sflow 경로를 묻는다).
+            let bytes = std::fs::read(&p_io).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
+            let (doc, assets) = pptx_import::import(&bytes).map_err(|e| e.to_string())?;
+            Ok((doc, assets, None, false))
+        } else {
+            let f = File::open(&p_io).map_err(|e| format!("파일을 열 수 없음: {e}"))?;
+            let (doc, assets) = sflow::load(f).map_err(|e| e.to_string())?;
+            Ok((doc, assets, Some(p_io), false))
+        }
+    })
+    .await
+    .map_err(|e| format!("열기 작업 실패: {e}"))??;
+    replace(&state, doc, assets, saved_path, from_html)?;
     crate::recent::touch(&app, &p);
     info(&state)
 }
 
 /// `.sflow` 저장. path 가 없으면 마지막 경로에 저장, 그것도 없으면 "NO_PATH" 오류.
 #[tauri::command]
-pub fn save_document(app: tauri::AppHandle, state: State<'_, AppState>, path: Option<String>) -> IpcResult<FileInfo> {
+pub async fn save_document(app: tauri::AppHandle, state: State<'_, AppState>, path: Option<String>) -> IpcResult<FileInfo> {
     let target = match path {
         Some(p) => with_ext(PathBuf::from(p), sflow::EXTENSION),
         None => lock(&state.file)?.path.clone().ok_or("NO_PATH")?,
     };
-    {
-        let mut ed = lock(&state.editor)?;
+    let (doc, assets, rev) = {
+        let ed = lock(&state.editor)?;
         let assets = lock(&state.assets)?;
+        (ed.doc().clone(), assets.clone(), ed.revision())
+    };
+    let target_io = target.clone();
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<()> {
         // 임시 파일에 쓰고 바꿔치기: 저장 중 실패해도 기존 파일이 깨지지 않게.
-        let tmp = target.with_extension("sflow.tmp");
+        let tmp = target_io.with_extension("sflow.tmp");
         let f = File::create(&tmp).map_err(|e| format!("파일을 만들 수 없음: {e}"))?;
-        sflow::save(BufWriter::new(f), ed.doc(), &*assets).map_err(|e| {
+        sflow::save(BufWriter::new(f), &doc, &assets).map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
             e.to_string()
         })?;
-        std::fs::rename(&tmp, &target).map_err(|e| format!("저장 실패: {e}"))?;
-        ed.mark_saved();
-    }
+        std::fs::rename(&tmp, &target_io).map_err(|e| format!("저장 실패: {e}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("저장 작업 실패: {e}"))??;
+    lock(&state.editor)?.mark_saved_revision(rev);
     crate::recent::touch(&app, &target);
     {
         let mut file = lock(&state.file)?;
@@ -144,38 +165,52 @@ pub fn save_document(app: tauri::AppHandle, state: State<'_, AppState>, path: Op
 /// `image_quality`: 이미지를 표시 크기 2배까지 줄이고 이 품질(1~100)의 WebP 로 다시 압축 (DESIGN §6).
 /// None 이면 원본 이미지를 그대로 넣는다.
 #[tauri::command]
-pub fn export_html(state: State<'_, AppState>, path: String, image_quality: Option<f32>) -> IpcResult<String> {
+pub async fn export_html(state: State<'_, AppState>, path: String, image_quality: Option<f32>) -> IpcResult<String> {
     let target = with_ext(PathBuf::from(path), "html");
-    let ed = lock(&state.editor)?;
-    let assets = lock(&state.assets)?;
-    let opts = ExportOptions {
-        system_fonts: crate::fonts::system_font_files(ed.doc()),
-        ..ExportOptions::default()
+    let (doc, assets) = {
+        let ed = lock(&state.editor)?;
+        let assets = lock(&state.assets)?;
+        (ed.doc().clone(), assets.clone())
     };
-    let html = match image_quality {
-        Some(q) => render_deck(ed.doc(), &OptimizedImages::new(ed.doc(), &*assets, q), &opts),
-        None => render_deck(ed.doc(), &DataUriResolver(&*assets), &opts),
-    };
-    std::fs::write(&target, html).map_err(|e| format!("내보내기 실패: {e}"))?;
-    Ok(target.display().to_string())
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+        let opts = ExportOptions {
+            system_fonts: crate::fonts::system_font_files(&doc),
+            ..ExportOptions::default()
+        };
+        let html = match image_quality {
+            Some(q) => render_deck(&doc, &OptimizedImages::new(&doc, &assets, q), &opts),
+            None => render_deck(&doc, &DataUriResolver(&assets), &opts),
+        };
+        std::fs::write(&target, html).map_err(|e| format!("내보내기 실패: {e}"))?;
+        Ok(target.display().to_string())
+    })
+    .await
+    .map_err(|e| format!("내보내기 작업 실패: {e}"))?
 }
 
 /// 웹사이트 zip 내보내기: index.html, css/, js/, assets/ 로 나눈다 (core `export::site`).
 /// 에셋은 원본 파일 그대로 넣는다.
 #[tauri::command]
-pub fn export_site(state: State<'_, AppState>, path: String) -> IpcResult<String> {
+pub async fn export_site(state: State<'_, AppState>, path: String) -> IpcResult<String> {
     let target = with_ext(PathBuf::from(path), "zip");
-    let ed = lock(&state.editor)?;
-    let assets = lock(&state.assets)?;
-    let opts = ExportOptions {
-        system_fonts: crate::fonts::system_font_files(ed.doc()),
-        ..ExportOptions::default()
+    let (doc, assets) = {
+        let ed = lock(&state.editor)?;
+        let assets = lock(&state.assets)?;
+        (ed.doc().clone(), assets.clone())
     };
-    let files = site::render_site(ed.doc(), &*assets, &opts);
-    let file = File::create(&target).map_err(|e| format!("내보내기 실패: {e}"))?;
-    let w = site::write_zip(&files, BufWriter::new(file)).map_err(|e| format!("내보내기 실패: {e}"))?;
-    w.into_inner().map_err(|e| format!("내보내기 실패: {}", e.error()))?;
-    Ok(target.display().to_string())
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+        let opts = ExportOptions {
+            system_fonts: crate::fonts::system_font_files(&doc),
+            ..ExportOptions::default()
+        };
+        let files = site::render_site(&doc, &assets, &opts);
+        let file = File::create(&target).map_err(|e| format!("내보내기 실패: {e}"))?;
+        let w = site::write_zip(&files, BufWriter::new(file)).map_err(|e| format!("내보내기 실패: {e}"))?;
+        w.into_inner().map_err(|e| format!("내보내기 실패: {}", e.error()))?;
+        Ok(target.display().to_string())
+    })
+    .await
+    .map_err(|e| format!("내보내기 작업 실패: {e}"))?
 }
 
 fn ext(p: &Path) -> Option<String> {

@@ -56,8 +56,8 @@ fn percent_decode(s: &str) -> IpcResult<String> {
     String::from_utf8(out).map_err(|_| "잘못된 인코딩".into())
 }
 
-/// raw 본문과 메타 헤더를 읽어 그림 조각으로 나눈다
-fn read<'a>(request: &'a tauri::ipc::Request<'_>) -> IpcResult<(Meta, Vec<&'a [u8]>)> {
+/// raw 본문과 메타 헤더를 읽어 소유 바이트 목록으로 나눈다
+fn read_owned(request: &tauri::ipc::Request<'_>) -> IpcResult<(Meta, Vec<Vec<u8>>)> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("본문은 바이트여야 함".into());
     };
@@ -73,7 +73,7 @@ fn read<'a>(request: &'a tauri::ipc::Request<'_>) -> IpcResult<(Meta, Vec<&'a [u
     let mut parts = Vec::with_capacity(meta.sizes.len());
     let mut at = 0;
     for &n in &meta.sizes {
-        parts.push(&bytes[at..at + n]);
+        parts.push(bytes[at..at + n].to_vec());
         at += n;
     }
     Ok((meta, parts))
@@ -85,43 +85,54 @@ fn ext(p: &Path) -> Option<String> {
 
 /// PDF 내보내기: 슬라이드마다 JPEG 한 장 = 한 쪽. 저장한 경로를 돌려준다.
 #[tauri::command]
-pub fn export_pdf(request: tauri::ipc::Request<'_>) -> IpcResult<String> {
-    let (meta, pages) = read(&request)?;
-    let mut target = PathBuf::from(&meta.path);
-    if ext(&target).as_deref() != Some("pdf") {
-        target.set_extension("pdf");
-    }
-    let (w, h) = pdf::page_size_pt(meta.width, meta.height);
-    let bytes = pdf::jpeg_pdf(&pages, w, h, &meta.title).map_err(|e| e.to_string())?;
-    std::fs::write(&target, bytes).map_err(|e| format!("내보내기 실패: {e}"))?;
-    Ok(target.display().to_string())
+pub async fn export_pdf(request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+    let (meta, pages) = read_owned(&request)?;
+    drop(request);
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+        let mut target = PathBuf::from(&meta.path);
+        if ext(&target).as_deref() != Some("pdf") {
+            target.set_extension("pdf");
+        }
+        let (w, h) = pdf::page_size_pt(meta.width, meta.height);
+        let refs: Vec<&[u8]> = pages.iter().map(Vec::as_slice).collect();
+        let bytes = pdf::jpeg_pdf(&refs, w, h, &meta.title).map_err(|e| e.to_string())?;
+        std::fs::write(&target, bytes).map_err(|e| format!("내보내기 실패: {e}"))?;
+        Ok(target.display().to_string())
+    })
+    .await
+    .map_err(|e| format!("PDF 내보내기 작업 실패: {e}"))?
 }
 
 /// 그림 내보내기 (PNG·JPG). 한 장이면 고른 경로에, `folder` 면 경로 이름의 폴더에
 /// `슬라이드1.png` 처럼 저장한다 (PowerPoint 와 같게). 저장한 파일이나 폴더 경로를 돌려준다.
 #[tauri::command]
-pub fn export_images(request: tauri::ipc::Request<'_>) -> IpcResult<String> {
-    let (meta, images) = read(&request)?;
-    let chosen = PathBuf::from(&meta.path);
-    let kind = match ext(&chosen).as_deref() {
-        Some("jpg" | "jpeg") => "jpg",
-        Some("png") => "png",
-        _ => return Err("PNG 나 JPG 로만 내보낼 수 있음".into()),
-    };
-    if !meta.folder {
-        if images.len() != 1 {
-            return Err("한 장만 저장할 수 있음".into());
+pub async fn export_images(request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+    let (meta, images) = read_owned(&request)?;
+    drop(request);
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+        let chosen = PathBuf::from(&meta.path);
+        let kind = match ext(&chosen).as_deref() {
+            Some("jpg" | "jpeg") => "jpg",
+            Some("png") => "png",
+            _ => return Err("PNG 나 JPG 로만 내보낼 수 있음".into()),
+        };
+        if !meta.folder {
+            if images.len() != 1 {
+                return Err("한 장만 저장할 수 있음".into());
+            }
+            std::fs::write(&chosen, &images[0]).map_err(|e| format!("내보내기 실패: {e}"))?;
+            return Ok(chosen.display().to_string());
         }
-        std::fs::write(&chosen, images[0]).map_err(|e| format!("내보내기 실패: {e}"))?;
-        return Ok(chosen.display().to_string());
-    }
-    let dir = chosen.with_extension("");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("폴더를 만들 수 없음: {e}"))?;
-    for (i, img) in images.iter().enumerate() {
-        let n = meta.numbers.get(i).copied().unwrap_or(i + 1);
-        std::fs::write(dir.join(format!("슬라이드{n}.{kind}")), img).map_err(|e| format!("내보내기 실패: {e}"))?;
-    }
-    Ok(dir.display().to_string())
+        let dir = chosen.with_extension("");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("폴더를 만들 수 없음: {e}"))?;
+        for (i, img) in images.iter().enumerate() {
+            let n = meta.numbers.get(i).copied().unwrap_or(i + 1);
+            std::fs::write(dir.join(format!("슬라이드{n}.{kind}")), img).map_err(|e| format!("내보내기 실패: {e}"))?;
+        }
+        Ok(dir.display().to_string())
+    })
+    .await
+    .map_err(|e| format!("그림 내보내기 작업 실패: {e}"))?
 }
 
 /// 지금 창을 인쇄한다 (OS 인쇄 대화 상자). 무엇을 찍을지는 UI 가 인쇄용 CSS 로 정한다.

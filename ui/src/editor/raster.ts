@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { hasBackend } from "../ipc.ts";
+import { api, hasBackend } from "../ipc.ts";
 import type { Id } from "../model.ts";
 import { SlideFlow } from "../slideshow/runtime.ts";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage/constants.ts";
@@ -46,7 +46,10 @@ export function stageSize(): { w: number; h: number } {
 export async function renderSlideImages(ids: Id[], opts: RasterOptions, onProgress?: (done: number, total: number) => void): Promise<RasterResult> {
   const st = editor();
   const { w, h } = stageSize();
-  const htmls = ids.map((id) => st.slideHtml[id] ?? "");
+  // SVG foreignObject 안에서는 커스텀 프로토콜 URL 이 로드되지 않으므로 data URI 로 인라인된 마크업을 쓴다
+  const htmls = hasBackend
+    ? await Promise.all(ids.map((id) => api.renderSlide(id, true)))
+    : ids.map((id) => st.slideHtml[id] ?? "");
   const fonts = await fontCss(htmls);
   const css = [st.runtimeCss, EDITOR_CSS, st.doc?.stylesheet?.trim() ? scopeStylesheet(st.doc.stylesheet) : "", fonts.css].join("\n");
   const blobs: Blob[] = [];

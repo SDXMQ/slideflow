@@ -1157,8 +1157,18 @@ impl Editor {
         self.revision != self.saved_revision
     }
 
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     pub fn mark_saved(&mut self) {
         self.saved_revision = self.revision;
+    }
+
+    /// 비동기 저장처럼 특정 시점(`rev`)의 스냅샷을 저장했을 때 호출한다.
+    /// 저장하는 동안 새 편집이 들어왔으면 `is_dirty()` 는 true 로 남는다.
+    pub fn mark_saved_revision(&mut self, rev: u64) {
+        self.saved_revision = rev;
     }
 
     /// 문서를 통째로 교체 (파일 열기 등). 히스토리 초기화.

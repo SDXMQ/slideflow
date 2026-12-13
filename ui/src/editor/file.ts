@@ -31,7 +31,7 @@ function setInfo(info: FileInfo) {
 export async function applyLoaded(info: FileInfo) {
   setInfo(info);
   useEditor.setState({ currentSlideId: null, selection: [], editingTextId: null });
-  await editor().refresh();
+  await editor().refresh(true);
   if (info.fromHtml) editor().setError("HTML에서 연 문서입니다. 이미지가 원본 해상도가 아닐 수 있으니 프로젝트 파일(.sflow)로 저장하세요.");
 }
 

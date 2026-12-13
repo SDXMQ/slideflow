@@ -1279,3 +1279,32 @@ fn delete_layout_unlinks_slides_and_undo_restores() {
     assert_eq!(ed.doc().slide(&sid).unwrap().layout.as_deref(), Some(layout.as_str()));
     assert_eq!(ed.doc().layouts[2].id, layout);
 }
+
+#[test]
+fn mark_saved_revision_keeps_dirty_when_edited_during_async_save() {
+    let mut ed = Editor::new(Presentation::new("t"));
+    let sid = ed.doc().slides[0].id.clone();
+    ed.apply(Command::InsertElement {
+        slide_id: sid.clone(),
+        index: None,
+        element: text_el("1"),
+    })
+    .unwrap();
+    let snap_rev = ed.revision();
+    assert!(ed.is_dirty());
+
+    // 저장하는 동안 사용자가 한 번 더 편집함
+    ed.apply(Command::InsertElement {
+        slide_id: sid,
+        index: None,
+        element: text_el("2"),
+    })
+    .unwrap();
+    ed.mark_saved_revision(snap_rev);
+    assert!(ed.is_dirty());
+
+    // 최신 리비전을 저장 완료하면 깨끗해짐
+    let latest_rev = ed.revision();
+    ed.mark_saved_revision(latest_rev);
+    assert!(!ed.is_dirty());
+}

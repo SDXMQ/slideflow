@@ -3,6 +3,7 @@ import { api, hasBackend, type EditorStatus } from "../ipc.ts";
 import { findSlide, type Command, type Element, type Id, type Presentation, type Slide } from "../model.ts";
 import { loadMode, saveMode, type UiMode } from "./modePrefs.ts";
 import { flushPendingEdits } from "./pending.ts";
+import { slidesToRender } from "./renderCache.ts";
 
 /**
  * 에디터 상태 (프런트 전용). 문서의 단일 원본은 Rust 코어이고(DESIGN §3),
@@ -59,8 +60,8 @@ export interface EditorState {
 }
 
 export interface EditorActions {
-  /** 문서와 렌더 결과를 코어에서 다시 받아 온다 */
-  refresh: () => Promise<void>;
+  /** 문서와 렌더 결과를 코어에서 다시 받아 온다 (`force` 면 전체 슬라이드 재렌더) */
+  refresh: (force?: boolean) => Promise<void>;
   /** 앞서 보낸 명령·refresh 가 모두 끝나면 풀린다 (저장처럼 백엔드를 직접 부르기 전에) */
   whenIdle: () => Promise<void>;
   /** 커맨드 1회 커밋(= Undo 1단계) 후 refresh. 실패 시 error 표시 후 false */
@@ -116,7 +117,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   clipboard: [],
   fileInfo: { path: null, fromHtml: false },
 
-  refresh: () => (hasBackend ? enqueue(loadState) : Promise.resolve()),
+  refresh: (force = false) => (hasBackend ? enqueue(() => loadState(force)) : Promise.resolve()),
 
   whenIdle: () => enqueue(async () => {}),
 
@@ -256,13 +257,24 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
 }
 
 /** 백엔드에서 문서·상태·슬라이드 HTML 을 다시 읽어 store 에 넣는다. 줄 안에서만 부른다. */
-async function loadState(): Promise<void> {
+async function loadState(force = false): Promise<void> {
   try {
     const [doc, status] = await Promise.all([api.getDocument(), api.status()]);
+    const prev = useEditor.getState();
+    const prevCache = force ? {} : prev.slideHtml;
+    const prevDoc = force ? null : prev.doc;
     const all = [...doc.slides, ...(doc.layouts ?? [])];
-    const htmlList = await Promise.all(all.map((s) => api.renderSlide(s.id)));
+    const allIdSet = new Set(all.map((s) => s.id));
+    const cachedIds = new Set(Object.keys(prevCache).filter((id) => allIdSet.has(id)));
+    const toRender = slidesToRender(prevDoc, doc, cachedIds);
+    const rendered = await Promise.all(toRender.map((id) => api.renderSlide(id)));
     const slideHtml: Record<Id, string> = {};
-    all.forEach((s, i) => (slideHtml[s.id] = htmlList[i]));
+    for (const id of allIdSet) {
+      if (id in prevCache) slideHtml[id] = prevCache[id];
+    }
+    toRender.forEach((id, i) => {
+      slideHtml[id] = rendered[i];
+    });
 
     const { currentSlideId, selection, view } = useEditor.getState();
     let cur = currentSlideId;

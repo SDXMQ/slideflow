@@ -1,8 +1,10 @@
 //! 프런트엔드에서 호출하는 IPC 명령. 에러는 코어의 한국어 메시지를 문자열로 넘긴다.
 
+use std::sync::atomic::Ordering;
+
 use serde::Serialize;
-use slideflow_core::assets::{AssetStore, register_asset};
-use slideflow_core::export::html::{DataUriResolver, RUNTIME_CSS, render_slide_fragment};
+use slideflow_core::assets::{AssetStore, MemoryAssets, register_asset};
+use slideflow_core::export::html::{AssetResolver, DataUriResolver, RUNTIME_CSS, render_slide_fragment};
 use slideflow_core::model::{Asset, AssetKind, ShapeKind};
 use slideflow_core::{Command, Editor, Presentation};
 use tauri::State;
@@ -90,12 +92,44 @@ pub fn redo(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
     Ok(EditorStatus::of(&ed))
 }
 
+/// 에셋 바이트를 Base64 로 인라인하지 않고 커스텀 프로토콜(`sf-asset`) URL 로 가리킨다.
+pub(crate) struct AppAssetResolver<'a> {
+    pub(crate) assets: &'a MemoryAssets,
+    pub(crate) doc_gen: u64,
+}
+
+pub(crate) fn asset_url(doc_gen: u64, asset_id: &str) -> String {
+    if cfg!(target_os = "windows") {
+        format!("http://sf-asset.localhost/{doc_gen}/{asset_id}")
+    } else {
+        format!("sf-asset://localhost/{doc_gen}/{asset_id}")
+    }
+}
+
+impl AssetResolver for AppAssetResolver<'_> {
+    fn url(&self, asset: &Asset) -> Option<String> {
+        self.assets.get(&asset.path)?;
+        Some(asset_url(self.doc_gen, &asset.id))
+    }
+
+    fn bytes(&self, asset: &Asset) -> Option<&[u8]> {
+        self.assets.get(&asset.path)
+    }
+}
+
 /// 내보내기와 같은 마크업의 슬라이드 조각. 캔버스가 innerHTML로 그린다.
+/// 기본은 `sf-asset` URL 로 참조하고, SVG foreignObject 래스터화 등 인라인이 필요할 때만 `inline_assets: true` 를 쓴다.
 #[tauri::command]
-pub fn render_slide(state: State<'_, AppState>, slide_id: String) -> IpcResult<String> {
+pub fn render_slide(state: State<'_, AppState>, slide_id: String, inline_assets: Option<bool>) -> IpcResult<String> {
     let ed = editor(&state)?;
     let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
-    render_slide_fragment(ed.doc(), &slide_id, &DataUriResolver(&*assets)).ok_or_else(|| format!("슬라이드를 찾을 수 없음: {slide_id}"))
+    let html = if inline_assets.unwrap_or(false) {
+        render_slide_fragment(ed.doc(), &slide_id, &DataUriResolver(&*assets))
+    } else {
+        let doc_gen = state.doc_gen.load(Ordering::Relaxed);
+        render_slide_fragment(ed.doc(), &slide_id, &AppAssetResolver { assets: &assets, doc_gen })
+    };
+    html.ok_or_else(|| format!("슬라이드를 찾을 수 없음: {slide_id}"))
 }
 
 /// 캔버스에 주입할 런타임 CSS (내보낸 HTML과 동일 렌더링).
@@ -157,9 +191,10 @@ pub fn get_asset(state: State<'_, AppState>, asset_id: String) -> IpcResult<taur
 pub fn render_show_deck(state: State<'_, AppState>) -> IpcResult<String> {
     let ed = editor(&state)?;
     let assets = state.assets.lock().map_err(|_| "에셋 잠금 실패".to_string())?;
+    let doc_gen = state.doc_gen.load(Ordering::Relaxed);
     Ok(slideflow_core::export::html::render_deck_markup(
         ed.doc(),
-        &DataUriResolver(&*assets),
+        &AppAssetResolver { assets: &assets, doc_gen },
     ))
 }
 
