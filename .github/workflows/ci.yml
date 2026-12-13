@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
@@ -24,13 +24,20 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - name: Rust 형식 검사
         run: cargo fmt --all --check
-      - name: 코어 테스트
-        run: cargo test -p slideflow-core -p slideflow-cli -p slideflow-mcp
+      - name: Rust Clippy 정적 검사
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: 코어·MCP·앱 테스트
+        run: cargo test --workspace
       - name: UI 패키지 설치
         working-directory: ui
         run: npm ci
+      - name: UI 단위 테스트
+        working-directory: ui
+        run: npm test
       - name: UI 타입 검사와 빌드
         working-directory: ui
         run: npm run build
+      - name: 런타임 브라우저 테스트
+        run: node scripts/test-runtime.mjs
       - name: 앱 빌드 검사
         run: cargo check -p slideflow-app

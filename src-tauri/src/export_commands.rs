@@ -151,7 +151,6 @@ pub async fn pick_export_images(
 pub async fn export_pdf(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
     let target = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;
     let (meta, pages) = read_owned(&request)?;
-    drop(request);
     tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
         let (w, h) = pdf::page_size_pt(meta.width, meta.height);
         let refs: Vec<&[u8]> = pages.iter().map(Vec::as_slice).collect();
@@ -169,7 +168,6 @@ pub async fn export_pdf(state: State<'_, AppState>, request: tauri::ipc::Request
 pub async fn export_images(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
     let chosen = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;
     let (meta, images) = read_owned(&request)?;
-    drop(request);
     tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
         let kind = match ext(&chosen).as_deref() {
             Some("jpg" | "jpeg") => "jpg",

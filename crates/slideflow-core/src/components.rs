@@ -273,16 +273,13 @@ fn sync_instance(doc: &mut Presentation, root_id: &str, inverses: &mut Vec<Comma
     let mut orphans: Vec<Id> = vec![];
     for &i in &inst[1..] {
         let el = &slide.elements[i];
-        match &el.web.component {
-            Some(ComponentRef::Part { source, .. }) => {
-                if part_of.contains_key(source) {
-                    orphans.push(el.id.clone());
-                } else {
-                    part_of.insert(source.clone(), el.id.clone());
-                }
+        // 인스턴스 안에 사용자가 넣은 다른 개체는 건드리지 않는다
+        if let Some(ComponentRef::Part { source, .. }) = &el.web.component {
+            if part_of.contains_key(source) {
+                orphans.push(el.id.clone());
+            } else {
+                part_of.insert(source.clone(), el.id.clone());
             }
-            // 인스턴스 안에 사용자가 넣은 다른 개체는 건드리지 않는다
-            _ => {}
         }
     }
 

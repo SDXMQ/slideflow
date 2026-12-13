@@ -15,6 +15,8 @@ use crate::model::{
 };
 use crate::{Error, Result};
 
+/// 문서 변경 커맨드. Undo/Redo 스택에 쌓이므로 값 복사를 유지한다.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {

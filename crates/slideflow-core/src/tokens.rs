@@ -189,13 +189,12 @@ pub fn rewrite(doc: &mut Presentation, map: &HashMap<String, (Option<String>, St
         for el in &mut slide.elements {
             let orig = el.clone();
             let mut changed = false;
-            if let Ok(mut v) = serde_json::to_value(&*el) {
-                if replace_vars(&mut v, map) {
-                    if let Ok(e) = serde_json::from_value::<Element>(v) {
-                        *el = e;
-                        changed = true;
-                    }
-                }
+            if let Ok(mut v) = serde_json::to_value(&*el)
+                && replace_vars(&mut v, map)
+                && let Ok(e) = serde_json::from_value::<Element>(v)
+            {
+                *el = e;
+                changed = true;
             }
             if let Content::Frame(fc) = &mut el.content {
                 let t = &mut fc.layout.tokens;
@@ -227,8 +226,21 @@ fn replace_vars(v: &mut serde_json::Value, map: &HashMap<String, (Option<String>
             };
             true
         }
-        Value::Array(a) => a.iter_mut().fold(false, |acc, x| replace_vars(x, map) || acc),
-        Value::Object(o) => o.values_mut().fold(false, |acc, x| replace_vars(x, map) || acc),
+        // 모든 원소·필드를 끝까지 방문해야 하므로 단락 평가(.any) 대신 비단락 루프를 쓴다.
+        Value::Array(a) => {
+            let mut hit = false;
+            for x in a {
+                hit |= replace_vars(x, map);
+            }
+            hit
+        }
+        Value::Object(o) => {
+            let mut hit = false;
+            for x in o.values_mut() {
+                hit |= replace_vars(x, map);
+            }
+            hit
+        }
         _ => false,
     }
 }

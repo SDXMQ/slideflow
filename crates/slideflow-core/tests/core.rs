@@ -583,9 +583,11 @@ fn new_enum_values_serialize_kebab_case() {
 fn new_commands_have_inverses() {
     let base = sample::demo();
     let s1 = base.slides[0].id.clone();
-    let mut theme = Theme::default();
-    theme.name = "새벽".into();
-    theme.colors = vec!["#000000".into()];
+    let theme = Theme {
+        name: "새벽".into(),
+        colors: vec!["#000000".into()],
+        ..Default::default()
+    };
     let cmds = vec![
         Command::SetTheme { theme },
         Command::SetSlideHidden {
@@ -952,8 +954,8 @@ fn model3d_export_carries_model_once_and_roundtrips() {
         interactive: true,
         color: None,
     });
-    for slide in 0..2 {
-        doc.slides[slide].elements.push(Element {
+    for (slide, s) in doc.slides.iter_mut().enumerate().take(2) {
+        s.elements.push(Element {
             lock_aspect: false,
             locked: false,
             web: Default::default(),

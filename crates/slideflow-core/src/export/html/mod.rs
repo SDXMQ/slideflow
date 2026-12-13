@@ -219,7 +219,7 @@ pub fn render_slide_fragment(doc: &Presentation, slide_id: &str, assets: &dyn As
     // 반응형 미리보기: 캔버스가 .sf-bp-태블릿 등을 붙이면 적용 (화면 너비와 무관)
     let bp = crate::responsive::scoped_css(doc, slide);
     if !bp.is_empty() {
-        let _ = write!(out, "<style data-sf-responsive>{bp}</style>\n");
+        let _ = writeln!(out, "<style data-sf-responsive>{bp}</style>");
     }
     Some(out)
 }

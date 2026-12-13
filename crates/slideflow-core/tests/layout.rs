@@ -73,7 +73,7 @@ fn applied(doc: &Presentation) -> Presentation {
     Editor::new(doc.clone()).into_doc()
 }
 
-fn frame_of<'a>(doc: &'a Presentation, id: &str) -> Frame {
+fn frame_of(doc: &Presentation, id: &str) -> Frame {
     doc.element(id).unwrap().frame
 }
 
