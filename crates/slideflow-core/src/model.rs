@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 pub use crate::objects::*;
 
 /// 현재 문서 스키마 버전. 바뀌면 `migrate` 에 변환 단계를 추가한다.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 pub type Id = String;
 
@@ -165,6 +165,9 @@ fn normal_weight() -> u16 {
 pub struct Meta {
     pub title: String,
     pub schema_version: u32,
+    /// 이 문서를 읽을 수 있는 최소 스키마 버전. 없으면 `schema_version` 과 같게 본다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_reader_version: Option<u32>,
     pub size: Size,
     /// 내부 id 생성용 카운터. `Presentation::next_id` 로만 증가시킨다.
     #[serde(default)]
@@ -2128,6 +2131,7 @@ impl Presentation {
             meta: Meta {
                 title: title.into(),
                 schema_version: SCHEMA_VERSION,
+                min_reader_version: None,
                 size: Size::default(),
                 id_counter: 0,
             },
@@ -2215,6 +2219,21 @@ impl Presentation {
         self.assets.iter().find(|a| a.id == id)
     }
 
+    /// 이 문서를 온전히 읽고 편집할 수 있는 최소 스키마 버전.
+    /// v2 전용 기능(프레임·줌·컴포넌트·토큰·반응형·스크립트·스타일시트·구역)을 쓰면 2, 아니면 1.
+    pub fn required_reader_version(&self) -> u32 {
+        let uses_v2 = !self.tokens.is_empty()
+            || !self.breakpoints.is_empty()
+            || !self.script.is_empty()
+            || !self.stylesheet.is_empty()
+            || !self.sections.is_empty()
+            || self
+                .all_slides()
+                .flat_map(|s| s.elements.iter())
+                .any(|el| matches!(el.content, Content::Frame(_) | Content::Zoom(_)) || el.web.component.is_some());
+        if uses_v2 { 2 } else { 1 }
+    }
+
     pub fn to_json(&self) -> serde_json::Result<String> {
         serde_json::to_string_pretty(self)
     }
@@ -2285,15 +2304,36 @@ impl Slide {
     }
 }
 
-/// 스키마 마이그레이션. 현재는 v1 만 존재하므로 버전 검사만 한다.
-fn migrate(value: serde_json::Value) -> crate::Result<serde_json::Value> {
+/// 스키마 마이그레이션. `minReaderVersion` 이 현재 지원 버전보다 높으면 거부하고,
+/// 이전 버전 문서는 현재 `SCHEMA_VERSION` 까지 단계별로 변환한다.
+fn migrate(mut value: serde_json::Value) -> crate::Result<serde_json::Value> {
     let version = value
         .pointer("/meta/schemaVersion")
         .and_then(|v| v.as_u64())
         .ok_or(crate::Error::Invalid("meta.schemaVersion 없음".into()))?;
-    match version {
-        v if v == SCHEMA_VERSION as u64 => Ok(value),
-        v if v > SCHEMA_VERSION as u64 => Err(crate::Error::UnsupportedVersion(v as u32)),
+    if version == 0 {
+        return Err(crate::Error::Invalid("알 수 없는 스키마 버전 0".into()));
+    }
+    let min_reader = value.pointer("/meta/minReaderVersion").and_then(|v| v.as_u64()).unwrap_or(version);
+    if min_reader > SCHEMA_VERSION as u64 {
+        return Err(crate::Error::UnsupportedVersion(min_reader as u32));
+    }
+    let mut v = version;
+    while v < SCHEMA_VERSION as u64 {
+        value = migrate_step(v, value)?;
+        v += 1;
+    }
+    Ok(value)
+}
+
+fn migrate_step(from: u64, mut value: serde_json::Value) -> crate::Result<serde_json::Value> {
+    match from {
+        1 => {
+            if let Some(meta) = value.get_mut("meta").and_then(|m| m.as_object_mut()) {
+                meta.insert("schemaVersion".into(), serde_json::json!(2));
+            }
+            Ok(value)
+        }
         v => Err(crate::Error::Invalid(format!("알 수 없는 스키마 버전 {v}"))),
     }
 }

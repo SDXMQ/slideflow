@@ -111,6 +111,7 @@ export interface Anchor {
 export interface Meta {
   title: string;
   schemaVersion: number;
+  minReaderVersion?: number;
   size: { width: number; height: number };
   idCounter: number;
 }

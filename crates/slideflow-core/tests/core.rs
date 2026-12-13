@@ -50,7 +50,7 @@ fn json_roundtrip() {
 #[test]
 fn json_uses_camel_case_and_type_tags() {
     let json = sample::demo().to_json().unwrap();
-    assert!(json.contains("\"schemaVersion\": 1"));
+    assert!(json.contains(&format!("\"schemaVersion\": {SCHEMA_VERSION}")));
     assert!(json.contains("\"type\": \"linearGradient\""));
     assert!(json.contains("\"durationMs\""));
     assert!(json.contains("\"preset\": \"slide-in-up\""));
@@ -66,6 +66,53 @@ fn newer_schema_is_rejected() {
         Presentation::from_json(&v.to_string()),
         Err(Error::UnsupportedVersion(99))
     ));
+}
+
+#[test]
+fn v1_document_migrates_to_v2() {
+    let demo_v1 = include_str!("../../../samples/demo.json");
+    let doc = Presentation::from_json(demo_v1).unwrap();
+    assert_eq!(doc.meta.schema_version, SCHEMA_VERSION);
+    assert!(!doc.slides.is_empty());
+
+    let mut v: serde_json::Value = serde_json::from_str(&Presentation::new("v1").to_json().unwrap()).unwrap();
+    v["meta"]["schemaVersion"] = 1.into();
+    let migrated = Presentation::from_json(&v.to_string()).unwrap();
+    assert_eq!(migrated.meta.schema_version, 2);
+}
+
+#[test]
+fn min_reader_version_controls_forward_compatibility() {
+    let base: serde_json::Value = serde_json::from_str(&Presentation::new("t").to_json().unwrap()).unwrap();
+
+    // 미래 버전이지만 minReaderVersion 이 2 이하면 현재 앱에서 읽을 수 있다
+    let mut compat = base.clone();
+    compat["meta"]["schemaVersion"] = 99.into();
+    compat["meta"]["minReaderVersion"] = 2.into();
+    let doc = Presentation::from_json(&compat.to_string()).unwrap();
+    assert_eq!(doc.meta.schema_version, 99);
+    assert_eq!(doc.meta.min_reader_version, Some(2));
+
+    // 현재 버전 번호라도 minReaderVersion 이 더 높으면 거부한다
+    let mut too_new = base.clone();
+    too_new["meta"]["minReaderVersion"] = 99.into();
+    assert!(matches!(
+        Presentation::from_json(&too_new.to_string()),
+        Err(Error::UnsupportedVersion(99))
+    ));
+
+    // 0 버전은 잘못된 입력
+    let mut zero = base;
+    zero["meta"]["schemaVersion"] = 0.into();
+    assert!(matches!(Presentation::from_json(&zero.to_string()), Err(Error::Invalid(_))));
+}
+
+#[test]
+fn required_reader_version_tracks_v2_features() {
+    let mut doc = Presentation::new("plain");
+    assert_eq!(doc.required_reader_version(), 1);
+    doc.stylesheet = ".a { color: red; }".into();
+    assert_eq!(doc.required_reader_version(), 2);
 }
 
 // ---------- 커맨드 / Undo ----------
