@@ -87,7 +87,7 @@ function guessMime(name: string, kind: string): string {
 }
 
 /** 이미지/비디오 원본 크기 (실패하면 null) */
-function mediaSize(file: File, kind: "image" | "video"): Promise<{ w: number; h: number } | null> {
+export function mediaSize(file: File, kind: "image" | "video"): Promise<{ w: number; h: number } | null> {
   const url = URL.createObjectURL(file);
   return new Promise<{ w: number; h: number } | null>((resolve) => {
     if (kind === "image") {

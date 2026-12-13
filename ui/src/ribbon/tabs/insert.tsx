@@ -5,6 +5,7 @@ import {
   ChartColumn,
   Hash,
   Image,
+  Images,
   Link,
   MousePointerClick,
   Music,
@@ -48,6 +49,7 @@ import {
 import { ShapeGallery } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
+import { PhotoAlbumDialog } from "../insert/PhotoAlbumDialog.tsx";
 import { ZoomDropdown } from "../insert/ZoomDialog.tsx";
 import { ActionForm } from "../insert/ActionForm.tsx";
 
@@ -130,6 +132,7 @@ function InsertTab() {
   const hasDoc = useEditor((s) => s.doc !== null);
   const tool = useEditor((s) => s.tool);
   const [footer, setFooter] = useState<null | { focus?: "date" | "number" }>(null);
+  const [albumOpen, setAlbumOpen] = useState(false);
 
   const texts = selected.filter((e) => e.content.type === "text");
   const media = selected.filter((e) => e.content.type === "video" || e.content.type === "audio");
@@ -185,6 +188,7 @@ function InsertTab() {
 
       <RibbonGroup label="이미지">
         <RibbonButton size="large" icon={Image} label="그림" disabled={!hasDoc} title="이 PC의 그림 파일 삽입" onClick={insertPicture} />
+        <RibbonButton size="large" icon={Images} label="사진 앨범" disabled={!hasDoc} title="여러 그림으로 새 슬라이드 묶음 만들기" onClick={() => setAlbumOpen(true)} />
       </RibbonGroup>
 
       <RibbonGroup label="일러스트레이션">
@@ -399,6 +403,7 @@ function InsertTab() {
       </RibbonGroup>
 
       {footer && <FooterDialog focus={footer.focus} onClose={() => setFooter(null)} />}
+      {albumOpen && <PhotoAlbumDialog onClose={() => setAlbumOpen(false)} />}
     </>
   );
 }
