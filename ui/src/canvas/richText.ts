@@ -31,6 +31,52 @@ export function runMarks(r: Run): Mark[] {
   return marks;
 }
 
+/** 빈 문단·초기 커서에 물려줄 기본 런 서식 (size 가 있는 첫 런 우선, 없으면 첫 문단 첫 런) */
+export function fallbackRunOf(t: TextContent): Run {
+  for (const p of t.paragraphs) {
+    for (const r of p.runs) {
+      if (r.size && r.size > 0) return { ...r, text: "" };
+    }
+  }
+  return { ...(t.paragraphs[0]?.runs[0] ?? { text: "" }), text: "" };
+}
+
+export interface EditorBaseStyle {
+  fontSize?: string;
+  fontWeight?: number;
+  fontStyle?: "italic";
+  fontFamily?: string;
+  color?: string;
+  letterSpacing?: string;
+}
+
+/**
+ * `.text-editor` 컨테이너에 적용할 기본 타이포그래피 스타일.
+ * - `fontSize`: 커서 위치 활성 크기(activeSize) → fallback 런 크기 순으로 지정해 `:root` 의 13px 상속을 막는다.
+ * - `fontWeight`·`fontStyle`·`fontFamily`·`color`·`letterSpacing`: 모든 비어있지 않은 런(없으면 fallback)이
+ *   같은 값을 공유할 때만 컨테이너에 반영해 혼합 서식 텍스트 상자에서 다른 런에 번지지 않게 한다.
+ */
+export function editorBaseStyle(t: TextContent, activeSize?: number | null): EditorBaseStyle {
+  const fb = fallbackRunOf(t);
+  const out: EditorBaseStyle = {};
+  const size = activeSize && activeSize > 0 ? activeSize : fb.size;
+  if (size && size > 0) out.fontSize = `${size}px`;
+
+  const nonEmpty = t.paragraphs.flatMap((p) => p.runs).filter((r) => r.text.length > 0);
+  const sample = nonEmpty.length ? nonEmpty : [fb];
+
+  const weightOf = (r: Run) => r.weight ?? (r.bold ? 700 : 400);
+  const w0 = weightOf(sample[0]);
+  if (w0 !== 400 && sample.every((r) => weightOf(r) === w0)) out.fontWeight = w0;
+  if (sample.every((r) => !!r.italic)) out.fontStyle = "italic";
+  if (sample[0].font && sample.every((r) => r.font === sample[0].font)) out.fontFamily = sample[0].font;
+  if (sample[0].color && sample.every((r) => r.color === sample[0].color)) out.color = sample[0].color;
+  if (sample[0].letterSpacing && sample.every((r) => r.letterSpacing === sample[0].letterSpacing)) {
+    out.letterSpacing = `${sample[0].letterSpacing}em`;
+  }
+  return out;
+}
+
 /** 문단 서식 중 Tiptap 문단 속성으로 들고 다니는 것 (typography.ts) */
 const PARA_NUMS = ["indent", "firstLine", "spaceBefore", "spaceAfter"] as const;
 

@@ -1,17 +1,49 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { registerPendingEdit } from "../editor/pending.ts";
-import { EditorContent, useEditor as useTiptap, type JSONContent } from "@tiptap/react";
+import { EditorContent, useEditor as useTiptap, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import TextAlign from "@tiptap/extension-text-align";
 import { editor } from "../editor/store.ts";
 import type { Element, Run, TextContent } from "../model.ts";
-import { fromDoc, setActiveRichText, toDoc } from "./richText.ts";
+import { editorBaseStyle, fallbackRunOf, fromDoc, runMarks, setActiveRichText, toDoc } from "./richText.ts";
 import { SfTypography } from "./typography.ts";
 import { proofingAttrs, useProofing } from "../editor/proofing.ts";
 
 /** 두 번 클릭으로 편집을 열 때 커서를 둘 화면 좌표 (다음에 열리는 그 요소의 편집기가 한 번 쓴다) */
 let caretAt: { id: string; x: number; y: number; t: number } | null = null;
+
+type PmMarks = NonNullable<Editor["state"]["storedMarks"]>;
+
+function marksFromRun(ed: Editor, r: Run): PmMarks {
+  return runMarks(r).flatMap((m) => {
+    const type = ed.schema.marks[m.type];
+    return type ? [type.create(m.attrs)] : [];
+  });
+}
+
+function fontSizeFromMarks(marks: PmMarks | null | undefined): number | null {
+  const ts = marks?.find((m) => m.type.name === "textStyle");
+  const raw = ts?.attrs?.fontSize;
+  const sz = typeof raw === "string" ? parseFloat(raw) : typeof raw === "number" ? raw : NaN;
+  return Number.isFinite(sz) && sz > 0 ? sz : null;
+}
+
+function activeMarksOf(ed: Editor): PmMarks | null {
+  const { state } = ed;
+  if (state.storedMarks?.length) return state.storedMarks;
+  const { from, to, empty, $from } = state.selection;
+  if (!empty) {
+    let found: PmMarks | null = null;
+    state.doc.nodesBetween(from, to, (node) => {
+      if (found) return false;
+      if (node.isText && node.marks.length) found = node.marks;
+    });
+    if (found) return found;
+  }
+  const at = $from.marks();
+  return at.length ? at : null;
+}
 
 /** 텍스트 요소를 편집 모드로 열고, 누른 자리(화면 좌표)에 커서를 둔다 */
 export function editTextAt(id: string, clientX: number, clientY: number) {
@@ -33,8 +65,15 @@ export function TextEditor({ element }: { element: Element }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [inherited, setInherited] = useState<CSSProperties>({});
 
-  // 빈 문단에 쓸 서식: 원래 첫 런의 서식
-  const fallback: Run = { ...(content.paragraphs[0]?.runs[0] ?? { text: "" }), text: "" };
+  // 빈 문단에 쓸 서식: 크기 정보가 있는 첫 런 우선
+  const fallback: Run = fallbackRunOf(content);
+  const fallbackRef = useRef(fallback);
+  fallbackRef.current = fallback;
+  const [activeSize, setActiveSize] = useState<number | null>(() => fallback.size ?? null);
+  useEffect(() => {
+    setActiveSize(fallbackRef.current.size ?? null);
+  }, [element.id]);
+
   // 비교 기준도 같은 변환을 거친 모양으로 (키 순서·빈 문단 차이로 헛커밋하지 않게)
   // 문단 밖 상자 설정(여백·자동 맞춤)은 Tiptap 이 모르니 따로 들고 있다가 붙인다
   const extrasRef = useRef<Pick<TextContent, "inset" | "autofit">>({ inset: content.inset, autofit: content.autofit });
@@ -45,6 +84,36 @@ export function TextEditor({ element }: { element: Element }) {
   const originalJson = useRef(JSON.stringify(withExtras(fromDoc(toDoc(content), content.verticalAlign, fallback))));
   /** 마지막으로 바뀐 Tiptap 문서 (언마운트 때 인스턴스가 먼저 정리돼도 커밋할 수 있게) */
   const latest = useRef<JSONContent | null>(null);
+  const lastMarksRef = useRef<PmMarks | null>(null);
+  useEffect(() => {
+    lastMarksRef.current = null;
+  }, [element.id]);
+
+  const syncMarks = useCallback((ed: Editor) => {
+    const current = activeMarksOf(ed);
+    if (current?.length) {
+      lastMarksRef.current = current;
+      const sz = fontSizeFromMarks(current);
+      if (sz) setActiveSize(sz);
+      return;
+    }
+    // 한글 IME 조합 중에는 storedMarks 를 건드리면 조합이 끊어지므로 건드리지 않는다
+    if (ed.view.composing) return;
+    const { state } = ed;
+    const { selection } = state;
+    if (selection.$from.parent.content.size > 0) {
+      lastMarksRef.current = [];
+      return;
+    }
+    if (selection.empty && selection.$from.parent.isTextblock && selection.$from.parent.content.size === 0 && !state.storedMarks?.length) {
+      const restore = lastMarksRef.current === null ? marksFromRun(ed, fallbackRef.current) : lastMarksRef.current;
+      if (restore.length) {
+        ed.view.dispatch(state.tr.setStoredMarks(restore));
+        const sz = fontSizeFromMarks(restore);
+        if (sz) setActiveSize(sz);
+      }
+    }
+  }, []);
 
   const tiptap = useTiptap({
     extensions: [
@@ -69,6 +138,10 @@ export function TextEditor({ element }: { element: Element }) {
     immediatelyRender: true,
     onUpdate: ({ editor: ed }) => {
       latest.current = ed.getJSON();
+      syncMarks(ed);
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      syncMarks(ed);
     },
     // 맞춤법 검사: 검토 탭 설정을 따른다 (함수라서 설정을 바꾸면 다음 갱신 때 반영)
     editorProps: { attributes: () => ({ class: "rt-editor sf-text-body", ...proofingAttrs() }) },
@@ -102,15 +175,18 @@ export function TextEditor({ element }: { element: Element }) {
     if (at) {
       // 두 번 클릭: 편집기가 제자리에 그려진 뒤 누른 자리에 커서 (글 밖이면 끝으로)
       tiptap.commands.focus("end");
+      syncMarks(tiptap);
       raf = requestAnimationFrame(() => {
         if (tiptap.isDestroyed) return;
         caretAt = null;
         const pos = tiptap.view.posAtCoords({ left: at.x, top: at.y });
         if (pos) tiptap.chain().setTextSelection(pos.pos).focus().run();
+        syncMarks(tiptap);
       });
     } else {
       tiptap.commands.focus("end");
       tiptap.commands.selectAll();
+      syncMarks(tiptap);
     }
     return () => {
       cancelAnimationFrame(raf);
@@ -149,9 +225,11 @@ export function TextEditor({ element }: { element: Element }) {
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, []);
 
-  // 렌더본(숨겨진 원래 요소)의 글꼴·색·안쪽 여백을 이어받아 같은 자리에 보이게
+  // 렌더본(숨겨진 원래 캔버스 요소)의 글꼴·색·안쪽 여백을 이어받아 같은 자리에 보이게
   useLayoutEffect(() => {
-    const src = document.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(element.id)}"]`);
+    const src =
+      document.querySelector<HTMLElement>(`.canvas-stage .slide-render [data-el-id="${CSS.escape(element.id)}"]`) ??
+      document.querySelector<HTMLElement>(`[data-el-id="${CSS.escape(element.id)}"]`);
     if (!src) return;
     const cs = getComputedStyle(src);
     setInherited({
@@ -163,8 +241,10 @@ export function TextEditor({ element }: { element: Element }) {
   }, [element.id]);
 
   const f = element.frame;
+  const baseStyle = editorBaseStyle(content, activeSize);
   const style: CSSProperties = {
     ...inherited,
+    ...baseStyle,
     left: f.x,
     top: f.y,
     width: f.w,
@@ -174,11 +254,12 @@ export function TextEditor({ element }: { element: Element }) {
     transform: f.rotation ? `rotate(${f.rotation}deg)` : undefined,
     justifyContent: vAlign === "top" ? "flex-start" : vAlign === "bottom" ? "flex-end" : "center",
   };
+  const isHeading = element.placeholder?.kind === "title" || element.placeholder?.kind === "subtitle";
 
   return (
     <div
       ref={rootRef}
-      className="text-editor"
+      className={`text-editor${isHeading ? " is-heading" : ""}`}
       style={style}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {

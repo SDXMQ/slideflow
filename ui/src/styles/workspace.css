@@ -226,6 +226,14 @@
   white-space: pre-wrap;
   word-wrap: break-word;
 }
+.text-editor .rt-editor p,
+.text-editor .rt-editor ul,
+.text-editor .rt-editor ol {
+  margin: 13px 0;
+}
+.text-editor.is-heading .rt-editor > p:first-child {
+  margin: 0;
+}
 .text-editor .rt-editor li > p {
   margin: 0;
 }
