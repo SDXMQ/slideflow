@@ -163,7 +163,7 @@ pub async fn export_pdf(state: State<'_, AppState>, request: tauri::ipc::Request
 }
 
 /// 그림 내보내기 (PNG·JPG). 한 장이면 고른 경로에, `folder` 면 경로 이름의 폴더에
-/// `슬라이드1.png` 처럼 저장한다 (PowerPoint 와 같게). 저장한 파일이나 폴더 경로를 돌려준다.
+/// `슬라이드1.png` 처럼 저장한다. 저장한 파일이나 폴더 경로를 돌려준다.
 #[tauri::command]
 pub async fn export_images(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
     let chosen = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;

@@ -4,7 +4,7 @@ import type { UiMode } from "../editor/mode.ts";
 import { openBackstage } from "./backstage.ts";
 
 const OPTIONS: { value: UiMode; label: string; icon: typeof Presentation; title: string }[] = [
-  { value: "presentation", label: "프레젠테이션 모드", icon: Presentation, title: "PowerPoint 에 있는 기능을 모두 씁니다." },
+  { value: "presentation", label: "프레젠테이션 모드", icon: Presentation, title: "슬라이드 제작과 발표에 필요한 기능을 모두 씁니다." },
   {
     value: "frontend",
     label: "프론트엔드 모드",

@@ -124,7 +124,7 @@ async fn open_path(app: &tauri::AppHandle, state: &AppState, p: PathBuf) -> IpcR
             // HTML 원본에 덮어쓰지 않도록 저장 경로는 비워 둔다 (다음 저장 때 .sflow 경로를 묻는다).
             Ok((doc, assets, None, true))
         } else if ext(&p_io).as_deref() == Some("pptx") {
-            // PowerPoint 원본은 덮어쓰지 않는다 (다음 저장 때 .sflow 경로를 묻는다).
+            // PPTX 원본은 덮어쓰지 않는다 (다음 저장 때 .sflow 경로를 묻는다).
             let bytes = std::fs::read(&p_io).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
             let (doc, assets) = pptx_import::import(&bytes).map_err(|e| e.to_string())?;
             Ok((doc, assets, None, false))
@@ -185,7 +185,7 @@ pub async fn open_document_dialog(app: tauri::AppHandle, window: tauri::Window, 
             .add_filter("열 수 있는 파일", &["sflow", "html", "htm", "pptx"])
             .add_filter("SlideFlow 프레젠테이션", &["sflow"])
             .add_filter("HTML 프레젠테이션", &["html", "htm"])
-            .add_filter("PowerPoint 프레젠테이션", &["pptx"])
+            .add_filter("PPTX 프레젠테이션", &["pptx"])
             .blocking_pick_file()
             .and_then(|fp| fp.into_path().ok())
     })

@@ -1,4 +1,4 @@
-//! 재사용 컴포넌트 (Figma 의 Component / Instance).
+//! 재사용 컴포넌트 (Component / Instance).
 //!
 //! - 원본: 맨 위 요소에 `ComponentRef::Main`. 프레임이면 그 안의 개체(자식·손자…)가 부품이다.
 //! - 인스턴스: 맨 위 요소에 `Instance { main }`, 안의 부품마다 `Part { source }` (원본 쪽 같은 부품).

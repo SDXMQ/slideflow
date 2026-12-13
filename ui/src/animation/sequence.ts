@@ -312,7 +312,7 @@ export async function commitTimeline(slide: Slide, items: { elementId: Id; index
   return commitSequence(slide, list);
 }
 
-/* ---------- 애니메이션 복사 (PowerPoint 의 애니메이션 복사) ---------- */
+/* ---------- 애니메이션 복사 ---------- */
 
 interface AnimPainterState {
   /** 복사해 둔 애니메이션 (없으면 꺼짐) */

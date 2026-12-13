@@ -98,7 +98,7 @@ impl WebProps {
     }
 }
 
-/// 재사용 컴포넌트 (Figma 의 Component / Instance). 원본을 고치면 인스턴스가 따라 바뀐다 (components.rs).
+/// 재사용 컴포넌트 (Component / Instance). 원본을 고치면 인스턴스가 따라 바뀐다 (components.rs).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ComponentRef {
@@ -159,7 +159,7 @@ pub enum Override {
     Position,
 }
 
-/// 오토 레이아웃에서 요소의 너비·높이 방식 (Figma 의 Fixed / Hug / Fill).
+/// 오토 레이아웃에서 요소의 너비·높이 방식 (Fixed / Hug / Fill).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutItem {

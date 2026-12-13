@@ -61,7 +61,7 @@ cargo run -p slideflow-cli -- export deck.sflow          # export to deck.html
 
 **Your decks are yours.** Exported HTML contains only the MIT-licensed runtime, so the GPL does not apply to it. Use and distribute your presentations anywhere, commercial or not; just keep the copyright comment at the top of the runtime code.
 
-SlideFlow is an independent open-source project and is not affiliated with Microsoft. Icons are from [Lucide](https://lucide.dev) (ISC).
+SlideFlow is an independent open-source presentation tool. Icons are from [Lucide](https://lucide.dev) (ISC).
 
 ## Contributing
 

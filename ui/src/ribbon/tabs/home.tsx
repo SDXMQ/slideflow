@@ -154,7 +154,7 @@ function LayoutMenu({ onPick }: { onPick: (id: string) => void }) {
 
 // ---------- 서식 복사 ----------
 /**
- * 서식 복사 (PowerPoint 처럼): 한 번 누르면 다음에 고른 개체 하나에, 두 번 누르면(빠르게)
+ * 서식 복사: 한 번 누르면 다음에 고른 개체 하나에, 두 번 누르면(빠르게)
  * 끌 때까지 고르는 개체마다 적용한다. Esc 나 버튼을 다시 누르면 끝.
  * 복사하는 것: 채우기·선·그림자·투명도·흐림(style), 효과, 텍스트면 첫 글자의 글꼴 서식.
  */
@@ -278,7 +278,7 @@ function HomeTab() {
   };
   const [paraDialog, setParaDialog] = useState(false);
 
-  /** PowerPoint 처럼: 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기, 다시 누르면 취소) */
+  /** 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기, 다시 누르면 취소) */
   const insertShape = (shape: "rect" | "ellipse") => editor().setTool(tool === shapeTool(shape) ? "select" : shapeTool(shape));
   const insertTextBox = () => insertElement(newElement({ type: "text", ...textContent("텍스트를 입력하세요", { size: DEFAULT_SIZE }) }, { x: 560, y: 470, w: 800, h: 140 }));
 

@@ -53,7 +53,7 @@ enum Cmd {
         #[arg(long)]
         zip: bool,
     },
-    /// 문서를 다른 형식으로 변환 (예: 내보낸 HTML·PowerPoint → .sflow)
+    /// 문서를 다른 형식으로 변환 (예: 내보낸 HTML·PPTX → .sflow)
     Convert { input: PathBuf, output: PathBuf },
     /// 문서 요약 출력
     Info { input: PathBuf },

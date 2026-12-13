@@ -82,7 +82,7 @@ export function textContent(text: string, run: Partial<Run> = {}, para: Partial<
 }
 
 export async function deleteSelection() {
-  // 프레임을 지우면 안에 든 개체도 함께 (Figma 처럼)
+  // 프레임을 지우면 안에 든 개체도 함께 지운다
   const ids = withDescendants(currentSlide(), editor().selection);
   if (ids.length === 0) return;
   await editor().apply(batch(ids.map((elementId) => ({ type: "deleteElement", elementId }))));

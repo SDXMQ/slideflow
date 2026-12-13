@@ -7,7 +7,7 @@ import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
 type Drag = { x0: number; y0: number; x1: number; y1: number; shift: boolean; alt: boolean };
 
 /**
- * 끌어서 도형 그리기 (tool === "shape:<종류>", PowerPoint 처럼).
+ * 끌어서 도형 그리기 (tool === "shape:<종류>").
  * 끌면 그 크기, 클릭만 하면 기본 크기. Shift: 정사각형 비율(선은 45° 단위), Alt: 가운데에서 그리기, Esc: 취소.
  * 선은 시작점에서 끝점까지 길이·각도로 만든다 (frame 회전).
  */

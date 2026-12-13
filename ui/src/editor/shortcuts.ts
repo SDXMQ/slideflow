@@ -43,7 +43,7 @@ export function useGlobalShortcuts() {
         openDocument();
         return;
       }
-      // 인쇄: 웹뷰 기본 인쇄 대신 파일 → 인쇄 쪽 (PowerPoint 와 같게)
+      // 인쇄: 웹뷰 기본 인쇄 대신 파일 → 인쇄 쪽으로 연결
       if (ctrl && key === "p" && !e.shiftKey) {
         e.preventDefault();
         openBackstage("file", "print");

@@ -29,7 +29,7 @@ const PX_PER_IN = 96;
 const A4 = { w: 210, h: 297, margin: 12 };
 const mm = (v: number) => (v / 25.4) * PX_PER_IN;
 
-/** 한 쪽의 열·행 (PowerPoint 유인물 배치와 비슷하게) */
+/** 한 쪽의 열·행 (유인물 인쇄 배치) */
 function grid(perPage: number): { cols: number; rows: number } {
   switch (perPage) {
     case 2:

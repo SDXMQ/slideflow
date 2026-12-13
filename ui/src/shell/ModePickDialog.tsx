@@ -37,7 +37,7 @@ const CHOICES: { value: UiMode; icon: typeof Presentation; title: string; lines:
     value: "presentation",
     icon: Presentation,
     title: "프레젠테이션 모드",
-    lines: ["파워포인트처럼 슬라이드를 만듭니다.", "PowerPoint 에 있는 기능을 모두 쓸 수 있습니다."],
+    lines: ["익숙한 슬라이드 편집 흐름으로 프레젠테이션을 만듭니다.", "슬라이드 제작과 발표에 필요한 핵심 기능을 모두 쓸 수 있습니다."],
   },
   {
     value: "frontend",

@@ -194,7 +194,7 @@ function InsertTab() {
               current={shapeOfTool(tool) ?? undefined}
               onPick={(kind) => {
                 close();
-                // PowerPoint 처럼: 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기)
+                // 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기)
                 editor().setTool(shapeTool(kind));
               }}
             />

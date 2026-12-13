@@ -173,7 +173,7 @@ const EASINGS: { value: Easing; label: string }[] = [
 ];
 
 /**
- * 키프레임·이동 경로. 이동 경로는 PowerPoint 에도 있어 두 모드 모두에 보이고,
+ * 키프레임·이동 경로. 이동 경로는 두 모드 모두에 보이고,
  * 키프레임 편집·모션 프리셋(CSS 키프레임)은 프론트엔드 모드에서만 보인다.
  */
 export function KeyframeGroup() {

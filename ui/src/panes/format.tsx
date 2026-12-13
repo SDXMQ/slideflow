@@ -16,7 +16,7 @@ import { TextBoxSection } from "./TextBoxSection.tsx";
 import type { PaneDef } from "./registry.ts";
 
 /*
- * 서식 창 (PowerPoint "도형 서식" 구조): [도형 옵션 | 텍스트 옵션] 탭 → 아이콘 그룹 → 접히는 섹션.
+ * 서식 창: [도형 옵션 | 텍스트 옵션] 탭 → 아이콘 그룹 → 접히는 섹션.
  *  도형 옵션: 채우기 및 선 / 효과 / 크기 및 속성
  *  텍스트 옵션: 텍스트 채우기 및 윤곽선 / 텍스트 효과 / 텍스트 상자
  * 모든 값은 HTML/CSS 로 그대로 내보낼 수 있는 것만 쓴다 (내보내기: core export/html.rs).
@@ -73,7 +73,7 @@ function setAnchors(next: (a: Anchor) => Anchor) {
   });
 }
 
-/** 프레젠테이션 모드에서도 쓰는 효과 (PowerPoint 에 같은 기능이 있는 것: 네온·텍스트 효과·반사·이동 경로·모핑 짝·3D 회전·3D 서식) */
+/** 프레젠테이션 모드에서도 쓰는 효과 (네온·텍스트 효과·반사·이동 경로·모핑 짝·3D 회전·3D 서식) */
 const PRESENTATION_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection", "motionPath", "morphKey", "tilt", "extrude"];
 
 /**
@@ -85,7 +85,7 @@ export function frontendSettingsOf(el: Element): string[] {
   if (el.anchor) out.push("화면비 위치 기준");
   if (el.style.backdropBlur > 0) out.push("배경 흐림");
   if (el.effects.some((f) => !PRESENTATION_EFFECTS.includes(f.type))) out.push("웹 효과");
-  // 슬라이드 이동·링크 동작은 삽입 탭 "동작"(PowerPoint 의 실행 설정)이라 두 모드 모두에 있다
+  // 슬라이드 이동·링크 동작은 삽입 탭 "동작"(실행 설정)이라 두 모드 모두에 있다
   const NAV = ["nextSlide", "prevSlide", "goToSlide", "openLink"];
   if (el.interactions?.some((i) => !NAV.includes(i.action.type)) || el.startHidden) out.push("인터랙션");
   if (el.web && (el.web.htmlId || el.web.classes?.length || el.web.css)) out.push("요소 속성 (id·클래스·CSS)");
@@ -170,7 +170,7 @@ function FormatPane() {
   );
 }
 
-/** 접히는 섹션 (PowerPoint 서식 창의 ▸ 채우기 같은 것) */
+/** 접히는 섹션 (서식 창의 ▸ 채우기 등) */
 function Section({ title, children, defaultOpen = true }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
   return (
     <details className="fmt-section" open={defaultOpen}>
@@ -378,7 +378,7 @@ function GradientEditor({ angle, stops, onChange, radial }: { angle: number; sto
 
 /* ---------------- 도형 옵션 › 효과 ---------------- */
 
-/** 그림자 미리 설정 (PowerPoint 의 바깥쪽 그림자와 비슷하게) */
+/** 그림자 미리 설정 (바깥쪽 그림자 프리셋) */
 const SHADOW_PRESETS: { name: string; shadow: Shadow | undefined }[] = [
   { name: "그림자 없음", shadow: undefined },
   { name: "아래", shadow: { x: 0, y: 4, blur: 8, spread: 0, color: "rgba(0, 0, 0, 0.3)" } },
@@ -387,7 +387,7 @@ const SHADOW_PRESETS: { name: string; shadow: Shadow | undefined }[] = [
   { name: "부드럽고 크게", shadow: { x: 0, y: 12, blur: 32, spread: 0, color: "rgba(0, 0, 0, 0.25)" } },
 ];
 
-/** x·y ↔ 간격·각도 (0° = 오른쪽, 90° = 아래, PowerPoint 와 같음) */
+/** x·y ↔ 간격·각도 (0° = 오른쪽, 90° = 아래) */
 const toPolar = (x: number, y: number) => ({ distance: round(Math.hypot(x, y)), angle: Math.round(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360) });
 const fromPolar = (distance: number, angle: number) => ({
   x: round(distance * Math.cos((angle * Math.PI) / 180)),
@@ -464,7 +464,7 @@ function ShadowFields(p: { x: number; y: number; blur: number; color: Color; spr
 }
 
 /** 네온: 미리 설정(테마 색) + 색·투명도·크기 */
-/** 반사 미리 설정 (PowerPoint 의 근접 반사·절반 반사·전체 반사와 비슷하게) */
+/** 반사 미리 설정 (근접 반사·절반 반사·전체 반사) */
 const REFLECTION_PRESETS: { name: string; value: Omit<Extract<Effect, { type: "reflection" }>, "type"> | null }[] = [
   { name: "반사 없음", value: null },
   { name: "근접 반사", value: { opacity: 0.5, size: 0.35, gap: 0 } },
@@ -542,7 +542,7 @@ function SizeAndProps({ els, frontend }: { els: Element[]; frontend: boolean }) 
   const box = multi ? { ...boundsOf(els.map((e) => frameOf(e))), rotation: 0 } : frameOf(els[0]);
   const anchor = els[0].anchor ?? { x: "center", y: "middle" };
   const locked = els.every((e) => e.lockAspect);
-  /** 잠긴 개체가 하나라도 있으면 위치·크기를 바꾸지 않는다 (PowerPoint 잠금) */
+  /** 잠긴 개체가 하나라도 있으면 위치·크기를 바꾸지 않는다 */
   const objLocked = els.some((e) => e.locked);
   /** 현재 크기를 기준으로 p% 로 늘리거나 줄인다 (비율 고정이면 두 방향 함께) */
   const scaleBy = (axis: "w" | "h", p: number) => {

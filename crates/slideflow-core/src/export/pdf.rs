@@ -6,7 +6,7 @@
 
 use std::fmt::Write as _;
 
-/// 쪽 높이 (pt). 16:9 는 13.333 × 7.5 인치, 4:3 은 10 × 7.5 인치로 PowerPoint 와 같다.
+/// 쪽 높이 (pt). 16:9 는 13.333 × 7.5 인치, 4:3 은 10 × 7.5 인치 표준 비율이다.
 pub const PAGE_HEIGHT_PT: f32 = 540.0;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]

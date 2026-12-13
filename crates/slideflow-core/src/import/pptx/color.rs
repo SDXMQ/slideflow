@@ -1,4 +1,4 @@
-//! PowerPoint 테마 색·글꼴 및 DrawingML 색 변환(HSL·lumMod·tint·shade).
+//! PPTX 테마 색·글꼴 및 DrawingML 색 변환(HSL·lumMod·tint·shade).
 
 use std::collections::HashMap;
 

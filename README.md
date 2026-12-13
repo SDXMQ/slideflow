@@ -61,7 +61,7 @@ AI 에이전트(Claude 등)가 발표 자료를 직접 만들고 고칠 수 있�
 
 **SlideFlow로 만든 발표 자료는 여러분의 것입니다.** 내보낸 HTML에는 MIT 라이선스인 런타임만 들어가므로 GPL이 적용되지 않습니다. 회사 발표, 강의, 판매용 자료 등 어디에나 자유롭게 쓰고 배포하세요. 런타임 코드 맨 위의 저작권 주석만 남겨 두면 됩니다.
 
-SlideFlow는 독립 오픈소스 프로젝트이며 Microsoft 와 관련이 없습니다. 아이콘은 [Lucide](https://lucide.dev)(ISC)를 사용합니다.
+SlideFlow는 독립 오픈소스 프레젠테이션 도구입니다. 아이콘은 [Lucide](https://lucide.dev)(ISC)를 사용합니다.
 
 ## 기여하기
 

@@ -317,7 +317,7 @@ pub struct Animation {
     pub sequence: AnimSequence,
 }
 
-/// 텍스트 애니메이션 시퀀스 (PowerPoint 효과 옵션 › 시퀀스).
+/// 텍스트 애니메이션 시퀀스 (효과 옵션 › 시퀀스).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AnimSequence {

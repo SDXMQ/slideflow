@@ -305,5 +305,5 @@ fn rejects_non_pptx() {
     zip.write_all(b"hi").unwrap();
     zip.finish().unwrap();
     let err = pptx::import(&out.into_inner()).unwrap_err().to_string();
-    assert!(err.contains("PowerPoint"), "{err}");
+    assert!(err.contains("PPTX"), "{err}");
 }

@@ -7,7 +7,7 @@ import type { Element, Interaction, InteractionAction, InteractionTrigger, Slide
 import { MenuHeader } from "../components.tsx";
 
 /**
- * 동작 설정 (파워포인트의 "실행"): 개체를 누르거나 마우스를 올리면 다음·이전·특정 슬라이드로 가거나 웹 주소를 연다.
+ * 동작 설정 ("실행"): 개체를 누르거나 마우스를 올리면 다음·이전·특정 슬라이드로 가거나 웹 주소를 연다.
  * 슬라이드 쇼와 내보낸 HTML 에서 동작한다. 인터랙션 창(프론트엔드 모드)의 보이기·효과·스크립트 동작은 그대로 둔다.
  */
 type Kind = "none" | "next" | "prev" | "slide" | "url";

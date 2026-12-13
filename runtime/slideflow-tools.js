@@ -17,7 +17,7 @@
  *             data-pen-color="#e11d48" 펜 기본 색
  *             data-laser-color="#ff2020" 레이저 색
  *
- * 단축키 (PowerPoint 와 같게):
+ * 단축키 (발표 도구 표준):
  *   Ctrl+L 레이저 · Ctrl+P 펜 · Ctrl+I 형광펜 · Ctrl+E 지우개 · Ctrl+A / Esc 화살표로
  *   E 잉크 모두 지우기 · B / . 검은 화면 · W / , 흰 화면 · G / - 모든 슬라이드 보기
  *   Z 슬라이드 확대 · 숫자 + Enter 그 슬라이드로 · S 발표자 보기 창 (내보낸 HTML)

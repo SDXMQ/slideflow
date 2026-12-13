@@ -2,7 +2,7 @@ import { clone, defaultStyle, type AutoLayout, type Command, type Element, type 
 import { currentSlide, editor, selectedElements } from "./store.ts";
 
 /**
- * 프론트엔드 모드 오토 레이아웃 (Figma 의 Auto layout). 위치 계산은 코어 layout.rs 가 하고,
+ * 프론트엔드 모드 오토 레이아웃. 위치 계산은 코어 layout.rs 가 하고,
  * 여기서는 프레임 트리 읽기와 프레임 만들기·설정 바꾸기 커맨드만 만든다.
  */
 
@@ -104,7 +104,7 @@ export function remapForPaste(els: Element[]): Element[] {
   if (!els.some(isFrame) && !els.some(isMain)) return els.map((e) => ({ ...clone(e), id: "" }));
   const stamp = Date.now().toString(36);
   const map = new Map<Id, Id>(els.map((e, i) => [e.id, `p${stamp}${i}`]));
-  // 원본 컴포넌트를 붙여넣으면 인스턴스가 된다 (Figma 처럼)
+  // 원본 컴포넌트를 붙여넣으면 인스턴스가 된다
   const fromMain = new Set<Id>();
   const tree = layoutTree({ ...emptySlideLike, elements: els }, true);
   els.filter(isMain).forEach((m) => [m.id, ...descendants(tree, m.id)].forEach((x) => fromMain.add(x)));
@@ -161,7 +161,7 @@ async function insertAndSelect(slide: Slide, el: Omit<Element, "id">, index?: nu
 }
 
 /**
- * 선택한 개체를 오토 레이아웃 프레임으로 묶는다 (Figma Shift+A).
+ * 선택한 개체를 오토 레이아웃 프레임으로 묶는다 (Shift+A).
  * 늘어놓는 순서는 화면 위치(가로로 넓으면 왼쪽부터, 아니면 위부터).
  */
 export async function wrapInFrame() {

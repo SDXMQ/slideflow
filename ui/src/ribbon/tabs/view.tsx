@@ -46,7 +46,7 @@ function ViewTab() {
       <RibbonGroup label="화면 모드">
         <RibbonStack>
           <ModeSwitch variant="ribbon" />
-          <span className="rb-hint">{mode === "presentation" ? "PowerPoint 기능이 모두 보입니다" : "PowerPoint 기능 + 코드 단위 웹 개발 기능"}</span>
+          <span className="rb-hint">{mode === "presentation" ? "슬라이드 제작·발표 기능이 모두 보입니다" : "프레젠테이션 기능 + 코드 단위 웹 개발 기능"}</span>
         </RibbonStack>
       </RibbonGroup>
 

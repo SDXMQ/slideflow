@@ -27,7 +27,7 @@ export function parseSlideNumbers(text: string, count: number): number[] | null 
   return [...out].sort((x, y) => x - y);
 }
 
-/** 범위에 맞는 슬라이드. `includeHidden` 이 아니면 숨긴 슬라이드는 '모두'에서 뺀다 (PowerPoint 와 같게) */
+/** 범위에 맞는 슬라이드. `includeHidden` 이 아니면 숨긴 슬라이드는 '모두'에서 뺀다 */
 export function pickSlides(range: SlideRange, includeHidden = false): PickedSlides {
   const st = editor();
   const slides = st.doc?.slides ?? [];

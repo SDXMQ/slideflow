@@ -1,4 +1,4 @@
-//! PowerPoint(`.pptx`) 가져오기.
+//! PPTX(`.pptx`) 가져오기.
 //!
 //! 슬라이드 순서·크기, 텍스트(문단·글머리 기호·글꼴 서식), 도형(채우기·윤곽선),
 //! 그림(자르기 포함), 표, 그룹(풀어서), 배경, 슬라이드 노트, 숨긴 슬라이드를 옮긴다.
@@ -33,7 +33,7 @@ pub fn import(bytes: &[u8]) -> Result<(Presentation, MemoryAssets)> {
     let mut pkg = Package::open(bytes)?;
     let pres_xml = pkg
         .text("ppt/presentation.xml")?
-        .ok_or_else(|| Error::Invalid("PowerPoint 파일이 아님 (ppt/presentation.xml 없음)".into()))?;
+        .ok_or_else(|| Error::Invalid("PPTX 파일이 아님 (ppt/presentation.xml 없음)".into()))?;
     let pres = parse_xml(&pres_xml)?;
     let pres_rels = pkg.rels("ppt/presentation.xml")?;
 
@@ -112,7 +112,7 @@ struct Rel {
 
 impl<'a> Package<'a> {
     fn open(bytes: &'a [u8]) -> Result<Self> {
-        let zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::Invalid("PowerPoint 파일이 아님 (ZIP 아님)".into()))?;
+        let zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::Invalid("PPTX 파일이 아님 (ZIP 아님)".into()))?;
         Ok(Self { zip, total: 0 })
     }
 
