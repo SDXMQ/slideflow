@@ -6,6 +6,7 @@ import { ContextMenu } from "../shell/ContextMenu.tsx";
 import { objectMenu, slideMenu, useCanvasMenu } from "./contextMenus.tsx";
 import { CanvasDialogs } from "./CanvasDialogs.tsx";
 import { useCrop } from "../editor/picture.ts";
+import { insertDroppedFiles } from "../editor/insert.ts";
 import { editor, useEditor } from "../editor/store.ts";
 import { findSlide, type Frame, type Id } from "../model.ts";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage/constants.ts";
@@ -72,6 +73,8 @@ export function Canvas() {
   };
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [dropActive, setDropActive] = useState(false);
+  const dropDepthRef = useRef(0);
   const dragRef = useRef<Drag | null>(null);
   /** 마지막으로 누른 개체 (두 번 클릭은 포인터 캡처 때문에 뷰포트로 오므로 이것으로 대상을 안다) */
   const lastDownRef = useRef<Id | null>(null);
@@ -434,6 +437,8 @@ export function Canvas() {
     visibility: scale > 0 ? "visible" : "hidden",
   };
 
+  const hasDropFiles = (dt: DataTransfer | null) => !!dt && Array.from(dt.types ?? []).includes("Files");
+
   return (
     <div
       ref={viewportRef}
@@ -446,6 +451,30 @@ export function Canvas() {
       onPointerCancel={endDrag}
       onDragStart={(e) => {
         if (!(e.target as HTMLElement | null)?.closest?.(".text-editor, .tbl-edit, input, textarea")) e.preventDefault();
+      }}
+      onDragEnter={(e) => {
+        if (!hasDropFiles(e.dataTransfer)) return;
+        e.preventDefault();
+        dropDepthRef.current++;
+        setDropActive(true);
+      }}
+      onDragOver={(e) => {
+        if (!hasDropFiles(e.dataTransfer)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={(e) => {
+        if (!hasDropFiles(e.dataTransfer)) return;
+        dropDepthRef.current = Math.max(0, dropDepthRef.current - 1);
+        if (dropDepthRef.current === 0) setDropActive(false);
+      }}
+      onDrop={(e) => {
+        if (!hasDropFiles(e.dataTransfer)) return;
+        e.preventDefault();
+        dropDepthRef.current = 0;
+        setDropActive(false);
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length) void insertDroppedFiles(files, toStage(e.clientX, e.clientY));
       }}
       onContextMenu={(e) => {
         if (tool !== "select" || editingTextId) return;
@@ -556,6 +585,7 @@ export function Canvas() {
       </div>
       {menu && <ContextMenu {...menu} onClose={closeMenu} />}
       <CanvasDialogs />
+      {dropActive && <div className="canvas-drop-hint">그림·비디오·오디오 파일을 놓아 삽입</div>}
     </div>
   );
 }

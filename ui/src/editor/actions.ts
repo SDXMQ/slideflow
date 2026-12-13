@@ -1,5 +1,6 @@
 import { clone, defaultStyle, emptySlide, type Command, type Element, type Frame, type Id, type Paragraph, type Run, type Slide, type TextContent } from "../model.ts";
 import { frameOf, framesCommand } from "./breakpoint.ts";
+import { markInternalCopy } from "./clipboard.ts";
 import { tabOnInsertOrActivate } from "./contextTab.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 import { activeRichText, updateActiveRuns, updateActiveText } from "../canvas/richText.ts";
@@ -104,7 +105,10 @@ export function copySelection() {
   const slide = currentSlide();
   const ids = new Set(withDescendants(slide, editor().selection));
   const els = slide ? slide.elements.filter((e) => ids.has(e.id)) : selectedElements();
-  if (els.length) editor().setClipboard(clone(els));
+  if (els.length) {
+    editor().setClipboard(clone(els));
+    markInternalCopy();
+  }
 }
 
 export async function cutSelection() {

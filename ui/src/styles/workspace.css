@@ -439,3 +439,17 @@
 .error-bar .icon-btn:hover {
   background: rgb(255 255 255 / 0.2);
 }
+.canvas-drop-hint {
+  position: absolute;
+  inset: 12px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: rgb(79 70 229 / 0.1);
+  color: var(--accent-strong);
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 300;
+}

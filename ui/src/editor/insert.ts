@@ -1,9 +1,10 @@
 import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { hasBackend } from "../ipc.ts";
-import { clone, type Asset, type Color, type Effect, type Element, type Footer, type Frame, type Interaction, type InteractionAction, type ShapeKind, type SvgNode } from "../model.ts";
+import { clone, type Asset, type Color, type Effect, type Element, type Footer, type Frame, type Id, type Interaction, type InteractionAction, type ShapeKind, type SvgNode } from "../model.ts";
 import { LINE_SHAPES } from "../shapes/catalog.ts";
 import { insertElement, newElement, textContent, updateSelectedText, batch } from "./actions.ts";
+import { classifyDroppedFile } from "./clipboardUtils.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 
 /**
@@ -21,6 +22,17 @@ const textColor = (): Color => editor().doc?.theme.colors[0] ?? "#111827";
 export function centered(w: number, h: number): Frame {
   const { width, height } = stageSize();
   return { x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h), rotation: 0 };
+}
+
+/** 중심 좌표 근처(없으면 가운데)에 w×h 상자를 스테이지 안쪽으로 맞춰 배치한다 */
+export function placeAround(w: number, h: number, center?: { x: number; y: number }): Frame {
+  if (!center) return centered(w, h);
+  const { width, height } = stageSize();
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const x = Math.round(Math.max(0, Math.min(Math.max(0, width - rw), center.x - rw / 2)));
+  const y = Math.round(Math.max(0, Math.min(Math.max(0, height - rh), center.y - rh / 2)));
+  return { x, y, w: rw, h: rh, rotation: 0 };
 }
 
 /** 최대 maxW×maxH 안에 비율을 유지해 맞춘 크기 */
@@ -102,17 +114,22 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** 그림: 파일 선택 → 에셋 등록 → 비율 유지한 이미지 요소 */
-export async function insertPicture() {
-  const file = await pickFile("image/*");
-  if (!file) return;
-  await guarded(async () => {
+/** 이미지 File 을 에셋으로 등록하고 슬라이드에 삽입한다 */
+export async function insertPictureFile(file: File, center?: { x: number; y: number }): Promise<Id | null> {
+  return guarded(async () => {
     const size = await mediaSize(file, "image");
     const asset = await addAsset(file, "image", size ?? undefined);
     const { width, height } = stageSize();
     const fit = fitSize(size?.w ?? 800, size?.h ?? 600, width * 0.6, height * 0.6);
-    await insertElement(newElement({ type: "image", assetId: asset.id, alt: file.name }, centered(fit.w, fit.h)));
+    return insertElement(newElement({ type: "image", assetId: asset.id, alt: "" }, placeAround(fit.w, fit.h, center)));
   });
+}
+
+/** 그림: 파일 선택 → 에셋 등록 → 비율 유지한 이미지 요소 */
+export async function insertPicture() {
+  const file = await pickFile("image/*");
+  if (!file) return;
+  await insertPictureFile(file);
 }
 
 /** 그림 파일을 골라 에셋으로만 등록 (그림 채우기 등). 취소·실패면 null */
@@ -125,18 +142,36 @@ export async function pickImageAsset(): Promise<Asset | null> {
   });
 }
 
-/** 비디오/오디오: 파일 선택 → 에셋 등록 → 미디어 요소 */
-export async function insertMedia(kind: "video" | "audio") {
-  const file = await pickFile(kind === "video" ? "video/*" : "audio/*");
-  if (!file) return;
-  await guarded(async () => {
+/** 비디오/오디오 File 을 에셋으로 등록하고 슬라이드에 삽입한다 */
+export async function insertMediaFile(kind: "video" | "audio", file: File, center?: { x: number; y: number }): Promise<Id | null> {
+  return guarded(async () => {
     const size = kind === "video" ? await mediaSize(file, "video") : null;
     const asset = await addAsset(file, kind, size ?? undefined);
     const { width, height } = stageSize();
     const box = kind === "video" ? fitSize(size?.w ?? 1280, size?.h ?? 720, width * 0.6, height * 0.6) : { w: 480, h: 64 };
     const media = { autoplay: false, loop: false };
-    await insertElement(newElement({ type: kind, assetId: asset.id, media }, centered(box.w, box.h)));
+    return insertElement(newElement({ type: kind, assetId: asset.id, media }, placeAround(box.w, box.h, center)));
   });
+}
+
+/** 비디오/오디오: 파일 선택 → 에셋 등록 → 미디어 요소 */
+export async function insertMedia(kind: "video" | "audio") {
+  const file = await pickFile(kind === "video" ? "video/*" : "audio/*");
+  if (!file) return;
+  await insertMediaFile(kind, file);
+}
+
+/** 드롭된 OS 미디어 파일들을 순서대로 슬라이드에 삽입하고 성공 개수를 돌려준다 */
+export async function insertDroppedFiles(files: File[], point?: { x: number; y: number }): Promise<number> {
+  let inserted = 0;
+  for (const file of files) {
+    const kind = classifyDroppedFile(file.name, file.type);
+    if (!kind) continue;
+    const at = point ? { x: point.x + inserted * 24, y: point.y + inserted * 24 } : undefined;
+    const id = kind === "image" ? await insertPictureFile(file, at) : await insertMediaFile(kind, file, at);
+    if (id) inserted++;
+  }
+  return inserted;
 }
 
 /** 선택된 비디오/오디오 요소의 재생 옵션 변경 */

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, paste, selectAll, addSlide } from "./actions.ts";
+import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, nudgeSelection, selectAll, addSlide } from "./actions.ts";
+import { useSystemPaste } from "./clipboard.ts";
 import { openDocument, saveDocument } from "./file.ts";
 import { newPresentation } from "../shell/ModePickDialog.tsx";
 import { openBackstage } from "../shell/backstage.ts";
@@ -11,6 +12,7 @@ import { nextSpellTarget } from "./proofing.ts";
  * 다른 탭이 단축키를 더하려면 이 파일의 표에 한 줄 추가한다.
  */
 export function useGlobalShortcuts() {
+  useSystemPaste();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = editor();
@@ -77,7 +79,6 @@ export function useGlobalShortcuts() {
       if (s.view !== "normal") return;
       if (ctrl && key === "c") return run(copySelection);
       if (ctrl && key === "x") return run(cutSelection);
-      if (ctrl && key === "v") return run(() => paste());
       if (ctrl && key === "d") return run(duplicateSelection);
       if (ctrl && key === "a") return run(selectAll);
       if (ctrl && key === "g" && !e.shiftKey) return run(groupSelection);
