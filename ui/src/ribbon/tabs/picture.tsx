@@ -1,5 +1,6 @@
-import { Crop, Maximize, Minimize, Ratio, RotateCcw, Shapes } from "lucide-react";
+import { Accessibility, Crop, Maximize, Minimize, Ratio, RotateCcw, Shapes } from "lucide-react";
 import { useSelectedObject } from "../../editor/objects.ts";
+import { editor, useEditor } from "../../editor/store.ts";
 import { PictureAdjustGroup } from "../pictureAdjust.tsx";
 import { cropToAspect, fitPicture, resetPicture, selectedImage, setPictureMask, useCrop, visibleCrop } from "../../editor/picture.ts";
 import { LINE_SHAPES } from "../../shapes/catalog.ts";
@@ -36,12 +37,23 @@ const ASPECTS: { group: string; items: [string, number][] }[] = [
 function PictureTab() {
   const el = useSelectedObject("image");
   const cropping = useCrop((s) => !!el && s.elementId === el.id);
+  const altOpen = useEditor((s) => s.rightPane === "altText");
   if (!el) return null;
   const changed = !!visibleCrop(el.content.crop) || !!el.content.mask;
 
   return (
     <>
       <PictureAdjustGroup />
+      <RibbonGroup label="접근성">
+        <RibbonButton
+          size="large"
+          icon={Accessibility}
+          label="대체 텍스트"
+          active={altOpen}
+          title="화면을 볼 수 없는 사람을 위해 그림 설명을 입력하거나 장식용으로 표시합니다"
+          onClick={() => editor().toggleRightPane("altText")}
+        />
+      </RibbonGroup>
       <RibbonGroup label="크기">
         <RibbonButton
           size="large"

@@ -13,6 +13,7 @@ import { cssRules, joinColor, splitColor } from "./css.ts";
 import { CSS_SHAPES } from "../shapes/catalog.ts";
 import { ShapeSection } from "../shapes/ShapeSection.tsx";
 import { TextBoxSection } from "./TextBoxSection.tsx";
+import { ImageAltEditor, type ImageElement } from "./altText.tsx";
 import type { PaneDef } from "./registry.ts";
 
 /*
@@ -612,6 +613,12 @@ function SizeAndProps({ els, frontend }: { els: Element[]; frontend: boolean }) 
           </button>
         </div>
       </Section>
+
+      {els.length === 1 && els[0].content.type === "image" && (
+        <Section title="대체 텍스트" defaultOpen={false}>
+          <ImageAltEditor el={els[0] as ImageElement} />
+        </Section>
+      )}
 
       {frontend && (
         <Section title="화면비가 다를 때 위치" defaultOpen={false}>

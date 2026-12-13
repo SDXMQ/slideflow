@@ -1,4 +1,4 @@
-import { Accessibility, SpellCheck, TextSearch } from "lucide-react";
+import { Accessibility, MessageSquare, SpellCheck, TextSearch } from "lucide-react";
 import { editor, useEditor } from "../../editor/store.ts";
 import { nextSpellTarget, PROOFING_LANGS, useProofing } from "../../editor/proofing.ts";
 import { RibbonButton, RibbonGroup, RibbonSelect, RibbonStack } from "../components.tsx";
@@ -35,16 +35,24 @@ function ProofingGroup() {
 }
 
 function AccessibilityGroup() {
-  const open = useEditor((s) => s.rightPane === "accessibility");
+  const rightPane = useEditor((s) => s.rightPane);
   return (
     <RibbonGroup label="접근성">
       <RibbonButton
         size="large"
         icon={Accessibility}
         label="접근성 검사"
-        active={open}
+        active={rightPane === "accessibility"}
         title="대체 텍스트 누락, 읽기 순서, 색 대비 등 장애가 있는 사람이 읽기 어려운 부분을 찾습니다"
         onClick={() => editor().toggleRightPane("accessibility")}
+      />
+      <RibbonButton
+        size="large"
+        icon={MessageSquare}
+        label="대체 텍스트"
+        active={rightPane === "altText"}
+        title="선택한 그림이나 차트의 대체 텍스트를 입력하거나 장식용으로 표시합니다"
+        onClick={() => editor().toggleRightPane("altText")}
       />
     </RibbonGroup>
   );

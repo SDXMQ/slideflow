@@ -1,0 +1,76 @@
+/* 대체 텍스트 창 · 서식 창 대체 텍스트 섹션 */
+.alt-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+}
+.alt-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.alt-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.alt-status.is-ok {
+  background: rgba(16, 124, 16, 0.1);
+  color: #107c10;
+}
+.alt-status.is-warn {
+  background: rgba(157, 93, 0, 0.1);
+  color: #9d5d00;
+}
+.alt-textarea,
+.alt-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+}
+.alt-textarea {
+  resize: vertical;
+}
+.alt-textarea:disabled {
+  opacity: 0.55;
+  background: var(--panel-bg);
+}
+.alt-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.alt-actions {
+  display: flex;
+  gap: 6px;
+}
+.alt-actions button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+.alt-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.alt-guide,
+.alt-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
