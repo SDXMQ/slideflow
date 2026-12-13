@@ -560,6 +560,8 @@ fn anim_of(preset: AnimPreset, trigger: AnimTrigger, order: u32) -> Animation {
         amount: None,
         sequence: Default::default(),
         bookmark_trigger: None,
+        sound: TransitionSound::None,
+        reverse_order: false,
     }
 }
 
@@ -1599,4 +1601,62 @@ fn media_timeline_options_validate_export_and_clone_remap() {
     let copied_bt = doc.slides[1].elements[1].animations[0].bookmark_trigger.as_ref().unwrap();
     assert_ne!(copied_m, "m1");
     assert_eq!(copied_bt.media_id, *copied_m);
+}
+
+#[test]
+fn animation_emphasis_sound_and_reverse_order_roundtrip() {
+    let presets = [
+        AnimPreset::LineColor,
+        AnimPreset::ObjectColor,
+        AnimPreset::ComplementaryColor,
+        AnimPreset::BrushColor,
+        AnimPreset::BoldReveal,
+    ];
+    for p in presets {
+        assert!(p.is_emphasis());
+    }
+
+    let mut doc = sample::demo();
+    let sid = doc.slides[0].id.clone();
+    let mut el = text_el("첫 줄\n둘째 줄");
+    el.id = "rev1".into();
+    el.animations = vec![
+        Animation {
+            color: Some("#2563eb".into()),
+            sound: TransitionSound::Chime,
+            reverse_order: true,
+            sequence: AnimSequence::ByParagraph,
+            ..anim_of(AnimPreset::LineColor, AnimTrigger::OnClick, 0)
+        },
+        anim_of(AnimPreset::ObjectColor, AnimTrigger::AfterPrevious, 1),
+        anim_of(AnimPreset::ComplementaryColor, AnimTrigger::AfterPrevious, 2),
+        anim_of(AnimPreset::BrushColor, AnimTrigger::AfterPrevious, 3),
+        anim_of(AnimPreset::BoldReveal, AnimTrigger::AfterPrevious, 4),
+    ];
+    Command::InsertElement {
+        slide_id: sid.clone(),
+        index: None,
+        element: el,
+    }
+    .apply(&mut doc)
+    .unwrap();
+
+    let json = serde_json::to_string(&doc).unwrap();
+    let back: Presentation = serde_json::from_str(&json).unwrap();
+    let inserted = back.slides[0].elements.last().unwrap();
+    assert_eq!(inserted.animations[0].sound, TransitionSound::Chime);
+    assert!(inserted.animations[0].reverse_order);
+
+    let html = html::render_slide_fragment(&back, &sid, &NoAssets).unwrap();
+    for needle in [
+        "line-color",
+        "object-color",
+        "complementary-color",
+        "brush-color",
+        "bold-reveal",
+        "&quot;sound&quot;:&quot;chime&quot;",
+        "&quot;rev&quot;:true",
+    ] {
+        assert!(html.contains(needle), "{needle} 없음: {html}");
+    }
 }

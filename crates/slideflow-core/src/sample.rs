@@ -43,6 +43,8 @@ fn anim(preset: AnimPreset, trigger: AnimTrigger, delay_ms: u32) -> Animation {
         amount: None,
         sequence: Default::default(),
         bookmark_trigger: None,
+        sound: TransitionSound::None,
+        reverse_order: false,
     }
 }
 

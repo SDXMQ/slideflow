@@ -36,7 +36,7 @@ import {
   type PresetInfo,
 } from "../../animation/sequence.ts";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
-import type { AnimPreset, AnimTrigger, Easing } from "../../model.ts";
+import type { AnimPreset, AnimTrigger, Easing, TransitionSound } from "../../model.ts";
 import { previewAnimations } from "../../slideshow/preview.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonRow, RibbonSelect, RibbonStack } from "../components.tsx";
 import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effects/groups.tsx";
@@ -64,6 +64,15 @@ const DIRS: { suffix: string; in: string; out: string; inIcon: LucideIcon; outIc
   { suffix: "down", in: "위에서", out: "위로", inIcon: ArrowDown, outIcon: ArrowUp },
   { suffix: "left", in: "왼쪽에서", out: "왼쪽으로", inIcon: ArrowRight, outIcon: ArrowLeft },
   { suffix: "right", in: "오른쪽에서", out: "오른쪽으로", inIcon: ArrowLeft, outIcon: ArrowRight },
+];
+
+const ANIM_SOUNDS: { value: TransitionSound; label: string }[] = [
+  { value: "none", label: "소리 없음" },
+  { value: "chime", label: "차임" },
+  { value: "click", label: "클릭" },
+  { value: "whoosh", label: "휙" },
+  { value: "pop", label: "팝" },
+  { value: "bell", label: "종" },
 ];
 
 const EASINGS: { value: Easing; label: string }[] = [
@@ -205,6 +214,19 @@ function AnimationsTab() {
                         close();
                       }}
                     />
+                    <MenuItem
+                      label="마지막부터 역순"
+                      checked={!!a?.reverseOrder}
+                      onClick={() => {
+                        const nextRev = !a?.reverseOrder;
+                        updateAnim(
+                          nextRev && (a?.sequence ?? "as-one") !== "by-paragraph"
+                            ? { reverseOrder: true, sequence: "by-paragraph" }
+                            : { reverseOrder: nextRev || undefined },
+                        );
+                        close();
+                      }}
+                    />
                   </>
                 )}
                 {family && (
@@ -227,6 +249,18 @@ function AnimationsTab() {
                     })}
                   </>
                 )}
+                <MenuHeader>애니메이션 소리</MenuHeader>
+                {ANIM_SOUNDS.map((s) => (
+                  <MenuItem
+                    key={s.value}
+                    label={s.label}
+                    checked={(a?.sound ?? "none") === s.value}
+                    onClick={() => {
+                      updateAnim({ sound: s.value === "none" ? undefined : s.value });
+                      close();
+                    }}
+                  />
+                ))}
                 <MenuHeader>속도 변화</MenuHeader>
                 {EASINGS.map((e) => (
                   <MenuItem

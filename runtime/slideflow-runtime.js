@@ -221,10 +221,112 @@
           });
         }
       };
+    },
+    'line-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return { keyframes: [], duration: 800, easing: 'ease-in-out', hold: true, parts: function () { return lineColorParts(el, c); } };
+    },
+    'object-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () { return fillColorParts(el, c).concat(lineColorParts(el, c)); }
+      };
+    },
+    'complementary-color': function (el) {
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () { return complementaryColorParts(el); }
+      };
+    },
+    'brush-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () {
+          var parts = fontColorParts(el, c);
+          var cs = getComputedStyle(el);
+          if (cs.backgroundColor && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor)) {
+            parts = parts.concat(fillColorParts(el, c));
+          }
+          return parts;
+        }
+      };
+    },
+    'bold-reveal': function (el) {
+      return {
+        keyframes: [],
+        duration: 600,
+        easing: 'ease-out',
+        hold: true,
+        parts: function () {
+          return textBlocks(el).map(function (b) {
+            return { el: b, keyframes: [{ fontWeight: getComputedStyle(b).fontWeight || '400' }, { fontWeight: '800' }] };
+          });
+        }
+      };
     }
   };
 
   var DEFAULT_EMPHASIS_COLOR = '#e53935';
+
+  function complementaryColor(str) {
+    var m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(str || '');
+    if (!m) return DEFAULT_EMPHASIS_COLOR;
+    return 'rgb(' + (255 - Math.round(Number(m[1]))) + ', ' + (255 - Math.round(Number(m[2]))) + ', ' + (255 - Math.round(Number(m[3]))) + ')';
+  }
+
+  function lineColorParts(el, c) {
+    var parts = [];
+    toArray(el.querySelectorAll('svg *')).forEach(function (n) {
+      var st = n.getAttribute('stroke');
+      if (n.tagName.toLowerCase() !== 'svg' && st && st !== 'none') {
+        parts.push({ el: n, keyframes: [{ stroke: getComputedStyle(n).stroke }, { stroke: c }] });
+      }
+    });
+    var cs = getComputedStyle(el);
+    if (parseFloat(cs.borderWidth) > 0) {
+      parts.push({ el: el, keyframes: [{ borderColor: cs.borderColor }, { borderColor: c }] });
+    }
+    return parts.length ? parts : fontColorParts(el, c);
+  }
+
+  function complementaryColorParts(el) {
+    var parts = [];
+    toArray(el.querySelectorAll('svg *')).forEach(function (n) {
+      if (n.tagName.toLowerCase() === 'svg') return;
+      var cs = getComputedStyle(n);
+      var f = n.getAttribute('fill');
+      if (f && f !== 'none' && !/^(defs|stop|pattern|lineargradient|radialgradient)$/i.test(n.tagName)) {
+        parts.push({ el: n, keyframes: [{ fill: cs.fill }, { fill: complementaryColor(cs.fill) }] });
+      }
+      var st = n.getAttribute('stroke');
+      if (st && st !== 'none') {
+        parts.push({ el: n, keyframes: [{ stroke: cs.stroke }, { stroke: complementaryColor(cs.stroke) }] });
+      }
+    });
+    var ecs = getComputedStyle(el);
+    var bg = ecs.backgroundColor;
+    if (bg && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(bg)) {
+      parts.push({ el: el, keyframes: [{ backgroundColor: bg }, { backgroundColor: complementaryColor(bg) }] });
+    }
+    if (!parts.length) {
+      textBlocks(el).forEach(function (b) {
+        var cur = getComputedStyle(b).color;
+        parts.push({ el: b, keyframes: [{ color: cur }, { color: complementaryColor(cur) }] });
+      });
+    }
+    return parts;
+  }
 
   /** 색 문자열을 CSS 가 받는 것만 통과 (손으로 쓴 HTML 도 받으므로 다시 확인) */
   function safeColor(c) {
@@ -349,10 +451,12 @@
           var base = {
             el: el, host: el, i: i, j: j, k: 0, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
             delay: a.delay, duration: a.duration, easing: a.easing, to: a.to, color: a.color, amount: a.amount,
+            sound: a.sound || null, rev: !!a.rev,
             bm: a.bm && typeof a.bm === 'object' ? a.bm : null
           };
           var paras = a.seq === 'paragraph' ? paragraphs(el) : [];
           if (!paras.length) return entries.push(base);
+          if (base.rev) paras = paras.slice().reverse();
           // 단락별로: 첫 단락은 원래 트리거, 다음 단락은 클릭이면 클릭마다, 아니면 앞 단락 다음에
           paras.forEach(function (p, k) {
             var en = assign({}, base);
@@ -428,6 +532,7 @@
           duration: duration,
           iterations: iterations,
           easing: en.easing || def.easing,
+          sound: en.sound || null,
           bm: en.bm
         });
         return;
@@ -447,6 +552,7 @@
         start: start,
         duration: duration,
         iterations: iterations,
+        sound: en.sound || null,
         easing: en.easing || def.easing
       });
       prevStart = start;
@@ -866,6 +972,7 @@
     var index = -1;
     var stepsDone = 0;
     var running = [];       // 현재 단계의 Animation 객체
+    var soundTimers = [];
     var transitionAnims = [];
     var autoTimer = 0;
     // 전환이 끝나면 재생할 자동 단계. 그 전에 넘기면 즉시 끝 상태로 보낸다.
@@ -1009,6 +1116,8 @@
         playStep(p, true);
       }
       clearTimeout(advanceTimer);
+      soundTimers.forEach(clearTimeout);
+      soundTimers = [];
       running.forEach(finishNow);
       running = [];
     }
@@ -1054,6 +1163,13 @@
       }
       if (!motion) finishNow(anim);
       else running.push(anim);
+      if (motion && opts.sound && it.sound && it.sound !== 'none') {
+        if (it.start > 0) {
+          soundTimers.push(setTimeout(function () { playSound(it.sound); }, it.start));
+        } else {
+          playSound(it.sound);
+        }
+      }
     }
 
     function playStep(step, instant) {

@@ -448,6 +448,11 @@ export type AnimPreset =
   | "transparency"
   | "underline"
   | "wave"
+  | "line-color"
+  | "object-color"
+  | "complementary-color"
+  | "brush-color"
+  | "bold-reveal"
   | "move-to";
 export type AnimTrigger = "on-click" | "with-previous" | "after-previous";
 
@@ -469,6 +474,10 @@ export interface Animation {
   sequence?: AnimSequence;
   /** 미디어 책갈피 도달 시 자동 실행 트리거 (있으면 일반 클릭 순서에서 제외) */
   bookmarkTrigger?: BookmarkTrigger;
+  /** 애니메이션 시작 시 함께 재생할 소리 */
+  sound?: TransitionSound;
+  /** 단락별 순서를 마지막부터 거꾸로 재생 */
+  reverseOrder?: boolean;
 }
 
 export interface BookmarkTrigger {

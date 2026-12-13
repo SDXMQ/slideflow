@@ -1274,6 +1274,8 @@ fn set_animation(session: &mut Session, args: &Value) -> ToolResult<String> {
             None => Default::default(),
         },
         bookmark_trigger: None,
+        sound: Default::default(),
+        reverse_order: false,
     };
     let mut animations = if replace { vec![] } else { el.animations.clone() };
     animations.push(anim);

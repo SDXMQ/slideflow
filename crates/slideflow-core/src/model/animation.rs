@@ -326,6 +326,16 @@ pub struct Animation {
     /// 미디어 책갈피 도달 시 자동 실행 트리거 (있으면 일반 클릭 순서에서 빠진다).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bookmark_trigger: Option<BookmarkTrigger>,
+    /// 애니메이션 시작 시 함께 재생할 소리.
+    #[serde(default, skip_serializing_if = "is_sound_none")]
+    pub sound: TransitionSound,
+    /// 단락별/순서 재생을 마지막 항목부터 역순으로 실행.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reverse_order: bool,
+}
+
+fn is_sound_none(s: &TransitionSound) -> bool {
+    *s == TransitionSound::None
 }
 
 /// 텍스트 애니메이션 시퀀스 (효과 옵션 › 시퀀스).
@@ -413,6 +423,16 @@ pub enum AnimPreset {
     Underline,
     /// 물결
     Wave,
+    /// 선 색 바꾸기 (`Animation::color`). 유지.
+    LineColor,
+    /// 개체 색 바꾸기 (`Animation::color`). 유지.
+    ObjectColor,
+    /// 보색으로 바꾸기. 유지.
+    ComplementaryColor,
+    /// 세필하기 (`Animation::color`). 유지.
+    BrushColor,
+    /// 굵게 나타내기. 유지.
+    BoldReveal,
     /// 지정한 상태로 옮겨 가기 (`Animation::to`). 끝 상태를 유지한다.
     MoveTo,
 }
@@ -430,7 +450,21 @@ impl AnimPreset {
         use AnimPreset::*;
         matches!(
             self,
-            Pulse | Shake | Glow | Spin | Grow | FillColor | FontColor | Transparency | Underline | Wave
+            Pulse
+                | Shake
+                | Glow
+                | Spin
+                | Grow
+                | FillColor
+                | FontColor
+                | Transparency
+                | Underline
+                | Wave
+                | LineColor
+                | ObjectColor
+                | ComplementaryColor
+                | BrushColor
+                | BoldReveal
         )
     }
 }

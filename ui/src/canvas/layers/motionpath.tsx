@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
 import { findFx, setSelectionFx } from "../../effects/actions.ts";
+import { simplifyFreehandPath } from "../../effects/motionPaths.ts";
 import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
 
 /** 문서가 없을 때 쓰는 고정 크기 (셀렉터가 매번 새 객체를 돌려주지 않게) */
@@ -22,30 +23,39 @@ function MotionPathLayer({ scale, toStage }: CanvasLayerProps) {
   const [hover, setHover] = useState<[number, number] | null>(null);
   const ptsRef = useRef(pts);
   ptsRef.current = pts;
-  const drawing = tool === "motion-path" && !!el;
+  const freeDragRef = useRef(false);
+  const freeMode = tool === "motion-path-free";
+  const drawing = (tool === "motion-path" || freeMode) && !!el;
 
   const center: [number, number] | null = el ? [el.frame.x + el.frame.w / 2, el.frame.y + el.frame.h / 2] : null;
 
-  const finish = async () => {
-    const p = ptsRef.current;
+  const commitPoints = async (relPts: [number, number][]) => {
     setPts([]);
     setHover(null);
+    freeDragRef.current = false;
     editor().setTool("select");
-    if (!center || p.length < 1) return;
-    const points: [number, number][] = [[0, 0], ...p.map(([x, y]) => [Math.round(x - center[0]), Math.round(y - center[1])] as [number, number])];
+    if (!el || relPts.length < 2) return;
     const prev = findFx(el, "motionPath");
     await setSelectionFx("motionPath", () => ({
       type: "motionPath",
-      points,
-      durationMs: prev?.durationMs ?? Math.min(6000, Math.max(1200, points.length * 700)),
+      points: relPts,
+      durationMs: prev?.durationMs ?? Math.min(6000, Math.max(1200, relPts.length * 400)),
       repeat: prev?.repeat ?? false,
       autoRotate: prev?.autoRotate ?? false,
       easing: prev?.easing ?? "ease-in-out",
     }));
   };
 
+  const finish = async () => {
+    const p = ptsRef.current;
+    if (!center || p.length < 1) return commitPoints([]);
+    const points: [number, number][] = [[0, 0], ...p.map(([x, y]) => [Math.round(x - center[0]), Math.round(y - center[1])] as [number, number])];
+    await commitPoints(points);
+  };
+
   useEffect(() => {
     if (!drawing) {
+      freeDragRef.current = false;
       setPts([]);
       return;
     }
@@ -78,15 +88,39 @@ function MotionPathLayer({ scale, toStage }: CanvasLayerProps) {
         if (!drawing || e.button !== 0) return;
         e.stopPropagation();
         const p = toStage(e.clientX, e.clientY);
-        setPts((s) => [...s, [p.x, p.y]]);
+        if (freeMode) {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          freeDragRef.current = true;
+          setPts([[p.x, p.y]]);
+        } else {
+          setPts((s) => [...s, [p.x, p.y]]);
+        }
       }}
       onPointerMove={(e) => {
         if (!drawing) return;
         const p = toStage(e.clientX, e.clientY);
-        setHover([p.x, p.y]);
+        if (freeMode) {
+          if (!freeDragRef.current) return;
+          setPts((s) => {
+            const prev = s[s.length - 1];
+            if (prev && Math.hypot(p.x - prev[0], p.y - prev[1]) < 6 / scale) return s;
+            return [...s, [p.x, p.y]];
+          });
+        } else {
+          setHover([p.x, p.y]);
+        }
+      }}
+      onPointerUp={() => {
+        if (!freeMode || !freeDragRef.current || !center) return;
+        const raw = ptsRef.current;
+        const simple = simplifyFreehandPath(
+          raw.map(([x, y]) => [x - center[0], y - center[1]]),
+          14,
+        );
+        void commitPoints([[0, 0], ...simple]);
       }}
       onDoubleClick={(e) => {
-        if (!drawing) return;
+        if (!drawing || freeMode) return;
         e.stopPropagation();
         // 더블클릭의 두 번째 클릭이 같은 점을 한 번 더 넣으므로 뺀다
         setPts((s) => s.slice(0, -1));
@@ -96,7 +130,7 @@ function MotionPathLayer({ scale, toStage }: CanvasLayerProps) {
     >
       <svg className="fx-path-svg" viewBox={`0 0 ${size.width} ${size.height}`}>
         <polyline points={line.map((p) => p.join(",")).join(" ")} fill="none" strokeWidth={sw} strokeDasharray={`${8 / scale} ${6 / scale}`} />
-        {line.map((p, i) => (
+        {!freeMode && line.map((p, i) => (
           <circle key={i} cx={p[0]} cy={p[1]} r={(i === 0 ? 6 : 4) / scale} strokeWidth={sw / 2} />
         ))}
         {end && line.length > 1 && (
@@ -111,7 +145,11 @@ function MotionPathLayer({ scale, toStage }: CanvasLayerProps) {
           />
         )}
       </svg>
-      {drawing && <div className="fx-path-hint" style={{ fontSize: 12 / scale, padding: `${4 / scale}px ${8 / scale}px`, top: 8 / scale, left: 8 / scale }}>클릭: 점 추가 · 더블클릭/Enter: 끝내기 · Esc: 취소</div>}
+      {drawing && (
+        <div className="fx-path-hint" style={{ fontSize: 12 / scale, padding: `${4 / scale}px ${8 / scale}px`, top: 8 / scale, left: 8 / scale }}>
+          {freeMode ? "끌어서 이동 경로 그리기 · 놓으면 완료 · Esc: 취소" : "클릭: 점 추가 · 더블클릭/Enter: 끝내기 · Esc: 취소"}
+        </div>
+      )}
     </div>
   );
 }

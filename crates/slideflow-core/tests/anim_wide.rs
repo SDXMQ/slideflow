@@ -65,6 +65,8 @@ fn anim(preset: AnimPreset) -> Animation {
         amount: None,
         sequence: Default::default(),
         bookmark_trigger: None,
+        sound: TransitionSound::None,
+        reverse_order: false,
     }
 }
 

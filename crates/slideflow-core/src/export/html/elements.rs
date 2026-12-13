@@ -7,7 +7,7 @@ use crate::model::*;
 
 use super::css::{
     anim_name, color, easing_css, esc_attr, esc_text, fill_image, flow_item_css, frame_css, is_svg_shape, layout_css, linear_gradient, num,
-    picture_filter_css, reflection_css, style_css, trigger_name,
+    picture_filter_css, reflection_css, sound_name, style_css, trigger_name,
 };
 use super::text::render_text;
 use super::{AssetResolver, render_slide};
@@ -194,7 +194,13 @@ pub(super) fn render_element_in(
         );
     }
     let extended = |a: &Animation| {
-        a.to.is_some() || a.color.is_some() || a.amount.is_some() || !a.sequence.is_as_one() || a.bookmark_trigger.is_some()
+        a.to.is_some()
+            || a.color.is_some()
+            || a.amount.is_some()
+            || !a.sequence.is_as_one()
+            || a.bookmark_trigger.is_some()
+            || a.sound != TransitionSound::None
+            || a.reverse_order
     };
     if el.animations.len() > 1 || el.animations.iter().any(extended) {
         let list: Vec<String> = el
@@ -224,6 +230,12 @@ pub(super) fn render_element_in(
                 }
                 if a.sequence == AnimSequence::ByParagraph {
                     more.push_str(",\"seq\":\"paragraph\"");
+                }
+                if a.sound != TransitionSound::None {
+                    let _ = write!(more, ",\"sound\":\"{}\"", sound_name(a.sound));
+                }
+                if a.reverse_order {
+                    more.push_str(",\"rev\":true");
                 }
                 if let Some(bt) = &a.bookmark_trigger {
                     let clean = |s: &str| {
