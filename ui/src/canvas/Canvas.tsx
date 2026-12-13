@@ -199,7 +199,7 @@ export function Canvas() {
       const xs = [0, stageW / 2, stageW];
       const ys = [0, stageH / 2, stageH];
       slide?.elements.forEach((e) => {
-        if (exclude.has(e.id)) return;
+        if (exclude.has(e.id) || e.hidden) return;
         const b = boundsOf([e.frame]);
         xs.push(b.x, b.x + b.w / 2, b.x + b.w);
         ys.push(b.y, b.y + b.h / 2, b.y + b.h);
@@ -271,7 +271,7 @@ export function Canvas() {
         setMarquee(r);
         const hit = (slide?.elements ?? [])
           .filter((el) => {
-            if (el.locked) return false;
+            if (el.locked || el.hidden) return false;
             const b = boundsOf([el.frame]);
             return b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
           })
@@ -492,7 +492,7 @@ export function Canvas() {
           {showGrid && <div className="canvas-grid" />}
 
           <div className="sel-layer" style={{ pointerEvents: tool === "select" ? undefined : "none" }}>
-            {paintOrder(slide).map((el) => {
+            {paintOrder(slide).filter((el) => !el.hidden).map((el) => {
               const f = frames[el.id];
               const isSel = selection.includes(el.id);
               return (

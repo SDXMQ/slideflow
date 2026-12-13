@@ -166,7 +166,7 @@ export async function nudgeSelection(dx: number, dy: number) {
 
 export function selectAll() {
   const slide = currentSlide();
-  if (slide) editor().setSelection(slide.elements.map((e) => e.id));
+  if (slide) editor().setSelection(slide.elements.filter((e) => !e.hidden).map((e) => e.id));
 }
 
 /** 선택 요소 각각에 fn을 적용해 만든 커맨드를 한 번에 커밋 */

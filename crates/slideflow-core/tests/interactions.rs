@@ -30,6 +30,8 @@ fn rect(id: &str) -> Element {
         lock_aspect: false,
         locked: false,
         web: Default::default(),
+        name: None,
+        hidden: false,
     }
 }
 

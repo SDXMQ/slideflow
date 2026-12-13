@@ -25,6 +25,8 @@ fn el(id: &str, content: Content, style: Style) -> Element {
         lock_aspect: false,
         locked: false,
         web: Default::default(),
+        name: None,
+        hidden: false,
     }
 }
 

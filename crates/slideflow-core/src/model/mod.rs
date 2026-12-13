@@ -338,6 +338,12 @@ pub struct Element {
     /// 프론트엔드 모드: HTML id·클래스·요소 CSS. 내보낸 웹에 그대로 쓰인다.
     #[serde(default, skip_serializing_if = "WebProps::is_empty")]
     pub web: WebProps,
+    /// 사용자 지정 개체 이름 (선택 창·애니메이션 창 표시용).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// 개체 숨기기 (선택 창 눈 아이콘: 편집 화면과 내보내기·쇼에서 숨김).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
 }
 
 /// 개체 틀 표시.

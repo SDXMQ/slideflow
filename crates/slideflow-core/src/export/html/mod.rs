@@ -414,6 +414,8 @@ mod tests {
             start_hidden: false,
             anchor: None,
             placeholder: None,
+            name: None,
+            hidden: false,
         });
         doc
     }

@@ -25,6 +25,8 @@ fn el(content: Content, fill: Fill, effects: Vec<Effect>, animations: Vec<Animat
         start_hidden: false,
         anchor: None,
         placeholder: None,
+        name: None,
+        hidden: false,
     }
 }
 

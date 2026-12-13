@@ -1,6 +1,7 @@
 import { LogIn, LogOut, Move, Star, type LucideIcon } from "lucide-react";
 import { create } from "zustand";
 import { batch } from "../editor/actions.ts";
+import { customElementName } from "../editor/elementName.ts";
 import { currentSlide, editor, selectedElements, useEditor } from "../editor/store.ts";
 import { clone, type AnimPreset, type AnimTrigger, type Animation, type Command, type Element, type Id, type Slide } from "../model.ts";
 import { shapeName } from "../shapes/catalog.ts";
@@ -239,8 +240,10 @@ export async function moveTarget(delta: -1 | 1) {
   await reorder(pos, pos + delta);
 }
 
-/** 애니메이션 창 행 이름: 텍스트 앞부분 또는 요소 종류 */
+/** 애니메이션 창 행 이름: 사용자 이름 우선, 없으면 텍스트 앞부분·요소 종류 */
 export function elementLabel(el: Element): string {
+  const named = customElementName(el, 18);
+  if (named) return named;
   const c = el.content;
   if (c.type === "text") {
     const s = c.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join(" ").trim();

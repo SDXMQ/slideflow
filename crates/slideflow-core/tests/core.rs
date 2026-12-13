@@ -35,6 +35,8 @@ fn text_el(t: &str) -> Element {
         start_hidden: false,
         anchor: None,
         placeholder: None,
+        name: None,
+        hidden: false,
     }
 }
 
@@ -218,6 +220,14 @@ fn every_command_inverse_restores_document() {
         Command::SetTextContent {
             element_id: e2.clone(),
             content: TextContent::default(),
+        },
+        Command::SetElementName {
+            element_id: e0.clone(),
+            name: Some("배경 도형".into()),
+        },
+        Command::SetElementHidden {
+            element_id: e0.clone(),
+            hidden: true,
         },
         Command::Batch {
             commands: vec![
@@ -408,6 +418,8 @@ fn html_roundtrip_restores_document_and_assets() {
             start_hidden: false,
             anchor: None,
             placeholder: None,
+            name: None,
+            hidden: false,
         },
     }
     .apply(&mut doc)
@@ -894,6 +906,8 @@ fn set_content_replaces_table_and_rejects_kind_change() {
         start_hidden: false,
         anchor: None,
         placeholder: None,
+        name: None,
+        hidden: false,
     };
     ed.apply(Command::InsertElement {
         slide_id,
@@ -975,6 +989,8 @@ fn model3d_export_carries_model_once_and_roundtrips() {
             start_hidden: false,
             anchor: None,
             placeholder: None,
+            name: None,
+            hidden: false,
         });
     }
     let out = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());
@@ -1309,4 +1325,56 @@ fn mark_saved_revision_keeps_dirty_when_edited_during_async_save() {
     let latest_rev = ed.revision();
     ed.mark_saved_revision(latest_rev);
     assert!(!ed.is_dirty());
+}
+
+#[test]
+fn element_name_and_hidden_undo_and_export() {
+    let mut ed = Editor::new(sample::demo());
+    let id = ed.doc().slides[0].elements[0].id.clone();
+
+    // 앞뒤 공백 정리, 빈 문자열이면 None, 120자 초과는 거부
+    ed.apply(Command::SetElementName {
+        element_id: id.clone(),
+        name: Some("  히어로 배너  ".into()),
+    })
+    .unwrap();
+    assert_eq!(ed.doc().element(&id).unwrap().name.as_deref(), Some("히어로 배너"));
+
+    ed.apply(Command::SetElementName {
+        element_id: id.clone(),
+        name: Some("   ".into()),
+    })
+    .unwrap();
+    assert_eq!(ed.doc().element(&id).unwrap().name, None);
+
+    assert!(
+        ed.apply(Command::SetElementName {
+            element_id: id.clone(),
+            name: Some("가".repeat(121)),
+        })
+        .is_err()
+    );
+
+    assert!(ed.undo());
+    assert_eq!(ed.doc().element(&id).unwrap().name.as_deref(), Some("히어로 배너"));
+    assert!(ed.undo());
+    assert_eq!(ed.doc().element(&id).unwrap().name, None);
+    assert!(ed.redo());
+    assert_eq!(ed.doc().element(&id).unwrap().name.as_deref(), Some("히어로 배너"));
+
+    // 개체 숨기기: 내보낸 HTML 에 display:none 과 aria-hidden="true" 반영, Undo 로 복원
+    ed.apply(Command::SetElementHidden {
+        element_id: id.clone(),
+        hidden: true,
+    })
+    .unwrap();
+    assert!(ed.doc().element(&id).unwrap().hidden);
+    let out = html::render_deck_markup(ed.doc(), &NoAssets);
+    assert!(out.contains("display:none;"));
+    assert!(out.contains("aria-hidden=\"true\""));
+
+    assert!(ed.undo());
+    assert!(!ed.doc().element(&id).unwrap().hidden);
+    let restored = html::render_deck_markup(ed.doc(), &NoAssets);
+    assert!(!restored.contains("aria-hidden=\"true\""));
 }

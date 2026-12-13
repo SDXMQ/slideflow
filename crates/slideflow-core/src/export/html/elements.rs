@@ -144,6 +144,12 @@ pub(super) fn render_element_in(
         }
         css.push_str(user);
     }
+    if el.hidden {
+        if !css.is_empty() && !css.ends_with(';') {
+            css.push(';');
+        }
+        css.push_str("display:none;");
+    }
     let id_attr = if crate::model::is_web_name(&el.web.html_id) {
         format!(" id=\"{}\"", el.web.html_id)
     } else {
@@ -158,6 +164,9 @@ pub(super) fn render_element_in(
         anchor_attrs,
         esc_attr(&css)
     );
+    if el.hidden {
+        out.push_str(" aria-hidden=\"true\"");
+    }
     out.push_str(&fx_attrs);
     if let Content::Text(t) = &el.content {
         match t.autofit {

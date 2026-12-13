@@ -57,6 +57,8 @@ fn deck_with_image() -> (Presentation, MemoryAssets) {
             start_hidden: false,
             anchor: None,
             placeholder: None,
+            name: None,
+            hidden: false,
         },
     }
     .apply(&mut doc)

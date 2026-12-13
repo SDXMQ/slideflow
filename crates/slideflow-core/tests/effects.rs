@@ -33,6 +33,8 @@ fn text_el(text: &str, effects: Vec<Effect>) -> Element {
         start_hidden: false,
         anchor: None,
         placeholder: None,
+        name: None,
+        hidden: false,
     }
 }
 

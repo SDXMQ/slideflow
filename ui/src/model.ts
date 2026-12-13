@@ -235,6 +235,10 @@ export interface Element {
   lockAspect?: boolean;
   /** 개체 잠금: 캔버스에서 옮기기·크기 조절·회전 막기 */
   locked?: boolean;
+  /** 사용자 지정 개체 이름 (선택 창·애니메이션 창 표시용) */
+  name?: string;
+  /** 개체 숨기기 (선택 창 눈 아이콘: 편집 화면·내보내기·쇼에서 숨김) */
+  hidden?: boolean;
   /** 프론트엔드 모드: HTML id·클래스·요소 CSS */
   web?: WebProps;
 }
@@ -484,7 +488,7 @@ export type Content =
   | ({ type: "text" } & TextContent)
   /** adjust: 도형별 조절값 (곡률·화살촉 등, 비면 기본값) */
   | { type: "shape"; shape: ShapeKind; adjust?: number[]; flipH?: boolean; flipV?: boolean }
-  | { type: "image"; assetId: Id; alt: string; crop?: ImageCrop; mask?: ShapeKind }
+  | { type: "image"; assetId: Id; alt: string; crop?: ImageCrop; mask?: ShapeKind; decorative?: boolean }
   | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] }
   /** 선 아이콘 (24x24 viewBox, 허용된 SVG 도형만) */
   | { type: "icon"; name: string; nodes: SvgNode[]; color: Color; strokeWidth: number }
@@ -749,6 +753,8 @@ export type Command =
   | { type: "setBreakpoints"; breakpoints: Breakpoint[] }
   | { type: "setResponsive"; elementId: Id; responsive: ResponsiveStyle[] }
   | { type: "setResponsiveFrames"; breakpoint: BreakpointKind; frames: [Id, Frame][] }
+  | { type: "setElementName"; elementId: Id; name?: string | null }
+  | { type: "setElementHidden"; elementId: Id; hidden: boolean }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

@@ -264,6 +264,16 @@ pub enum Command {
         breakpoint: crate::model::BreakpointKind,
         frames: Vec<(Id, Frame)>,
     },
+    /// 개체 이름 변경 (선택 창). None 또는 빈 문자열이면 이름 지움.
+    SetElementName {
+        element_id: Id,
+        name: Option<String>,
+    },
+    /// 개체 숨기기 (편집 화면·내보내기·쇼에서 숨김).
+    SetElementHidden {
+        element_id: Id,
+        hidden: bool,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -800,6 +810,20 @@ impl Command {
                 }
                 let old = std::mem::replace(&mut doc.script, script);
                 SetScript { script: old }
+            }
+            SetElementName { element_id, name } => {
+                let clean = name.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                if clean.as_ref().is_some_and(|s| s.chars().count() > 120) {
+                    return Err(Error::Invalid("개체 이름은 120자까지".into()));
+                }
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.name, clean);
+                SetElementName { element_id, name: old }
+            }
+            SetElementHidden { element_id, hidden } => {
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.hidden, hidden);
+                SetElementHidden { element_id, hidden: old }
             }
         })
     }

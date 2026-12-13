@@ -178,6 +178,16 @@ export function objectMenu(el: Element): ContextMenuItem[] {
     { label: "맨 뒤로 보내기", icon: ArrowDownToLine, onClick: () => reorder("back") },
     sep,
     { label: allLocked ? "잠금 해제" : "잠금", icon: allLocked ? LockOpen : Lock, onClick: () => void toggleLock(sel) },
+    {
+      label: "개체 숨기기",
+      icon: EyeOff,
+      onClick: () => {
+        const commands = sel.filter((e) => !e.hidden).map((e) => ({ type: "setElementHidden" as const, elementId: e.id, hidden: true }));
+        editor().setSelection([]);
+        if (commands.length === 1) void editor().apply(commands[0]);
+        else if (commands.length) void editor().apply({ type: "batch", commands });
+      },
+    },
     { label: "개체 서식", icon: SlidersHorizontal, onClick: () => editor().rightPane !== "format" && editor().toggleRightPane("format") },
   );
   return items;

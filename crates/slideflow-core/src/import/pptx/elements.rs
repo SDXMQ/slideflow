@@ -293,6 +293,8 @@ impl Ctx {
             lock_aspect: false,
             locked: false,
             web: Default::default(),
+            name: None,
+            hidden: false,
         }
     }
 
