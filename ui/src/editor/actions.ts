@@ -1,5 +1,6 @@
 import { clone, defaultStyle, emptySlide, type Command, type Element, type Frame, type Id, type Paragraph, type Run, type Slide, type TextContent } from "../model.ts";
 import { frameOf, framesCommand } from "./breakpoint.ts";
+import { tabOnInsertOrActivate } from "./contextTab.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 import { activeRichText, updateActiveRuns, updateActiveText } from "../canvas/richText.ts";
 import { remapForPaste, withDescendants } from "./autolayout.ts";
@@ -51,6 +52,13 @@ export async function moveSlide(id: Id, toIndex: number) {
 
 // ---------- 요소 ----------
 
+/** 개체 삽입·더블클릭 시 해당 개체의 편집 리본 탭으로 이동한다 */
+export function activateTabForElement(el: Element | undefined) {
+  if (!el || editor().view === "master") return;
+  const tab = tabOnInsertOrActivate(el.content.type);
+  if (tab) editor().setActiveTab(tab);
+}
+
 /** 요소를 현재 슬라이드에 넣고 선택. 반환: 새 요소 id */
 export async function insertElement(el: Omit<Element, "id"> & { id?: Id }): Promise<Id | null> {
   const s = editor();
@@ -60,7 +68,10 @@ export async function insertElement(el: Omit<Element, "id"> & { id?: Id }): Prom
   const ok = await s.apply({ type: "insertElement", slideId: slide.id, element: { ...el, id: "" } as Element });
   if (!ok) return null;
   const added = currentSlide()?.elements.find((e) => !before.has(e.id));
-  if (added) editor().setSelection([added.id]);
+  if (added) {
+    editor().setSelection([added.id]);
+    activateTabForElement(added);
+  }
   return added?.id ?? null;
 }
 

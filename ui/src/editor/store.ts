@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api, hasBackend, type EditorStatus } from "../ipc.ts";
 import { findSlide, type Command, type Element, type Id, type Presentation, type Slide } from "../model.ts";
+import { CONTEXT_TABS, resolveTabOnSelection } from "./contextTab.ts";
 import { loadMode, saveMode, type UiMode } from "./modePrefs.ts";
 import { flushPendingEdits } from "./pending.ts";
 import { slidesToRender } from "./renderCache.ts";
@@ -171,9 +172,25 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
     });
   },
 
-  selectSlide: (id) => set({ currentSlideId: id, selection: [], editingTextId: null }),
-  setSelection: (ids) => set({ selection: ids }),
-  setEditingText: (id) => set({ editingTextId: id }),
+  selectSlide: (id) =>
+    set((s) => ({
+      currentSlideId: id,
+      selection: [],
+      editingTextId: null,
+      activeTab: s.view !== "master" && CONTEXT_TABS.has(s.activeTab) ? "home" : s.activeTab,
+    })),
+  setSelection: (ids) =>
+    set((s) => {
+      const slide = findSlide(s.doc, s.currentSlideId);
+      const idSet = new Set(ids);
+      const selEls = slide ? slide.elements.filter((e) => idSet.has(e.id)) : [];
+      return { selection: ids, activeTab: resolveTabOnSelection(s.activeTab, s.view, selEls) };
+    }),
+  setEditingText: (id) =>
+    set((s) => ({
+      editingTextId: id,
+      activeTab: id && s.view !== "master" ? "home" : s.activeTab,
+    })),
   setActiveTab: (id) => set({ activeTab: id }),
   setTool: (tool) => set({ tool, editingTextId: null }),
   toggleRightPane: (id) => set((s) => ({ rightPane: s.rightPane === id ? null : id })),
@@ -288,12 +305,16 @@ async function loadState(force = false): Promise<void> {
     }
     const slide = findSlide(doc, cur);
     const alive = new Set(slide?.elements.map((e) => e.id));
+    const nextSel = selection.filter((id) => alive.has(id));
+    const selSet = new Set(nextSel);
+    const selEls = slide ? slide.elements.filter((e) => selSet.has(e.id)) : [];
     useEditor.setState({
       doc,
       status,
       slideHtml,
       currentSlideId: cur,
-      selection: selection.filter((id) => alive.has(id)),
+      selection: nextSel,
+      activeTab: resolveTabOnSelection(useEditor.getState().activeTab, view, selEls),
     });
   } catch (e) {
     useEditor.setState({ error: String(e) });

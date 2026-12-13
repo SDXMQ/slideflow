@@ -1,7 +1,7 @@
 import { scopeStylesheet } from "../editor/web.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Lock } from "lucide-react";
-import { expandToGroups } from "../editor/actions.ts";
+import { activateTabForElement, expandToGroups } from "../editor/actions.ts";
 import { ContextMenu } from "../shell/ContextMenu.tsx";
 import { objectMenu, slideMenu, useCanvasMenu } from "./contextMenus.tsx";
 import { CanvasDialogs } from "./CanvasDialogs.tsx";
@@ -405,9 +405,17 @@ export function Canvas() {
     if (el.content.type === "text") editTextAt(el.id, e.clientX, e.clientY);
     else {
       clearBrowserSelection();
-      if (el.content.type === "image") !el.locked && useCrop.getState().start(el.id);
-      else if (el.content.type === "table") startTableEditAt(el.id, toStage(e.clientX, e.clientY));
-      else openObjectPane(el.content.type);
+      if (el.content.type === "image") {
+        activateTabForElement(el);
+        if (!el.locked) useCrop.getState().start(el.id);
+      } else if (el.content.type === "table") {
+        activateTabForElement(el);
+        startTableEditAt(el.id, toStage(e.clientX, e.clientY));
+      } else if (el.content.type === "zoom") {
+        activateTabForElement(el);
+      } else {
+        openObjectPane(el.content.type);
+      }
     }
   };
 

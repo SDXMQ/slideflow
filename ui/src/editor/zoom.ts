@@ -70,6 +70,7 @@ export async function insertZooms(slideIds: Id[], section = false): Promise<Id[]
   if (!(await editor().apply(commands.length === 1 ? commands[0] : { type: "batch", commands }))) return [];
   const added = currentSlide()?.elements.filter((e) => !before.has(e.id)).map((e) => e.id) ?? [];
   editor().setSelection(added);
+  if (added.length === 1 && editor().view !== "master") editor().setActiveTab("zoom");
   return added;
 }
 
