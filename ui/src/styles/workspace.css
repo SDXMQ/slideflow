@@ -1,0 +1,405 @@
+/* ---------- 본문 ---------- */
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 썸네일 패널 */
+.slide-panel {
+  width: 214px;
+  flex: none;
+  overflow-y: auto;
+  padding: 8px 8px 16px 0;
+  background: var(--panel-bg);
+  outline: none;
+}
+.thumb-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 5px 0;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+}
+.thumb-row.drop-before {
+  border-top-color: var(--accent);
+}
+.thumb-row.drop-after {
+  border-bottom-color: var(--accent);
+}
+.thumb-num {
+  width: 26px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+.thumb {
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 0;
+}
+.thumb:hover {
+  border-color: #c7c9d1;
+}
+.thumb.is-current {
+  border-color: var(--accent);
+}
+.thumb-frame {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+.thumb-frame > .slide-render {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* .thumb 의 line-height: 0 이 슬라이드 글에 물려 줄이 겹치지 않게 */
+  line-height: normal;
+  transform-origin: 0 0;
+}
+.thumb-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0 30px;
+  padding: 6px 8px;
+  border: 1px dashed #b9bcc6;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.thumb-add:hover {
+  background: var(--hover);
+}
+
+/* 캔버스 */
+.canvas-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--workspace-bg);
+}
+.canvas-inner {
+  position: relative;
+}
+.canvas-stage {
+  position: absolute;
+  transform-origin: 0 0;
+  background: #fff;
+  box-shadow: var(--stage-shadow);
+}
+.slide-render {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.canvas-stage > .slide-render {
+  position: absolute;
+  inset: 0;
+}
+/* 에디터에서는 발표 상태와 무관하게 슬라이드와 모든 요소를 보인다 */
+.slide-render .sf-slide {
+  visibility: visible !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.slide-render .sf-el.sf-pending,
+.slide-render .sf-el.sf-gone,
+.slide-render .sf-text-body .sf-pending,
+.slide-render .sf-text-body .sf-gone {
+  visibility: visible;
+}
+.canvas-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(0 0 0 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(0 0 0 / 0.08) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.sel-layer {
+  position: absolute;
+  inset: 0;
+}
+.hitbox {
+  position: absolute;
+  cursor: move;
+}
+.canvas-viewport[data-tool="select"] .hitbox:hover:not(.is-selected) {
+  outline: 2px solid rgb(79 70 229 / 0.35);
+}
+.sel-outline {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--sel);
+  pointer-events: none;
+}
+.handle {
+  position: absolute;
+  background: #fff;
+  border: 1px solid var(--sel);
+  border-radius: 2px;
+}
+.rot-handle {
+  position: absolute;
+  border: 1px solid var(--sel);
+  border-radius: 50%;
+  background: #fff;
+  cursor: grab;
+}
+.group-box {
+  position: absolute;
+  border: 1px dashed var(--sel);
+  pointer-events: none;
+}
+.marquee {
+  position: absolute;
+  border: 1px solid var(--sel);
+  background: rgb(79 70 229 / 0.08);
+  pointer-events: none;
+}
+.guide {
+  position: absolute;
+  background: #ec4899;
+  pointer-events: none;
+}
+.guide-v {
+  top: 0;
+  bottom: 0;
+}
+.guide-h {
+  left: 0;
+  right: 0;
+}
+.text-editor {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  outline: 1.5px dashed var(--sel);
+  background: rgb(255 255 255 / 0.35);
+  cursor: text;
+  z-index: 5;
+}
+/* 렌더본과 같은 문단 모양 (코어 render_text: p / ul>li, 브라우저 기본 여백) */
+.text-editor .rt-editor {
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.text-editor .rt-editor li > p {
+  margin: 0;
+}
+.text-editor .rt-editor a {
+  color: inherit;
+}
+
+/* 노트 */
+.notes-pane {
+  flex: none;
+  height: 96px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+.notes-input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  resize: none;
+  padding: 8px 12px;
+  font: inherit;
+  outline: none;
+  background: transparent;
+}
+
+/* 작업 창 */
+.right-pane {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--ribbon-bg);
+}
+.right-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.right-pane-body {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 10px;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  padding: 3px;
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--hover);
+}
+
+/* 여러 슬라이드 / 읽기용 */
+.sorter {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 20px;
+  padding: 20px;
+  background: var(--workspace-bg);
+}
+.sorter-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border: 3px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.sorter-item.is-current {
+  border-color: var(--accent);
+}
+.sorter-num {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.reading-view {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: #1f1f23;
+  outline: none;
+}
+
+/* 상태 표시줄 */
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: var(--chrome-bg);
+  border-top: 1px solid var(--border);
+  flex: none;
+  user-select: none;
+}
+.sb-spacer {
+  flex: 1;
+}
+.sb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.sb-btn:hover {
+  background: var(--hover);
+}
+.sb-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.sb-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  margin: 0 4px;
+}
+.zoom-slider {
+  width: 110px;
+  accent-color: var(--accent);
+}
+.zoom-pct {
+  width: 38px;
+  text-align: right;
+}
+
+/* 슬라이드 쇼 */
+.slideshow {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: #000;
+  outline: none;
+  cursor: none;
+}
+.slideshow .thumb-frame {
+  box-shadow: none;
+}
+
+/* 백스테이지 (파일 탭) */
+.backstage {
+  position: fixed;
+  inset: 34px 0 0 0;
+  z-index: 1500;
+  background: var(--ribbon-bg);
+  display: flex;
+}
+.backstage-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.backstage-back {
+  align-self: flex-start;
+  margin: 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.placeholder {
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 8px;
+}
+
+.error-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #fff;
+  background: #b42318;
+}
+.error-bar .icon-btn {
+  color: #fff;
+}
+.error-bar .icon-btn:hover {
+  background: rgb(255 255 255 / 0.2);
+}
