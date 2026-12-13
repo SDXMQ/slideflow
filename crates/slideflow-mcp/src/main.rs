@@ -19,10 +19,11 @@ fn main() {
                 break;
             }
         };
+        let line = line.trim_start_matches('\u{feff}');
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(reply) = server.handle_line(&line)
+        if let Some(reply) = server.handle_line(line)
             && writeln!(stdout, "{reply}").and_then(|_| stdout.flush()).is_err()
         {
             break;
