@@ -944,11 +944,16 @@
         // 'letterbox' | 'fill'
         fit: root.getAttribute('data-fit') === 'fill' ? 'fill' : 'letterbox',
         // data-advance-after 자동 넘김과 전환 소리 (에디터 미리보기는 끌 수 있다)
-        autoAdvance: true,
+        autoAdvance: root.getAttribute('data-auto-advance') !== 'false',
         sound: true
       },
       options || {}
     );
+    var showKind = root.getAttribute('data-show-kind') || 'speaker';
+    if (showKind === 'kiosk') {
+      opts.loop = true;
+      opts.clickToAdvance = false;
+    }
 
     var self = this;
     var stage = root.querySelector(':scope > .sf-stage');
@@ -959,12 +964,31 @@
       toArray(root.querySelectorAll(':scope > .sf-slide')).forEach(function (s) { stage.appendChild(s); });
       root.insertBefore(stage, root.firstChild);
     }
-    // 숨긴 슬라이드(data-hidden="true")는 탐색 목록에서 뺀다 (DOM 에는 남고 보이지 않음)
-    var slides = toArray(stage.querySelectorAll(':scope > .sf-slide')).filter(function (s) {
-      return s.getAttribute('data-hidden') !== 'true';
+    var allSlides = toArray(stage.querySelectorAll(':scope > .sf-slide'));
+    var slideOrderAttr = root.getAttribute('data-slide-order');
+    var slides;
+    if (slideOrderAttr) {
+      var byId = {};
+      allSlides.forEach(function (s) {
+        var sid = s.getAttribute('data-slide-id');
+        if (sid) byId[sid] = s;
+      });
+      slides = slideOrderAttr
+        .split(',')
+        .map(function (id) { return byId[id.trim()]; })
+        .filter(Boolean);
+      if (!slides.length) slides = allSlides;
+    } else {
+      // 숨긴 슬라이드(data-hidden="true")는 탐색 목록에서 뺀다 (DOM 에는 남고 보이지 않음)
+      slides = allSlides.filter(function (s) {
+        return s.getAttribute('data-hidden') !== 'true';
+      });
+      if (!slides.length) slides = allSlides; // 모두 숨김이면 전부 보여 줌
+    }
+    var noAnim = root.getAttribute('data-no-anim') === 'true';
+    var slideAnims = slides.map(function (s) {
+      return noAnim ? { steps: [], bmTriggers: [] } : buildSlideAnim(s);
     });
-    if (!slides.length) slides = toArray(stage.querySelectorAll(':scope > .sf-slide')); // 모두 숨김이면 전부 보여 줌
-    var slideAnims = slides.map(buildSlideAnim);
     var steps = slideAnims.map(function (a) { return a.steps; });
     var bmTriggers = slideAnims.map(function (a) { return a.bmTriggers; });
     fitText(stage);
@@ -1189,7 +1213,14 @@
       });
     });
 
+    var hideMediaControls = root.getAttribute('data-media-controls') === 'false';
+    var noNarration = root.getAttribute('data-no-narration') === 'true';
     toArray(stage.querySelectorAll('video, audio')).forEach(function (m) {
+      if (hideMediaControls) m.removeAttribute('controls');
+      if (noNarration && m.tagName.toLowerCase() === 'audio') {
+        m.muted = true;
+        m.setAttribute('data-sf-muted', 'true');
+      }
       bindMediaEl(root, m);
     });
 
@@ -1492,11 +1523,17 @@
         if ((e.key === 'Enter' || e.key === ' ') && t && t !== root && t.closest && t.closest('a[href],button,summary,video,audio,iframe,[role="button"],[role="link"]')) return;
         switch (e.key) {
           case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter':
+            if (showKind === 'kiosk') return;
             self.next(); break;
           case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+            if (showKind === 'kiosk') return;
             self.prev(); break;
-          case 'Home': self.first(); break;
-          case 'End': self.last(); break;
+          case 'Home':
+            if (showKind === 'kiosk') return;
+            self.first(); break;
+          case 'End':
+            if (showKind === 'kiosk') return;
+            self.last(); break;
           case 'f': case 'F':
             if (global.document.fullscreenElement) global.document.exitFullscreen();
             else if (root.requestFullscreen) root.requestFullscreen();

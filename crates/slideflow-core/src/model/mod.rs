@@ -365,6 +365,35 @@ pub enum PlaceholderKind {
     Picture,
 }
 
+/// 사용자 지정 쇼: 덱 안의 슬라이드 일부를 원하는 순서대로 골라 발표한다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomShow {
+    pub id: Id,
+    pub name: String,
+    #[serde(default)]
+    pub slide_ids: Vec<Id>,
+}
+
+/// 슬라이드 쇼 진행 방식.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShowKind {
+    /// 발표자가 전체 화면으로 진행 (기본)
+    #[default]
+    Speaker,
+    /// 창 / 웹 형식으로 진행 (전체 화면 강제 안 함)
+    Window,
+    /// 대화형 자동 진행(키오스크): 클릭·키 넘김을 막고 처음부터 끝까지 반복
+    Kiosk,
+}
+
+impl ShowKind {
+    pub fn is_speaker(&self) -> bool {
+        *self == ShowKind::Speaker
+    }
+}
+
 /// 슬라이드 쇼 설정.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -384,6 +413,33 @@ pub struct ShowSettings {
     /// 레이저 포인터 색. 없으면 빨강.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laser_color: Option<Color>,
+    /// 쇼 진행 방식 (발표자 / 웹 창 / 키오스크).
+    #[serde(default, skip_serializing_if = "ShowKind::is_speaker")]
+    pub kind: ShowKind,
+    /// 표시할 시작 슬라이드 번호 (1부터 시작, None 이면 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_from: Option<u32>,
+    /// 표시할 끝 슬라이드 번호 (1부터 시작, None 이면 마지막).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_to: Option<u32>,
+    /// 활성화된 사용자 지정 쇼 id (설정 시 해당 쇼의 순서대로 재생).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_custom_show: Option<Id>,
+    /// 녹음 설명(오디오) 없이 실행.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_narration: bool,
+    /// 애니메이션 없이 실행.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_animation: bool,
+    /// 슬라이드 자동 넘김 시간(advance_after_ms) 사용 여부.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub use_timings: bool,
+    /// 미디어 요소에 재생 컨트롤 막대 표시 여부.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub show_media_controls: bool,
+    /// 사용자 지정 쇼 목록.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_shows: Vec<CustomShow>,
 }
 
 impl Default for ShowSettings {
@@ -394,7 +450,48 @@ impl Default for ShowSettings {
             tools: true,
             pen_color: None,
             laser_color: None,
+            kind: ShowKind::default(),
+            slide_from: None,
+            slide_to: None,
+            active_custom_show: None,
+            without_narration: false,
+            without_animation: false,
+            use_timings: true,
+            show_media_controls: true,
+            custom_shows: Vec::new(),
         }
+    }
+}
+
+impl ShowSettings {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.slide_from == Some(0) || self.slide_to == Some(0) {
+            return Err("슬라이드 범위는 1번 이상이어야 함".into());
+        }
+        if let (Some(from), Some(to)) = (self.slide_from, self.slide_to)
+            && to < from
+        {
+            return Err("끝 슬라이드 번호는 시작 번호 이상이어야 함".into());
+        }
+        if self.custom_shows.len() > 64 {
+            return Err("사용자 지정 쇼는 최대 64개까지 만들 수 있음".into());
+        }
+        let mut seen = std::collections::HashSet::new();
+        for cs in &self.custom_shows {
+            let id_ok =
+                !cs.id.is_empty() && cs.id.len() <= 64 && cs.id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+            if !id_ok {
+                return Err("사용자 지정 쇼 id 형식이 올바르지 않음".into());
+            }
+            if !seen.insert(cs.id.as_str()) {
+                return Err("중복된 사용자 지정 쇼 id 가 있음".into());
+            }
+            let name = cs.name.trim();
+            if name.is_empty() || name.chars().count() > 120 {
+                return Err("사용자 지정 쇼 이름은 1~120자여야 함".into());
+            }
+        }
+        Ok(())
     }
 }
 

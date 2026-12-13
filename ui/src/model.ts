@@ -84,6 +84,14 @@ export interface DocFont {
   fallback?: string[];
 }
 
+export interface CustomShow {
+  id: Id;
+  name: string;
+  slideIds: Id[];
+}
+
+export type ShowKind = "speaker" | "window" | "kiosk";
+
 export interface ShowSettings {
   /** 마지막 다음에 처음으로, Esc 까지 반복 */
   loopUntilEsc: boolean;
@@ -95,6 +103,24 @@ export interface ShowSettings {
   penColor?: Color;
   /** 레이저 포인터 색 (없으면 빨강) */
   laserColor?: Color;
+  /** 쇼 진행 형식 (발표자 / 창 / 키오스크) */
+  kind?: ShowKind;
+  /** 슬라이드 범위 시작 (1부터, 없으면 1) */
+  slideFrom?: number;
+  /** 슬라이드 범위 끝 (1부터, 없으면 마지막) */
+  slideTo?: number;
+  /** 활성 사용자 지정 쇼 id */
+  activeCustomShow?: Id;
+  /** 녹음 설명 없이 실행 */
+  withoutNarration?: boolean;
+  /** 애니메이션 없이 실행 */
+  withoutAnimation?: boolean;
+  /** 시간 사용(자동 넘김) */
+  useTimings?: boolean;
+  /** 미디어 컨트롤 막대 표시 */
+  showMediaControls?: boolean;
+  /** 사용자 지정 쇼 목록 */
+  customShows?: CustomShow[];
 }
 
 /** letterbox: 슬라이드 비율 그대로 검은 여백 / fill: 화면을 채우고 요소는 위치 기준대로 */

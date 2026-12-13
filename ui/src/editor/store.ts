@@ -50,8 +50,8 @@ export interface EditorState {
   showGrid: boolean;
   showGuides: boolean;
 
-  /** 슬라이드 쇼 실행 중이면 시작 슬라이드 인덱스 */
-  show: { startIndex: number } | null;
+  /** 슬라이드 쇼 실행 중이면 시작 슬라이드 정보 */
+  show: { startIndex: number; customShowId?: Id } | null;
 
   /** 내부 클립보드 (요소 복사/붙여넣기) */
   clipboard: Element[];
@@ -85,7 +85,7 @@ export interface EditorActions {
   setZoom: (z: number | "fit") => void;
   setEffectiveScale: (s: number) => void;
   toggle: (key: "showNotes" | "showRuler" | "showGrid" | "showGuides") => void;
-  startShow: (from: "start" | "current") => void;
+  startShow: (from: "start" | "current", customShowId?: Id) => void;
   endShow: () => void;
   setClipboard: (els: Element[]) => void;
   setError: (msg: string | null) => void;
@@ -220,12 +220,12 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setZoom: (zoom) => set({ zoom }),
   setEffectiveScale: (effectiveScale) => set({ effectiveScale }),
   toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<EditorState>),
-  startShow: (from) => {
+  startShow: (from, customShowId) => {
     // 편집 중인 글이 쇼에 빠지지 않게 먼저 커밋한다 (쇼는 그 사이 바로 열고, 커밋되면 다시 그린다)
     void flushPendingEdits();
     const { doc, currentSlideId } = get();
     const idx = from === "current" ? Math.max(0, doc?.slides.findIndex((s) => s.id === currentSlideId) ?? 0) : 0;
-    set({ show: { startIndex: idx } });
+    set({ show: { startIndex: idx, customShowId } });
   },
   endShow: () => set({ show: null }),
   setClipboard: (clipboard) => set({ clipboard }),

@@ -292,9 +292,10 @@ pub(super) fn render_element_in(
                     } else {
                         "width:100%;height:100%;display:block"
                     };
+                    let controls = if doc.show.show_media_controls { " controls" } else { "" };
                     let _ = write!(
                         out,
-                        "<{tag} data-asset-id=\"{}\" src=\"{}\" controls playsinline preload=\"metadata\" data-noadvance",
+                        "<{tag} data-asset-id=\"{}\" src=\"{}\"{controls} playsinline preload=\"metadata\" data-noadvance",
                         esc_attr(&asset.id),
                         esc_attr(&url),
                     );

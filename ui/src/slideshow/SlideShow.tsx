@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AArrowDown, AArrowUp, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Pause, Play, RotateCcw, X } from "lucide-react";
+import { AArrowDown, AArrowUp, Captions, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Pause, Play, RotateCcw, X } from "lucide-react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { editor, useEditor } from "../editor/store.ts";
 import { strokeElement } from "../ink/geometry.ts";
 import { api, hasBackend } from "../ipc.ts";
-import type { Command, Presentation } from "../model.ts";
+import type { Command, Id, Presentation } from "../model.ts";
 import { SlideThumb } from "../shell/SlideThumb.tsx";
 import { openAudience, type AudienceLink, type AudienceMsg } from "./audience.ts";
+import { LiveCaptions } from "./LiveCaptions.tsx";
 import { usePreview, type PreviewRequest } from "./preview.ts";
 import { SlideFlow, stepLength, type Deck, type ToolEvent, type ToolInk } from "./runtime.ts";
+import { resolveShowSlides } from "./showConfig.ts";
 import { NOTES_MAX, NOTES_MIN, useShowPrefs } from "./showPrefs.ts";
 import { RehearsalBar, useRehearse } from "./Rehearsal.tsx";
 
@@ -24,20 +26,17 @@ export function SlideShow() {
   const show = useEditor((s) => s.show);
   const doc = useEditor((s) => s.doc);
   if (!show || !doc) return <PreviewOverlay />;
-  return <ShowView key={show.startIndex} doc={doc} startIndex={show.startIndex} />;
+  return <ShowView key={`${show.startIndex}:${show.customShowId ?? ""}`} doc={doc} startIndex={show.startIndex} customShowId={show.customShowId} />;
 }
 
-/** 쇼에서 탐색하는 슬라이드 (런타임과 같은 규칙: 숨긴 슬라이드 제외, 모두 숨김이면 전부) */
-function visibleSlides(doc: Presentation) {
-  const v = doc.slides.filter((s) => !s.hidden);
-  return v.length ? v : doc.slides;
-}
-
-function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }) {
+function ShowView({ doc, startIndex, customShowId }: { doc: Presentation; startIndex: number; customShowId?: Id }) {
   const runtimeCss = useEditor((s) => s.runtimeCss);
   const html = useEditor((s) => s.slideHtml);
   const presenterPref = useShowPrefs((s) => s.presenter);
   const notesSize = useShowPrefs((s) => s.notesSize);
+  const captions = useShowPrefs((s) => s.captions);
+  const captionLang = useShowPrefs((s) => s.captionLang);
+  const captionPos = useShowPrefs((s) => s.captionPos);
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<Deck | null>(null);
@@ -48,10 +47,12 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
   /** 두 번째 모니터에 청중 창이 떠 있음 (이 창은 발표자 보기) */
   const [second, setSecond] = useState(false);
   const [idle, setIdle] = useState(false);
+  const isKiosk = doc.show.kind === "kiosk";
+  const isWindow = doc.show.kind === "window";
   const presenter = presenterPref || second;
   const rehearsing = useRehearse((s) => s.active);
 
-  const slides = visibleSlides(doc);
+  const slides = resolveShowSlides(doc, customShowId);
   const { width, height } = doc.meta.size;
 
   const endedRef = useRef(ended);
@@ -73,15 +74,19 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
       if (deck?.tools?.handleKey(e)) return true;
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
       const k = e.key;
+      if (k === "Escape" || k === "F5") {
+        editor().endShow();
+        return true;
+      }
+      if (isKiosk) return false;
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter", "n", "N"].includes(k)) next();
       else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p", "P"].includes(k)) prev();
       else if (k === "Home") deck?.first();
       else if (k === "End") deck?.last();
-      else if (k === "Escape" || k === "F5") editor().endShow();
       else return false;
       return true;
     },
-    [next, prev],
+    [isKiosk, next, prev],
   );
   const handleKeyRef = useRef(handleKey);
   handleKeyRef.current = handleKey;
@@ -112,13 +117,19 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
         root.addEventListener("sf:step", () => syncNow(false));
         root.addEventListener("sf:tool", (e) => send({ type: "tool", ev: (e as CustomEvent<ToolEvent>).detail }));
         root.addEventListener("sf:end", () => setEnded(true));
+        if (customShowId) {
+          root.setAttribute("data-slide-order", slides.map((s) => s.id).join(","));
+        }
         // 이 창은 에디터 안이라 발표자 보기 창(S) 대신 앱의 발표자 보기를 쓴다
-        const deck = SlideFlow.init(root, { keyboard: false, hash: false, autoAdvance: !useRehearse.getState().active, tools: { speakerView: false } });
+        const deck = SlideFlow.init(root, {
+          keyboard: false,
+          hash: false,
+          autoAdvance: !useRehearse.getState().active && doc.show.useTimings !== false,
+          tools: { speakerView: false },
+        });
         deckRef.current = deck;
-        // 시작 슬라이드: 숨긴 슬라이드면 그 뒤의 첫 보이는 슬라이드
-        const vis = visibleSlides(doc);
-        const wanted = doc.slides.slice(startIndex).find((s) => vis.includes(s)) ?? vis[vis.length - 1];
-        const i = Math.max(0, vis.indexOf(wanted));
+        const wanted = customShowId ? slides[0] : (doc.slides.slice(startIndex).find((s) => slides.includes(s)) ?? slides[slides.length - 1]);
+        const i = Math.max(0, slides.indexOf(wanted));
         deck.goTo(i, { instant: true, force: true });
         deck.goTo(i, { force: true }); // 자동 재생 단계를 처음부터
 
@@ -163,10 +174,11 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
 
   useEffect(() => linkRef.current?.send({ type: "end", on: ended }), [ended]);
 
-  // 전체 화면
+  // 전체 화면 (웹 창 형식이 아닐 때만)
   useLayoutEffect(() => {
     const el = rootRef.current;
     el?.focus();
+    if (isWindow) return;
     el?.requestFullscreen?.().catch(() => {});
     const onFs = () => !document.fullscreenElement && editor().endShow();
     // requestFullscreen 이 끝난 뒤부터 감시 (진입 전 이벤트 무시)
@@ -176,7 +188,7 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
       document.removeEventListener("fullscreenchange", onFs);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
-  }, []);
+  }, [isWindow]);
 
   // 마우스를 3초 움직이지 않으면 포인터를 숨긴다 (도구를 쓰는 중이면 그대로)
   useEffect(() => {
@@ -229,7 +241,7 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
       onKeyDown={onKey}
       onContextMenu={(e) => {
         e.preventDefault();
-        prev();
+        if (!isKiosk) prev();
       }}
     >
       {presenter ? (
@@ -270,6 +282,9 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
               <button type="button" onClick={next} title="다음">
                 <ChevronRight size={18} />
               </button>
+              <button type="button" onClick={() => useShowPrefs.getState().setCaptions(!captions)} title="실시간 자막 켜기/끄기">
+                <Captions size={18} />
+              </button>
               <button type="button" onClick={() => deckRef.current?.tools?.openOverview()} title="모든 슬라이드 보기 (G)">
                 <LayoutGrid size={18} />
               </button>
@@ -287,6 +302,7 @@ function ShowView({ doc, startIndex }: { doc: Presentation; startIndex: number }
       ) : (
         stage
       )}
+      <LiveCaptions active={captions} lang={captionLang} pos={captionPos} onClose={() => useShowPrefs.getState().setCaptions(false)} />
     </div>
   );
 }

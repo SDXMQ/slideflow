@@ -51,6 +51,18 @@
     </section>
   </div>
 </div>
+<div class="host">
+  <div id="deck3" class="sf-deck sf-embedded" data-width="1920" data-height="1080" data-manual data-hash="false"
+       data-show-kind="kiosk" data-no-anim="true" data-media-controls="false" data-no-narration="true" data-slide-order="k3,k1">
+    <section class="sf-slide" data-slide-id="k1">
+      <div class="sf-el sf-audio"><audio id="k1-aud" controls></audio></div>
+    </section>
+    <section class="sf-slide" data-slide-id="k2"></section>
+    <section class="sf-slide" data-slide-id="k3">
+      <div class="sf-el" id="k3-anim" data-anim="fade-in"></div>
+    </section>
+  </div>
+</div>
 <pre id="out"></pre>
 <script src="../slideflow-runtime.js"></script>
 <script>
@@ -207,6 +219,26 @@
     eq(SlideFlow.transitionKeyframes('reveal', 'from-left', false).fromOnTop, true, 'reveal: 이전 슬라이드가 위');
     eq(SlideFlow.transitionKeyframes('cover', 'from-bottom', false).inKf[0].transform, 'translate(0%,100%)', 'cover from-bottom');
     d2.destroy();
+
+    // ── Wave 3B: 키오스크·애니메이션 끄기·미디어 컨트롤·사용자 지정 순서
+    var d3root = $('deck3');
+    var d3 = SlideFlow.init(d3root, { sound: false });
+    eq(d3.state().total, 2, 'data-slide-order: 지정한 2장만 포함');
+    eq(d3.state().slideId, 'k3', 'data-slide-order: 첫 슬라이드는 k3');
+    eq(d3.state().steps, 0, 'data-no-anim: 클릭 애니메이션 단계 0');
+    ok(!$('k3-anim').classList.contains('sf-pending'), 'data-no-anim: 대기 숨김 없이 즉시 표시');
+    ok(!$('k1-aud').hasAttribute('controls'), 'data-media-controls=false: controls 속성 제거');
+    ok($('k1-aud').muted === true, 'data-no-narration=true: 오디오 음소거');
+    d3root.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    eq(d3.state().slideId, 'k3', '키오스크: 클릭으로 다음 이동 무시');
+    d3root.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    eq(d3.state().slideId, 'k3', '키오스크: 화살표 키 넘김 무시');
+    d3.next();
+    eq(d3.state().slideId, 'k1', 'data-slide-order: 두 번째는 k1');
+    d3.next();
+    eq(d3.state().slideId, 'k3', '키오스크: 마지막 다음 자동으로 처음(k3) 반복');
+    d3.destroy();
   } catch (e) {
     results.push('FAIL 예외: ' + e.message + '\n' + e.stack);
   }

@@ -1660,3 +1660,84 @@ fn animation_emphasis_sound_and_reverse_order_roundtrip() {
         assert!(html.contains(needle), "{needle} 없음: {html}");
     }
 }
+
+#[test]
+fn show_settings_custom_shows_kiosk_range_and_export() {
+    let mut doc = sample::demo();
+    let s1 = doc.slides[0].id.clone();
+    let s2 = doc.slides[1].id.clone();
+    let mut store = MemoryAssets::default();
+    let asset = slideflow_core::assets::register_asset(&mut doc, &mut store, AssetKind::Audio, "audio/mpeg", vec![1, 2, 3], None);
+    let mut aud = text_el("");
+    aud.id = "aud1".into();
+    aud.content = Content::Audio {
+        asset_id: asset.id.clone(),
+        media: MediaOptions::default(),
+    };
+    Command::InsertElement {
+        slide_id: s1.clone(),
+        index: None,
+        element: aud,
+    }
+    .apply(&mut doc)
+    .unwrap();
+
+    // 잘못된 범위와 중복 쇼 id 거부
+    let bad_range = ShowSettings {
+        slide_from: Some(3),
+        slide_to: Some(1),
+        ..Default::default()
+    };
+    assert!(bad_range.validate().is_err());
+    let dup_show = ShowSettings {
+        custom_shows: vec![
+            CustomShow {
+                id: "cs1".into(),
+                name: "요약".into(),
+                slide_ids: vec![s1.clone()],
+            },
+            CustomShow {
+                id: "cs1".into(),
+                name: "중복".into(),
+                slide_ids: vec![s2.clone()],
+            },
+        ],
+        ..Default::default()
+    };
+    assert!(dup_show.validate().is_err());
+
+    let mut ed = Editor::new(doc);
+    let show = ShowSettings {
+        kind: ShowKind::Kiosk,
+        loop_until_esc: true,
+        without_animation: true,
+        without_narration: true,
+        use_timings: false,
+        show_media_controls: false,
+        active_custom_show: Some("cs1".into()),
+        custom_shows: vec![CustomShow {
+            id: "cs1".into(),
+            name: "발췌".into(),
+            slide_ids: vec![s2.clone(), s1.clone()],
+        }],
+        ..Default::default()
+    };
+    ed.apply(Command::SetShowSettings { show: show.clone() }).unwrap();
+    let html_out = html::render_deck_markup(ed.doc(), &DataUriResolver(&store));
+    for needle in [
+        "data-show-kind=\"kiosk\"",
+        "data-no-anim=\"true\"",
+        "data-no-narration=\"true\"",
+        "data-auto-advance=\"false\"",
+        "data-media-controls=\"false\"",
+        &format!("data-slide-order=\"{s2},{s1}\""),
+    ] {
+        assert!(html_out.contains(needle), "{needle} 없음: {html_out}");
+    }
+    assert!(!html_out.contains(&format!("<audio data-asset-id=\"{}\" controls", asset.id)));
+
+    ed.undo();
+    assert_eq!(ed.doc().show, ShowSettings::default());
+    ed.redo();
+    assert_eq!(ed.doc().show, show);
+}

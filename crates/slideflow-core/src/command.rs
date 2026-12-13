@@ -615,6 +615,7 @@ impl Command {
                 SetSlideHidden { slide_id, hidden: old }
             }
             SetShowSettings { show } => {
+                show.validate().map_err(Error::Invalid)?;
                 let old = std::mem::replace(&mut doc.show, show);
                 SetShowSettings { show: old }
             }

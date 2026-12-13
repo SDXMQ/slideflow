@@ -179,6 +179,50 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
     if !doc.show.tools {
         out.push_str(" data-tools=\"false\"");
     }
+    match doc.show.kind {
+        ShowKind::Speaker => {}
+        ShowKind::Window => out.push_str(" data-show-kind=\"window\""),
+        ShowKind::Kiosk => out.push_str(" data-show-kind=\"kiosk\""),
+    }
+    if doc.show.without_animation {
+        out.push_str(" data-no-anim=\"true\"");
+    }
+    if doc.show.without_narration {
+        out.push_str(" data-no-narration=\"true\"");
+    }
+    if !doc.show.use_timings {
+        out.push_str(" data-auto-advance=\"false\"");
+    }
+    if !doc.show.show_media_controls {
+        out.push_str(" data-media-controls=\"false\"");
+    }
+    let slide_order: Option<Vec<&str>> = if let Some(cid) = doc.show.active_custom_show.as_deref() {
+        doc.show.custom_shows.iter().find(|cs| cs.id == cid).map(|cs| {
+            cs.slide_ids
+                .iter()
+                .filter(|id| doc.slides.iter().any(|s| s.id == **id))
+                .map(String::as_str)
+                .collect()
+        })
+    } else if doc.show.slide_from.is_some() || doc.show.slide_to.is_some() {
+        let total = doc.slides.len();
+        if total > 0 {
+            let from = doc.show.slide_from.unwrap_or(1).max(1) as usize;
+            let to = doc.show.slide_to.unwrap_or(total as u32).max(1) as usize;
+            if from <= to && from <= total {
+                Some(doc.slides[(from - 1)..to.min(total)].iter().map(|s| s.id.as_str()).collect())
+            } else {
+                Some(Vec::new())
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(ids) = slide_order.filter(|v| !v.is_empty()) {
+        let _ = write!(out, " data-slide-order=\"{}\"", esc_attr(&ids.join(",")));
+    }
     if let Some(bps) = crate::responsive::data_attr(doc) {
         let _ = write!(out, " data-breakpoints=\"{}\"", esc_attr(&bps));
     }
