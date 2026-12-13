@@ -44,7 +44,10 @@
       <div class="sf-el" id="m2" data-anim="zoom-in" data-anim-trigger="with-previous" data-anim-duration="100" data-anim-order="1"></div>
     </section>
     <section class="sf-slide" data-slide-id="t2" data-hidden="true"></section>
-    <section class="sf-slide" data-slide-id="t3" data-transition="wipe" data-transition-direction="from-top" data-advance-click="false"></section>
+    <section class="sf-slide" data-slide-id="t3" data-transition="wipe" data-transition-direction="from-top" data-advance-click="false">
+      <div class="sf-el" id="t3-bm" data-anims='[{"preset":"pulse","trigger":"on-click","delay":0,"duration":100,"easing":"ease-out","order":0,"bm":{"m":"t3-aud","b":"bm1"}}]'></div>
+      <div class="sf-el" id="t3-aud-wrap" data-el-id="t3-aud"><audio id="t3-aud" data-sf-across="true" data-sf-hide-idle="true" data-sf-bookmarks='[{"id":"bm1","t":2000}]'></audio></div>
+    </section>
   </div>
 </div>
 <pre id="out"></pre>
@@ -171,6 +174,15 @@
     d2.next(); d2.next();                             // 단계 2 (spin)
     d2.next();                                        // 다음 슬라이드 (숨긴 t2 건너뜀)
     eq(d2.state().slideId, 't3', '숨긴 슬라이드 건너뛰고 t3');
+    eq(SlideFlow.buildSteps(d2root.querySelector('[data-slide-id="t3"]')).length, 0, '책갈피 트리거는 일반 클릭 단계에서 제외');
+    ok($('t3-aud').classList.contains('sf-media-idle'), '대기 중 숨김: 일시정지 오디오에 sf-media-idle');
+    d2root.dispatchEvent(new CustomEvent('sf:mediabookmark', { detail: { mediaId: 't3-aud', bookmarkId: 'bm1', timeMs: 2000 }, bubbles: true }));
+    var bmAnims = $('t3-bm').getAnimations();
+    ok(bmAnims.length > 0, 'sf:mediabookmark 수신 시 책갈피 애니메이션 실행');
+    bmAnims.forEach(function (a) { a.finish(); });
+    near(SlideFlow.mediaGain(250, 0, 5000, 500, 500), 0.5, 'mediaGain: 페이드 인 50%');
+    near(SlideFlow.mediaGain(2500, 0, 5000, 500, 500), 1, 'mediaGain: 본구간 100%');
+    near(SlideFlow.mediaGain(4750, 0, 5000, 500, 500), 0.5, 'mediaGain: 페이드 아웃 50%');
     d2.next();
     eq(d2.state().index, 0, 'data-loop: 마지막 다음은 처음');
     var ended = false;

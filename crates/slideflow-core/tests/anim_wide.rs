@@ -64,6 +64,7 @@ fn anim(preset: AnimPreset) -> Animation {
         color: None,
         amount: None,
         sequence: Default::default(),
+        bookmark_trigger: None,
     }
 }
 

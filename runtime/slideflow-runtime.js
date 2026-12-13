@@ -348,7 +348,8 @@
           if (!a || typeof a !== 'object') return;
           var base = {
             el: el, host: el, i: i, j: j, k: 0, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
-            delay: a.delay, duration: a.duration, easing: a.easing, to: a.to, color: a.color, amount: a.amount
+            delay: a.delay, duration: a.duration, easing: a.easing, to: a.to, color: a.color, amount: a.amount,
+            bm: a.bm && typeof a.bm === 'object' ? a.bm : null
           };
           var paras = a.seq === 'paragraph' ? paragraphs(el) : [];
           if (!paras.length) return entries.push(base);
@@ -398,8 +399,9 @@
     return t;
   }
 
-  function buildSteps(slide) {
+  function buildSlideAnim(slide) {
     var steps = [];
+    var bmTriggers = [];
     var cur = null;
     var prevStart = 0;
     var prevEnd = 0;
@@ -415,6 +417,21 @@
         warn('알 수 없는 애니메이션 프리셋: ' + name, el);
         return;
       }
+      var duration = num(en.duration, def.duration);
+      var delay = num(en.delay, 0);
+      var iterations = num((en.host || el).getAttribute('data-anim-iterations'), 1);
+      if (en.bm && en.bm.m && en.bm.b) {
+        bmTriggers.push({
+          el: el,
+          def: def,
+          start: delay,
+          duration: duration,
+          iterations: iterations,
+          easing: en.easing || def.easing,
+          bm: en.bm
+        });
+        return;
+      }
       var trigger = en.trigger || 'on-click';
       if (trigger === 'on-click' || !cur) {
         cur = { items: [], auto: trigger !== 'on-click' };
@@ -422,9 +439,6 @@
         prevStart = 0;
         prevEnd = 0;
       }
-      var duration = num(en.duration, def.duration);
-      var delay = num(en.delay, 0);
-      var iterations = num((en.host || el).getAttribute('data-anim-iterations'), 1);
       var base = trigger === 'after-previous' ? prevEnd : trigger === 'with-previous' ? prevStart : 0;
       var start = base + delay;
       cur.items.push({
@@ -438,7 +452,11 @@
       prevStart = start;
       prevEnd = start + duration * (iterations === Infinity ? 1 : iterations);
     });
-    return steps;
+    return { steps: steps, bmTriggers: bmTriggers };
+  }
+
+  function buildSteps(slide) {
+    return buildSlideAnim(slide).steps;
   }
 
   /* 요소 자체 회전(도). 단일 HTML 은 style 속성에, zip 내보내기는 css/style.css 에 있다. */
@@ -840,7 +858,9 @@
       return s.getAttribute('data-hidden') !== 'true';
     });
     if (!slides.length) slides = toArray(stage.querySelectorAll(':scope > .sf-slide')); // 모두 숨김이면 전부 보여 줌
-    var steps = slides.map(buildSteps);
+    var slideAnims = slides.map(buildSlideAnim);
+    var steps = slideAnims.map(function (a) { return a.steps; });
+    var bmTriggers = slideAnims.map(function (a) { return a.bmTriggers; });
     fitText(stage);
     if (global.document.fonts && global.document.fonts.ready) global.document.fonts.ready.then(function () { fitText(stage); });
     var index = -1;
@@ -951,18 +971,20 @@
     /* ── 요소 상태 ── */
     function resetSlide(i) {
       var seen = [];
+      var resetItem = function (it) {
+        // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
+        if (seen.indexOf(it.el) >= 0) return;
+        seen.push(it.el);
+        // 런타임이 만든 애니메이션만 취소한다 (효과 모듈·CSS 상시 모션은 그대로).
+        // 색·밑줄 강조는 안쪽 글자·SVG 에도 걸리므로 하위 트리까지 본다.
+        animsOf(it.el).forEach(function (a) { if (a.sfRuntime) a.cancel(); });
+        it.el.classList.remove('sf-gone');
+        it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
+      };
       steps[i].forEach(function (step) {
-        step.items.forEach(function (it) {
-          // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
-          if (seen.indexOf(it.el) >= 0) return;
-          seen.push(it.el);
-          // 런타임이 만든 애니메이션만 취소한다 (효과 모듈·CSS 상시 모션은 그대로).
-          // 색·밑줄 강조는 안쪽 글자·SVG 에도 걸리므로 하위 트리까지 본다.
-          animsOf(it.el).forEach(function (a) { if (a.sfRuntime) a.cancel(); });
-          it.el.classList.remove('sf-gone');
-          it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
-        });
+        step.items.forEach(resetItem);
       });
+      bmTriggers[i].forEach(resetItem);
     }
 
     function animsOf(el) {
@@ -1002,40 +1024,58 @@
       }, Math.max(0, wait) + num(after, 0));
     }
 
+    function playAnimItem(it, motion) {
+      var el = it.el;
+      el.classList.remove('sf-pending', 'sf-gone');
+      var timing = {
+        duration: motion ? it.duration : 0,
+        delay: motion ? it.start : 0,
+        iterations: motion ? it.iterations : 1,
+        easing: it.easing,
+        // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감 (색·투명·밑줄은 끝 상태 유지)
+        fill: it.def.kind === 'emphasis' ? (it.def.hold ? 'forwards' : 'none') : 'both'
+      };
+      var anim = el.animate(it.def.keyframes, timing);
+      anim.sfRuntime = true;
+      if (it.def.parts) {
+        it.def.parts().forEach(function (pt) {
+          var pa = pt.el.animate(pt.keyframes, timing);
+          pa.sfRuntime = true;
+          if (!motion) finishNow(pa);
+          else running.push(pa);
+        });
+      }
+      if (it.def.kind === 'exit') {
+        anim.sfExitEl = el;
+        // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 무시
+        anim.addEventListener('finish', function () {
+          if (el.getAnimations().indexOf(anim) >= 0) el.classList.add('sf-gone');
+        });
+      }
+      if (!motion) finishNow(anim);
+      else running.push(anim);
+    }
+
     function playStep(step, instant) {
       var motion = !instant && !reducedMotion();
       step.items.forEach(function (it) {
-        var el = it.el;
-        el.classList.remove('sf-pending', 'sf-gone');
-        var timing = {
-          duration: motion ? it.duration : 0,
-          delay: motion ? it.start : 0,
-          iterations: motion ? it.iterations : 1,
-          easing: it.easing,
-          // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감 (색·투명·밑줄은 끝 상태 유지)
-          fill: it.def.kind === 'emphasis' ? (it.def.hold ? 'forwards' : 'none') : 'both'
-        };
-        var anim = el.animate(it.def.keyframes, timing);
-        anim.sfRuntime = true;
-        if (it.def.parts) {
-          it.def.parts().forEach(function (pt) {
-            var pa = pt.el.animate(pt.keyframes, timing);
-            pa.sfRuntime = true;
-            if (!motion) finishNow(pa);
-            else running.push(pa);
-          });
-        }
-        if (it.def.kind === 'exit') {
-          anim.sfExitEl = el;
-          // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 무시
-          anim.addEventListener('finish', function () {
-            if (el.getAnimations().indexOf(anim) >= 0) el.classList.add('sf-gone');
-          });
-        }
-        if (!motion) finishNow(anim);
-        else running.push(anim);
+        playAnimItem(it, motion);
       });
     }
+
+    listen(root, 'sf:mediabookmark', function (e) {
+      if (index < 0 || !e.detail) return;
+      var motion = !reducedMotion();
+      bmTriggers[index].forEach(function (it) {
+        if (it.bm && it.bm.m === e.detail.mediaId && it.bm.b === e.detail.bookmarkId) {
+          playAnimItem(it, motion);
+        }
+      });
+    });
+
+    toArray(stage.querySelectorAll('video, audio')).forEach(function (m) {
+      bindMediaEl(root, m);
+    });
 
     function isRunning() {
       return running.some(function (a) { return a.playState === 'running'; });
@@ -1521,24 +1561,119 @@
     playSound: playSound,
     /** 넘치는 텍스트(data-autofit="shrink")를 상자에 맞게 줄인다 */
     fitText: fitText,
+    mediaGain: mediaGain,
     presets: { entrances: ENTRANCES, emphases: EMPHASES }
   };
   global.SlideFlow = api;
 
-  /* ── 삽입 탭: 미디어 재생 / 자동 날짜 ───────────────────────────
-   * 슬라이드가 바뀌면 다른 슬라이드의 비디오·오디오를 멈추고,
-   * 현재 슬라이드의 data-sf-autoplay 미디어를 처음부터 재생한다. */
+  /* ── 삽입 탭: 미디어 재생·타임라인·책갈피 / 자동 날짜 ─────────────── */
+  function mediaGain(tMs, startMs, endMs, fadeInMs, fadeOutMs) {
+    var gain = 1;
+    if (fadeInMs > 0) gain = Math.min(gain, Math.max(0, (tMs - startMs) / fadeInMs));
+    if (fadeOutMs > 0 && endMs > startMs) gain = Math.min(gain, Math.max(0, (endMs - tMs) / fadeOutMs));
+    return Math.max(0, Math.min(1, gain));
+  }
+
+  function bindMediaEl(root, m) {
+    var hideIdle = m.getAttribute('data-sf-hide-idle') === 'true';
+    var updateHide = function () {
+      if (hideIdle) m.classList.toggle('sf-media-idle', m.paused || m.ended);
+    };
+    updateHide();
+    if (m._sfBound) return;
+    m._sfBound = true;
+
+    var trimStart = num(m.getAttribute('data-sf-trim-start'), 0) / 1000;
+    var rawEnd = m.getAttribute('data-sf-trim-end');
+    var trimEnd = rawEnd !== null && rawEnd !== '' ? num(rawEnd, 0) / 1000 : NaN;
+    var fadeInMs = num(m.getAttribute('data-sf-fade-in'), 0);
+    var fadeOutMs = num(m.getAttribute('data-sf-fade-out'), 0);
+    var baseVol = Math.max(0, Math.min(1, num(m.getAttribute('data-sf-volume'), 1)));
+    var rewind = m.getAttribute('data-sf-rewind') === 'true';
+    var bookmarks = [];
+    try {
+      var rawBm = m.getAttribute('data-sf-bookmarks');
+      if (rawBm) bookmarks = JSON.parse(rawBm) || [];
+    } catch (err) {
+      bookmarks = [];
+    }
+    m._sfFiredBm = {};
+
+    var applyVol = function () {
+      var tMs = (m.currentTime || 0) * 1000;
+      var endMs = isFinite(trimEnd) && trimEnd > 0 ? trimEnd * 1000 : (isFinite(m.duration) ? m.duration * 1000 : 0);
+      m.volume = Math.max(0, Math.min(1, baseVol * mediaGain(tMs, trimStart * 1000, endMs, fadeInMs, fadeOutMs)));
+    };
+    var seekStart = function () {
+      if (trimStart > 0 && (m.currentTime || 0) < trimStart) {
+        try { m.currentTime = trimStart; } catch (err) {}
+      }
+    };
+    m.addEventListener('loadedmetadata', function () {
+      seekStart();
+      applyVol();
+    });
+    m.addEventListener('play', function () {
+      m._sfFiredBm = {};
+      seekStart();
+      applyVol();
+      updateHide();
+    });
+    m.addEventListener('pause', updateHide);
+    m.addEventListener('ended', function () {
+      if (rewind) {
+        try { m.currentTime = trimStart; } catch (err) {}
+      }
+      m._sfFiredBm = {};
+      updateHide();
+    });
+    m.addEventListener('timeupdate', function () {
+      applyVol();
+      var nowMs = (m.currentTime || 0) * 1000;
+      var hostEl = m.closest('.sf-el');
+      var mediaId = hostEl ? hostEl.getAttribute('data-el-id') : '';
+      bookmarks.forEach(function (bm) {
+        if (!bm || !bm.id || m._sfFiredBm[bm.id] || nowMs < num(bm.t, 0)) return;
+        m._sfFiredBm[bm.id] = true;
+        if (typeof CustomEvent === 'function') {
+          (hostEl || root).dispatchEvent(
+            new CustomEvent('sf:mediabookmark', {
+              detail: { mediaId: mediaId, bookmarkId: bm.id, timeMs: bm.t },
+              bubbles: true
+            })
+          );
+        }
+      });
+      if (isFinite(trimEnd) && trimEnd > 0 && m.currentTime >= trimEnd) {
+        if (m.loop) {
+          m._sfFiredBm = {};
+          try { m.currentTime = trimStart; } catch (err) {}
+          var p = m.play();
+          if (p && p.catch) p.catch(function () {});
+        } else {
+          m.pause();
+          if (rewind) {
+            try { m.currentTime = trimStart; } catch (err) {}
+          }
+        }
+      }
+    });
+  }
+
   function syncMedia(e) {
     var root = e.target;
     if (!root || !root.querySelectorAll || !e.detail) return;
-    // detail.index 는 숨긴 슬라이드를 뺀 번호라 전체 목록과 다르다. 현재 표시(sf-current)로 찾는다.
+    // detail.index 는 숨긴 슬라이드를 뺀 번호라 전체 목록과 다르다. 현재 표시(sf-cur
+    // rent)로 찾는다.
     toArray(root.querySelectorAll('.sf-slide')).forEach(function (slide) {
       var current = slide.classList.contains('sf-current');
       toArray(slide.querySelectorAll('video, audio')).forEach(function (m) {
+        bindMediaEl(root, m);
         if (!current) {
-          if (!m.paused) m.pause();
+          if (m.getAttribute('data-sf-across') !== 'true' && !m.paused) m.pause();
         } else if (m.hasAttribute('data-sf-autoplay') && m.paused) {
-          try { m.currentTime = 0; } catch (err) { /* 메타데이터 전 */ }
+          var trimStart = num(m.getAttribute('data-sf-trim-start'), 0) / 1000;
+          try { m.currentTime = trimStart; } catch (err) { /* 메타데이터 전 */ }
           var p = m.play();
           if (p && p.catch) p.catch(function () { /* 자동 재생 차단 */ });
         }

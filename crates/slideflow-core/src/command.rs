@@ -954,6 +954,7 @@ pub(crate) fn validate_content(content: &Content) -> Result<()> {
         Content::Model3d(m) => m.validate().map_err(Error::Invalid),
         Content::Frame(f) => f.validate().map_err(Error::Invalid),
         Content::Zoom(z) => z.validate().map_err(Error::Invalid),
+        Content::Video { media, .. } | Content::Audio { media, .. } => media.validate().map_err(Error::Invalid),
         _ => Ok(()),
     }
 }
@@ -990,6 +991,11 @@ fn assign_element_ids(doc: &mut Presentation, slide: &mut Slide) {
         for el in &mut slide.elements {
             for it in &mut el.interactions {
                 it.action.targets_mut().into_iter().for_each(map);
+            }
+            for a in &mut el.animations {
+                if let Some(bt) = &mut a.bookmark_trigger {
+                    map(&mut bt.media_id);
+                }
             }
             if let Content::Frame(fc) = &mut el.content {
                 fc.children.iter_mut().for_each(map);

@@ -439,3 +439,9 @@
 .sf-fill-img ~ * {
   position: relative;
 }
+/* 재생하지 않는 동안 숨기기 (발표 런타임) */
+.sf-deck .sf-media-idle {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}

@@ -559,6 +559,7 @@ fn anim_of(preset: AnimPreset, trigger: AnimTrigger, order: u32) -> Animation {
         color: None,
         amount: None,
         sequence: Default::default(),
+        bookmark_trigger: None,
     }
 }
 
@@ -1504,4 +1505,98 @@ fn text_direction_columns_and_convert_content() {
         })
         .is_err()
     );
+}
+
+#[test]
+fn media_timeline_options_validate_export_and_clone_remap() {
+    let mut doc = Presentation::new("미디어");
+    let mut store = MemoryAssets::default();
+    let asset = slideflow_core::assets::register_asset(&mut doc, &mut store, AssetKind::Audio, "audio/mpeg", vec![1, 2, 3], None);
+    let sid = doc.slides[0].id.clone();
+
+    let media = MediaOptions {
+        autoplay: false,
+        looping: true,
+        start: Some(MediaStart::Auto),
+        trim_start_ms: Some(1500),
+        trim_end_ms: Some(9000),
+        fade_in_ms: Some(800),
+        fade_out_ms: Some(1200),
+        volume: Some(0.65),
+        muted: false,
+        play_across_slides: true,
+        hide_while_not_playing: true,
+        rewind_after_play: true,
+        bookmarks: vec![MediaBookmark {
+            id: "bm1".into(),
+            label: "강조 시점".into(),
+            time_ms: 3500,
+        }],
+    };
+    let mut med_el = text_el("");
+    med_el.id = "m1".into();
+    med_el.content = Content::Audio {
+        asset_id: asset.id.clone(),
+        media: media.clone(),
+    };
+    let mut box_el = text_el("등장");
+    box_el.id = "b1".into();
+    box_el.animations = vec![Animation {
+        bookmark_trigger: Some(BookmarkTrigger {
+            media_id: "m1".into(),
+            bookmark_id: "bm1".into(),
+        }),
+        ..anim_of(AnimPreset::FadeIn, AnimTrigger::OnClick, 0)
+    }];
+    Command::InsertElement {
+        slide_id: sid.clone(),
+        index: None,
+        element: med_el,
+    }
+    .apply(&mut doc)
+    .unwrap();
+    Command::InsertElement {
+        slide_id: sid.clone(),
+        index: None,
+        element: box_el,
+    }
+    .apply(&mut doc)
+    .unwrap();
+
+    // JSON 왕복 및 HTML data-sf-* / data-anims "bm" 출력 확인
+    let back = Presentation::from_json(&doc.to_json().unwrap()).unwrap();
+    assert_eq!(back, doc);
+    let html = html::render_slide_fragment(&doc, &sid, &DataUriResolver(&store)).unwrap();
+    for needle in [
+        "data-sf-autoplay",
+        "data-sf-trim-start=\"1500\"",
+        "data-sf-trim-end=\"9000\"",
+        "data-sf-fade-in=\"800\"",
+        "data-sf-fade-out=\"1200\"",
+        "data-sf-volume=\"0.65\"",
+        "data-sf-across=\"true\"",
+        "data-sf-hide-idle=\"true\"",
+        "data-sf-rewind=\"true\"",
+        "data-sf-bookmarks=",
+        "&quot;bm&quot;:{&quot;m&quot;:&quot;m1&quot;,&quot;b&quot;:&quot;bm1&quot;}",
+    ] {
+        assert!(html.contains(needle), "{needle} 없음: {html}");
+    }
+
+    // 잘못된 트리밍·볼륨 거부
+    let mut bad_trim = media.clone();
+    bad_trim.trim_end_ms = Some(1000);
+    assert!(bad_trim.validate().is_err());
+    let mut bad_vol = media;
+    bad_vol.volume = Some(1.5);
+    assert!(bad_vol.validate().is_err());
+
+    // 슬라이드 복제 시 책갈피 트리거의 mediaId 도 새 요소 id 로 함께 변경됨
+    let mut dup = doc.slides[0].clone();
+    dup.id = String::new();
+    Command::InsertSlide { index: None, slide: dup }.apply(&mut doc).unwrap();
+    let copied_m = &doc.slides[1].elements[0].id;
+    let copied_bt = doc.slides[1].elements[1].animations[0].bookmark_trigger.as_ref().unwrap();
+    assert_ne!(copied_m, "m1");
+    assert_eq!(copied_bt.media_id, *copied_m);
 }

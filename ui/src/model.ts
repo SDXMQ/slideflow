@@ -467,6 +467,13 @@ export interface Animation {
   amount?: number;
   /** 텍스트 재생 단위: 하나의 개체로(기본) / 단락별로 */
   sequence?: AnimSequence;
+  /** 미디어 책갈피 도달 시 자동 실행 트리거 (있으면 일반 클릭 순서에서 제외) */
+  bookmarkTrigger?: BookmarkTrigger;
+}
+
+export interface BookmarkTrigger {
+  mediaId: Id;
+  bookmarkId: Id;
 }
 
 export type AnimSequence = "as-one" | "by-paragraph";
@@ -614,10 +621,29 @@ export interface SvgNode {
   attrs: Record<string, string>;
 }
 
+export type MediaStart = "on-click" | "auto" | "in-sequence";
+
+export interface MediaBookmark {
+  id: string;
+  label?: string;
+  timeMs: number;
+}
+
 export interface MediaOptions {
   /** 슬라이드가 나타나면 자동 재생 */
   autoplay: boolean;
   loop: boolean;
+  start?: MediaStart;
+  trimStartMs?: number;
+  trimEndMs?: number;
+  fadeInMs?: number;
+  fadeOutMs?: number;
+  volume?: number;
+  muted?: boolean;
+  playAcrossSlides?: boolean;
+  hideWhileNotPlaying?: boolean;
+  rewindAfterPlay?: boolean;
+  bookmarks?: MediaBookmark[];
 }
 
 export interface Footer {

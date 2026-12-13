@@ -193,7 +193,9 @@ pub(super) fn render_element_in(
             seq[ai]
         );
     }
-    let extended = |a: &Animation| a.to.is_some() || a.color.is_some() || a.amount.is_some() || !a.sequence.is_as_one();
+    let extended = |a: &Animation| {
+        a.to.is_some() || a.color.is_some() || a.amount.is_some() || !a.sequence.is_as_one() || a.bookmark_trigger.is_some()
+    };
     if el.animations.len() > 1 || el.animations.iter().any(extended) {
         let list: Vec<String> = el
             .animations
@@ -222,6 +224,19 @@ pub(super) fn render_element_in(
                 }
                 if a.sequence == AnimSequence::ByParagraph {
                     more.push_str(",\"seq\":\"paragraph\"");
+                }
+                if let Some(bt) = &a.bookmark_trigger {
+                    let clean = |s: &str| {
+                        s.chars()
+                            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                            .collect::<String>()
+                    };
+                    let _ = write!(
+                        more,
+                        ",\"bm\":{{\"m\":\"{}\",\"b\":\"{}\"}}",
+                        clean(&bt.media_id),
+                        clean(&bt.bookmark_id)
+                    );
                 }
                 format!(
                     "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}{to}{more}}}",
@@ -267,12 +282,60 @@ pub(super) fn render_element_in(
                     };
                     let _ = write!(
                         out,
-                        "<{tag} data-asset-id=\"{}\" src=\"{}\" controls playsinline preload=\"metadata\" data-noadvance{}{} style=\"{style}\"></{tag}>",
+                        "<{tag} data-asset-id=\"{}\" src=\"{}\" controls playsinline preload=\"metadata\" data-noadvance",
                         esc_attr(&asset.id),
                         esc_attr(&url),
-                        if media.autoplay { " data-sf-autoplay" } else { "" },
-                        if media.looping { " loop" } else { "" },
                     );
+                    if media.autoplay || media.start == Some(MediaStart::Auto) {
+                        out.push_str(" data-sf-autoplay");
+                    }
+                    if media.start == Some(MediaStart::InSequence) {
+                        out.push_str(" data-sf-start=\"in-sequence\"");
+                    }
+                    if media.looping {
+                        out.push_str(" loop");
+                    }
+                    if let Some(ms) = media.trim_start_ms {
+                        let _ = write!(out, " data-sf-trim-start=\"{ms}\"");
+                    }
+                    if let Some(ms) = media.trim_end_ms {
+                        let _ = write!(out, " data-sf-trim-end=\"{ms}\"");
+                    }
+                    if let Some(ms) = media.fade_in_ms.filter(|v| *v > 0) {
+                        let _ = write!(out, " data-sf-fade-in=\"{ms}\"");
+                    }
+                    if let Some(ms) = media.fade_out_ms.filter(|v| *v > 0) {
+                        let _ = write!(out, " data-sf-fade-out=\"{ms}\"");
+                    }
+                    if let Some(vol) = media.volume.filter(|v| v.is_finite()) {
+                        let _ = write!(out, " data-sf-volume=\"{}\"", num(vol.clamp(0.0, 1.0)));
+                    }
+                    if media.muted {
+                        out.push_str(" muted data-sf-muted");
+                    }
+                    if media.play_across_slides {
+                        out.push_str(" data-sf-across=\"true\"");
+                    }
+                    if media.hide_while_not_playing {
+                        out.push_str(" data-sf-hide-idle=\"true\"");
+                    }
+                    if media.rewind_after_play {
+                        out.push_str(" data-sf-rewind=\"true\"");
+                    }
+                    if !media.bookmarks.is_empty() {
+                        let clean = |s: &str| {
+                            s.chars()
+                                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                                .collect::<String>()
+                        };
+                        let items: Vec<String> = media
+                            .bookmarks
+                            .iter()
+                            .map(|b| format!("{{\"id\":\"{}\",\"t\":{}}}", clean(&b.id), b.time_ms))
+                            .collect();
+                        let _ = write!(out, " data-sf-bookmarks=\"{}\"", esc_attr(&format!("[{}]", items.join(","))));
+                    }
+                    let _ = write!(out, " style=\"{style}\"></{tag}>");
                 }
                 None => {
                     let _ = write!(

@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Circle, Clock, Copy, LayoutGrid, List, MousePointerClick, Play, ScanEye, Trash2, Link2 } from "lucide-react";
 import { useAnimRec } from "../animation/record.ts";
 import { StackTable } from "../animation/StackTable.tsx";
 import { duplicateSlide } from "../editor/actions.ts";
+import { customElementName } from "../editor/elementName.ts";
+import { formatTimeMs } from "../editor/mediaTimeline.ts";
 import { autoMatchMorph } from "../effects/actions.ts";
 import {
   deleteAnim,
@@ -17,7 +19,7 @@ import {
   type SeqItem,
 } from "../animation/sequence.ts";
 import { editor, useCurrentSlide, useEditor } from "../editor/store.ts";
-import type { AnimTrigger } from "../model.ts";
+import type { AnimTrigger, BookmarkTrigger } from "../model.ts";
 import { RibbonNumber, RibbonSelect } from "../ribbon/components.tsx";
 import { previewAnimations } from "../slideshow/preview.ts";
 import type { PaneDef } from "./registry.ts";
@@ -40,6 +42,26 @@ function AnimationPane() {
   const cur = seq.find(isSel);
   const selection = useEditor((s) => s.selection);
   const selHasAnim = seq.some((it) => selection.includes(it.elementId));
+
+  const bookmarkOptions = useMemo(() => {
+    const out: { value: string; label: string; trigger: BookmarkTrigger }[] = [
+      { value: "", label: "없음 (일반 순서)", trigger: { mediaId: "", bookmarkId: "" } },
+    ];
+    for (const m of slide?.elements ?? []) {
+      if (m.content.type !== "video" && m.content.type !== "audio") continue;
+      const bms = m.content.media.bookmarks ?? [];
+      if (!bms.length) continue;
+      const mLabel = customElementName(m, 12) || (m.content.type === "video" ? "비디오" : "오디오");
+      for (const b of bms) {
+        out.push({
+          value: `${m.id}:${b.id}`,
+          label: `${mLabel} · ${b.label || formatTimeMs(b.timeMs)}`,
+          trigger: { mediaId: m.id, bookmarkId: b.id },
+        });
+      }
+    }
+    return out;
+  }, [slide]);
 
   const choose = (it: SeqItem) => {
     useAnimSel.getState().setSel({ elementId: it.elementId, index: it.index });
@@ -185,6 +207,20 @@ function AnimationPane() {
             suffix="초"
             onCommit={(v) => updateAnim({ delayMs: Math.round(v * 1000) }, cur)}
           />
+          {(bookmarkOptions.length > 1 || cur.anim.bookmarkTrigger) && (
+            <label>
+              <span>책갈피 트리거</span>
+              <RibbonSelect
+                value={cur.anim.bookmarkTrigger ? `${cur.anim.bookmarkTrigger.mediaId}:${cur.anim.bookmarkTrigger.bookmarkId}` : ""}
+                width={170}
+                options={bookmarkOptions.map((o) => ({ value: o.value, label: o.label }))}
+                onChange={(v) => {
+                  const found = bookmarkOptions.find((o) => o.value === v);
+                  updateAnim({ bookmarkTrigger: v && found ? found.trigger : undefined }, cur);
+                }}
+              />
+            </label>
+          )}
         </div>
       )}
     </div>

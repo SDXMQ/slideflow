@@ -289,6 +289,14 @@ pub struct MotionKeyframe {
     pub opacity: f32,
 }
 
+/// 미디어 책갈피에 도달했을 때 애니메이션을 재생하도록 연결.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookmarkTrigger {
+    pub media_id: Id,
+    pub bookmark_id: Id,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Animation {
@@ -315,6 +323,9 @@ pub struct Animation {
     /// 효과 옵션 › 시퀀스: 텍스트를 단락별로 하나씩.
     #[serde(default, skip_serializing_if = "AnimSequence::is_as_one")]
     pub sequence: AnimSequence,
+    /// 미디어 책갈피 도달 시 자동 실행 트리거 (있으면 일반 클릭 순서에서 빠진다).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bookmark_trigger: Option<BookmarkTrigger>,
 }
 
 /// 텍스트 애니메이션 시퀀스 (효과 옵션 › 시퀀스).

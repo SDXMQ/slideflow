@@ -620,6 +620,7 @@ mod tests {
                 media: MediaOptions {
                     autoplay: true,
                     looping: true,
+                    ..Default::default()
                 },
             },
             Style::default(),
@@ -715,6 +716,7 @@ mod tests {
                 media: MediaOptions {
                     autoplay: true,
                     looping: false,
+                    ..Default::default()
                 },
             },
             Style::default(),

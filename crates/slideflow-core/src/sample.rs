@@ -42,6 +42,7 @@ fn anim(preset: AnimPreset, trigger: AnimTrigger, delay_ms: u32) -> Animation {
         color: None,
         amount: None,
         sequence: Default::default(),
+        bookmark_trigger: None,
     }
 }
 

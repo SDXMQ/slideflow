@@ -108,8 +108,28 @@ pub struct SvgNode {
     pub attrs: std::collections::BTreeMap<String, String>,
 }
 
-/// 비디오/오디오 재생 옵션.
+/// 미디어 재생 시작 방식.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MediaStart {
+    #[default]
+    OnClick,
+    Auto,
+    InSequence,
+}
+
+/// 미디어 재생 위치 책갈피 (애니메이션 트리거에 연결 가능).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaBookmark {
+    pub id: Id,
+    #[serde(default)]
+    pub label: String,
+    pub time_ms: u32,
+}
+
+/// 비디오/오디오 재생 옵션 및 타임라인 설정.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaOptions {
     /// 슬라이드가 나타나면 자동 재생 (발표 런타임).
@@ -117,6 +137,73 @@ pub struct MediaOptions {
     pub autoplay: bool,
     #[serde(default, rename = "loop")]
     pub looping: bool,
+    /// 재생 시작 방식 (없으면 `autoplay` 기준).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<MediaStart>,
+    /// 트리밍 시작 시각 (ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim_start_ms: Option<u32>,
+    /// 트리밍 끝 시각 (ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim_end_ms: Option<u32>,
+    /// 페이드 인 길이 (ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_in_ms: Option<u32>,
+    /// 페이드 아웃 길이 (ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_out_ms: Option<u32>,
+    /// 볼륨 (0.0..=1.0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f32>,
+    /// 음소거 여부.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub muted: bool,
+    /// 슬라이드를 넘어가도 계속 재생.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub play_across_slides: bool,
+    /// 재생하지 않는 동안 숨기기.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_while_not_playing: bool,
+    /// 재생 후 되감기.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rewind_after_play: bool,
+    /// 미디어 타임라인 책갈피 목록.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bookmarks: Vec<MediaBookmark>,
+}
+
+impl MediaOptions {
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(v) = self.volume
+            && (!v.is_finite() || !(0.0..=1.0).contains(&v))
+        {
+            return Err("볼륨은 0.0~1.0 사이여야 함".into());
+        }
+        if let (Some(s), Some(e)) = (self.trim_start_ms, self.trim_end_ms)
+            && e <= s
+        {
+            return Err("트리밍 끝 시간은 시작 시간보다 뒤여야 함".into());
+        }
+        if self.fade_in_ms.is_some_and(|v| v > 600_000) || self.fade_out_ms.is_some_and(|v| v > 600_000) {
+            return Err("페이드 길이는 600초까지 설정할 수 있음".into());
+        }
+        if self.bookmarks.len() > 100 {
+            return Err("책갈피는 최대 100개까지 추가할 수 있음".into());
+        }
+        for b in &self.bookmarks {
+            let id_ok = !b.id.is_empty() && b.id.len() <= 64 && b.id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+            if !id_ok {
+                return Err("책갈피 id 형식이 올바르지 않음".into());
+            }
+            if b.label.chars().count() > 80 {
+                return Err("책갈피 이름은 80자까지 입력할 수 있음".into());
+            }
+            if b.time_ms > 86_400_000 {
+                return Err("책갈피 시간이 범위를 벗어남".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// 잉크 획 하나 (펜 누름 ~ 뗌).

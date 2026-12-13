@@ -1,10 +1,11 @@
 import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { hasBackend } from "../ipc.ts";
-import { clone, type Asset, type Color, type Effect, type Element, type Footer, type Frame, type Id, type Interaction, type InteractionAction, type ShapeKind, type SvgNode } from "../model.ts";
+import { clone, type Asset, type Color, type Effect, type Element, type Footer, type Frame, type Id, type Interaction, type InteractionAction, type MediaOptions, type ShapeKind, type SvgNode } from "../model.ts";
 import { LINE_SHAPES } from "../shapes/catalog.ts";
 import { insertElement, newElement, textContent, updateSelectedText, batch } from "./actions.ts";
 import { classifyDroppedFile } from "./clipboardUtils.ts";
+import { normalizeMediaPatch } from "./mediaTimeline.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 
 /**
@@ -175,21 +176,16 @@ export async function insertDroppedFiles(files: File[], point?: { x: number; y: 
 }
 
 /** 선택된 비디오/오디오 요소의 재생 옵션 변경 */
-export async function setMediaOptions(patch: Partial<{ autoplay: boolean; loop: boolean }>) {
+export async function setMediaOptions(patch: Partial<MediaOptions>) {
   const cmds = selectedElements()
     .filter((e) => e.content.type === "video" || e.content.type === "audio")
     .map((e) => {
-      const el = clone(e);
-      if (el.content.type === "video" || el.content.type === "audio") el.content.media = { ...el.content.media, ...patch };
-      // 내용 교체 커맨드가 없으므로 삭제 후 같은 자리에 다시 삽입 (Undo 1단계)
-      const slide = currentSlide();
-      const index = slide?.elements.findIndex((x) => x.id === e.id) ?? null;
-      return [
-        { type: "deleteElement", elementId: e.id },
-        { type: "insertElement", slideId: slide?.id ?? "", index, element: el },
-      ];
-    })
-    .flat();
+      const content = clone(e.content);
+      if (content.type === "video" || content.type === "audio") {
+        content.media = normalizeMediaPatch(content.media, patch);
+      }
+      return { type: "setContent" as const, elementId: e.id, content };
+    });
   if (cmds.length) await editor().apply(batch(cmds));
 }
 

@@ -691,3 +691,42 @@ body.anim-painter .canvas-viewport {
   border: 1px dashed var(--sel);
   background: rgb(79 70 229 / 0.06);
 }
+
+.media-bm-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.media-bm-item .menu-item {
+  flex: 1;
+}
+.media-bm-del {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+.media-bm-del:hover {
+  color: var(--danger, #dc2626);
+  background: var(--hover);
+}
+.media-bm-empty {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.media-trim-body {
+  gap: 10px;
+}
+.media-trim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.media-trim-err {
+  font-size: 12px;
+  color: var(--danger, #dc2626);
+}
