@@ -27,7 +27,22 @@ pub(super) fn render_text(out: &mut String, t: &TextContent) {
             px(i.left)
         );
     }
+    match t.direction {
+        TextDirection::Horizontal => {}
+        TextDirection::Vertical => out.push_str(";writing-mode:vertical-rl;text-orientation:upright"),
+        TextDirection::Rotate90 => out.push_str(";writing-mode:vertical-rl;text-orientation:mixed"),
+        TextDirection::Rotate270 => out.push_str(";writing-mode:vertical-lr;transform:rotate(180deg)"),
+    }
     out.push_str("\">");
+    let cols = t.columns.unwrap_or(1);
+    if cols >= 2 {
+        let gap = t.column_gap.filter(|v| v.is_finite()).unwrap_or(24.0).clamp(0.0, 500.0);
+        let _ = write!(
+            out,
+            "<div class=\"sf-text-cols\" style=\"column-count:{cols};column-gap:{}px;width:100%\">",
+            num(gap)
+        );
+    }
     // 열린 목록들 (바깥부터). 각 목록의 마지막 <li> 는 아직 닫지 않았다 (안쪽 목록이 그 안에 들어간다).
     let mut open: Vec<ListKind> = vec![];
     for p in &t.paragraphs {
@@ -72,6 +87,9 @@ pub(super) fn render_text(out: &mut String, t: &TextContent) {
     }
     while let Some(k) = open.pop() {
         close_list(out, Some(k));
+    }
+    if cols >= 2 {
+        out.push_str("</div>");
     }
     out.push_str("</div>");
 }

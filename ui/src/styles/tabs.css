@@ -142,6 +142,37 @@
   padding: 8px;
   width: 280px;
 }
+.find-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.find-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.find-tabs button {
+  flex: 1;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.find-tabs button.is-on {
+  background: var(--accent-soft, rgba(37, 99, 235, 0.1));
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.find-actions button.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .find-box label {
   display: flex;
   flex-direction: column;

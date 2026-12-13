@@ -226,6 +226,11 @@
   white-space: pre-wrap;
   word-wrap: break-word;
 }
+.text-editor[data-cols] .rt-editor {
+  column-count: var(--sf-cols);
+  column-gap: var(--sf-col-gap, 24px);
+  width: 100%;
+}
 .text-editor .rt-editor p,
 .text-editor .rt-editor ul,
 .text-editor .rt-editor ol {

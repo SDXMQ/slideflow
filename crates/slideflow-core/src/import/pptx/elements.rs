@@ -522,6 +522,7 @@ impl Ctx {
             vertical_align,
             inset,
             autofit,
+            ..Default::default()
         })
     }
 

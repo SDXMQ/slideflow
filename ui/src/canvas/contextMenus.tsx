@@ -12,6 +12,7 @@ import {
   Link,
   Lock,
   LockOpen,
+  Network,
   PaintBucket,
   Pilcrow,
   Plus,
@@ -40,6 +41,7 @@ import {
 } from "../editor/actions.ts";
 import { applyLayout, layoutChoices } from "../editor/layouts.ts";
 import { currentRange, editTable, useTableEdit } from "../editor/objects.ts";
+import { convertTextToDiagram, DIAGRAM_LAYOUTS } from "../editor/objects.ts";
 import { setPictureMask, useCrop } from "../editor/picture.ts";
 import { editor, selectedElements } from "../editor/store.ts";
 import { anchorsIn, mergeCells, splitCell } from "../editor/tableSpans.ts";
@@ -148,6 +150,12 @@ export function objectMenu(el: Element): ContextMenuItem[] {
       { label: "글꼴...", icon: Type, onClick: () => editor().setActiveTab("home") },
       { label: "단락...", icon: Pilcrow, onClick: () => setDialog("paragraph") },
       { label: "링크...", icon: Link, hint: "Ctrl+K", onClick: () => setDialog("link") },
+      {
+        label: "다이어그램으로 변환",
+        icon: Network,
+        disabled: !!el.locked,
+        children: DIAGRAM_LAYOUTS.map((l): ContextMenuItem => ({ label: l.name, onClick: () => void convertTextToDiagram(el, l.layout) })),
+      },
     );
   }
   if (el.content.type === "image" && n === 1) {

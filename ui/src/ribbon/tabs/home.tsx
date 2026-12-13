@@ -13,6 +13,7 @@ import {
   CaseSensitive,
   Circle,
   ClipboardPaste,
+  Columns3,
   Copy,
   Italic,
   LayoutTemplate,
@@ -20,6 +21,8 @@ import {
   Layers,
   List,
   ListOrdered,
+  MoveVertical,
+  Network,
   PaintBucket,
   Paintbrush,
   PenLine,
@@ -61,8 +64,9 @@ import {
 import { registerFont } from "../../design/fonts.ts";
 import { applyLayout, layoutChoices, slideFor, type LayoutPreset } from "../../editor/layouts.ts";
 import { shapeTool } from "../../editor/insert.ts";
+import { convertTextToDiagram, DIAGRAM_LAYOUTS } from "../../editor/objects.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
-import { clone, type Command, type Element, type Run, type Style, type TextAlign } from "../../model.ts";
+import { clone, type Command, type Element, type Run, type Style, type TextAlign, type TextDirection } from "../../model.ts";
 import {
   ColorDropdown,
   ColorPalette,
@@ -252,7 +256,11 @@ function HomeTab() {
   const hasText = texts.length > 0;
   const run = firstRun(sel);
   const para = firstPara(sel);
-  const vAlign = texts[0]?.content.type === "text" ? texts[0].content.verticalAlign : undefined;
+  const firstText = texts[0]?.content.type === "text" ? texts[0].content : undefined;
+  const vAlign = firstText?.verticalAlign;
+  const tDir: TextDirection = firstText?.direction ?? "horizontal";
+  const tCols = firstText?.columns ?? 1;
+  const singleText = sel.length === 1 && texts.length === 1 ? texts[0] : undefined;
   const allRuns = (pred: (r: Run) => boolean) =>
     hasText && texts.every((t) => t.content.type === "text" && t.content.paragraphs.every((p) => p.runs.every(pred)));
 
@@ -537,6 +545,73 @@ function HomeTab() {
               <RibbonButton key={v} size="icon" icon={icon} label={label} active={hasText && para?.align === v} disabled={!hasText} onClick={() => setAlign(v)} />
             ))}
             <RibbonButton size="icon" icon={Pilcrow} label="단락 설정 (들여쓰기·간격)" disabled={!hasText} onClick={() => setParaDialog(true)} />
+            <RibbonDropdown size="icon" icon={MoveVertical} label="텍스트 방향" disabled={!hasText}>
+              {(close) => (
+                <>
+                  {(
+                    [
+                      ["horizontal", "가로"],
+                      ["rotate90", "모든 텍스트 90° 회전"],
+                      ["rotate270", "모든 텍스트 270° 회전"],
+                      ["vertical", "세로쓰기 (한 글자씩)"],
+                    ] as const
+                  ).map(([v, label]) => (
+                    <MenuItem
+                      key={v}
+                      label={label}
+                      checked={tDir === v}
+                      onClick={() => {
+                        close();
+                        void updateSelectedText((t) => {
+                          if (v === "horizontal") delete t.direction;
+                          else t.direction = v;
+                        });
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+            </RibbonDropdown>
+            <RibbonDropdown size="icon" icon={Columns3} label="단 추가/제거" disabled={!hasText}>
+              {(close) => (
+                <>
+                  {([1, 2, 3] as const).map((n) => (
+                    <MenuItem
+                      key={n}
+                      label={`${n}단`}
+                      checked={tCols === n}
+                      onClick={() => {
+                        close();
+                        void updateSelectedText((t) => {
+                          if (n === 1) {
+                            delete t.columns;
+                            delete t.columnGap;
+                          } else {
+                            t.columns = n;
+                          }
+                        });
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+            </RibbonDropdown>
+            <RibbonDropdown size="icon" icon={Network} label="다이어그램으로 변환" disabled={!singleText}>
+              {(close) => (
+                <>
+                  {DIAGRAM_LAYOUTS.map((l) => (
+                    <MenuItem
+                      key={l.layout}
+                      label={l.name}
+                      onClick={() => {
+                        close();
+                        if (singleText) void convertTextToDiagram(singleText, l.layout);
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+            </RibbonDropdown>
           </RibbonRow>
         </RibbonStack>
       </RibbonGroup>

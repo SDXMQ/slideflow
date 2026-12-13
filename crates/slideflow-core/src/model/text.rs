@@ -315,6 +315,26 @@ shape_kinds! {
     ActionBlank,
 }
 
+/// 텍스트 진행 방향.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TextDirection {
+    #[default]
+    Horizontal,
+    /// 세로쓰기 (위→아래, 글자 똑바로)
+    Vertical,
+    /// 시계방향 90° 회전
+    Rotate90,
+    /// 270° 회전
+    Rotate270,
+}
+
+impl TextDirection {
+    pub fn is_horizontal(&self) -> bool {
+        *self == Self::Horizontal
+    }
+}
+
 /// 스키마화된 리치텍스트 (Tiptap JSON 의 허용 하위집합에서 변환).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -328,6 +348,15 @@ pub struct TextContent {
     /// 넘칠 때 처리 (자동 맞춤).
     #[serde(default, skip_serializing_if = "AutoFit::is_none")]
     pub autofit: AutoFit,
+    /// 텍스트 방향 (가로·세로·90°·270°).
+    #[serde(default, skip_serializing_if = "TextDirection::is_horizontal")]
+    pub direction: TextDirection,
+    /// 다단 구성 (1 = 기본, 2~3 = 다단).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u8>,
+    /// 단 사이 간격 (px). None 이면 기본 24px.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_gap: Option<f32>,
 }
 
 /// 안쪽 여백 (px).

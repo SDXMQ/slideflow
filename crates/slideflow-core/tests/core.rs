@@ -229,6 +229,19 @@ fn every_command_inverse_restores_document() {
             element_id: e0.clone(),
             hidden: true,
         },
+        Command::ConvertContent {
+            element_id: e2.clone(),
+            content: Content::Diagram(DiagramContent {
+                layout: DiagramLayout::Process,
+                items: vec![DiagramItem {
+                    text: "단계 1".into(),
+                    level: 0,
+                }],
+                palette: DiagramPalette::Accent,
+                color: None,
+                font_size: None,
+            }),
+        },
         Command::Batch {
             commands: vec![
                 Command::SetSlideNotes {
@@ -1377,4 +1390,118 @@ fn element_name_and_hidden_undo_and_export() {
     assert!(!ed.doc().element(&id).unwrap().hidden);
     let restored = html::render_deck_markup(ed.doc(), &NoAssets);
     assert!(!restored.contains("aria-hidden=\"true\""));
+}
+
+#[test]
+fn text_direction_columns_and_convert_content() {
+    let doc = Presentation::new("텍스트");
+    let sid = doc.slides[0].id.clone();
+    let mut ed = Editor::new(doc);
+    let mut el = text_el("첫째 줄");
+    if let Content::Text(t) = &mut el.content {
+        t.direction = TextDirection::Vertical;
+        t.columns = Some(2);
+        t.column_gap = Some(32.0);
+    }
+    ed.apply(Command::InsertElement {
+        slide_id: sid.clone(),
+        index: None,
+        element: el,
+    })
+    .unwrap();
+    let id = ed.doc().slides[0].elements[0].id.clone();
+
+    // JSON 왕복·HTML 렌더링 확인
+    let html_vert = html::render_deck_markup(ed.doc(), &NoAssets);
+    assert!(html_vert.contains("writing-mode:vertical-rl;text-orientation:upright"));
+    assert!(html_vert.contains("<div class=\"sf-text-cols\" style=\"column-count:2;column-gap:32px;width:100%\">"));
+    let back = Presentation::from_json(&ed.doc().to_json().unwrap()).unwrap();
+    assert_eq!(back, *ed.doc());
+
+    // 90도 / 270도 회전 및 잘못된 단 수·간격 거부
+    let Content::Text(mut tc) = ed.doc().element(&id).unwrap().content.clone() else {
+        panic!()
+    };
+    tc.direction = TextDirection::Rotate90;
+    ed.apply(Command::SetTextContent {
+        element_id: id.clone(),
+        content: tc.clone(),
+    })
+    .unwrap();
+    assert!(html::render_deck_markup(ed.doc(), &NoAssets).contains("writing-mode:vertical-rl;text-orientation:mixed"));
+
+    tc.direction = TextDirection::Rotate270;
+    ed.apply(Command::SetTextContent {
+        element_id: id.clone(),
+        content: tc.clone(),
+    })
+    .unwrap();
+    assert!(html::render_deck_markup(ed.doc(), &NoAssets).contains("writing-mode:vertical-lr;transform:rotate(180deg)"));
+
+    let mut bad_cols = tc.clone();
+    bad_cols.columns = Some(4);
+    assert!(
+        ed.apply(Command::SetTextContent {
+            element_id: id.clone(),
+            content: bad_cols,
+        })
+        .is_err()
+    );
+    let mut bad_gap = tc;
+    bad_gap.column_gap = Some(-10.0);
+    assert!(
+        ed.apply(Command::SetTextContent {
+            element_id: id.clone(),
+            content: bad_gap,
+        })
+        .is_err()
+    );
+
+    // 텍스트 → 다이어그램 변환 및 Undo/Redo, Frame 변환 거부
+    ed.apply(Command::ConvertContent {
+        element_id: id.clone(),
+        content: Content::Diagram(DiagramContent {
+            layout: DiagramLayout::Cycle,
+            items: vec![DiagramItem {
+                text: "첫째 줄".into(),
+                level: 0,
+            }],
+            palette: DiagramPalette::Accent,
+            color: None,
+            font_size: None,
+        }),
+    })
+    .unwrap();
+    assert!(matches!(ed.doc().element(&id).unwrap().content, Content::Diagram(_)));
+    assert!(ed.undo());
+    assert!(matches!(ed.doc().element(&id).unwrap().content, Content::Text(_)));
+    assert!(ed.redo());
+    assert!(matches!(ed.doc().element(&id).unwrap().content, Content::Diagram(_)));
+
+    assert!(
+        ed.apply(Command::ConvertContent {
+            element_id: id.clone(),
+            content: Content::Frame(FrameContent::default()),
+        })
+        .is_err()
+    );
+
+    let frame_el = Element {
+        content: Content::Frame(FrameContent::default()),
+        ..text_el("")
+    };
+    ed.apply(Command::InsertElement {
+        slide_id: sid,
+        index: None,
+        element: frame_el,
+    })
+    .unwrap();
+    let fid = ed.doc().slides[0].elements.last().unwrap().id.clone();
+    assert!(
+        ed.apply(Command::ConvertContent {
+            element_id: fid,
+            content: Content::Text(TextContent::default()),
+        })
+        .is_err()
+    );
 }

@@ -641,6 +641,8 @@ export interface Stroke {
   highlighter?: boolean;
 }
 
+export type TextDirection = "horizontal" | "vertical" | "rotate90" | "rotate270";
+
 export interface TextContent {
   paragraphs: Paragraph[];
   verticalAlign: "top" | "middle" | "bottom";
@@ -648,6 +650,12 @@ export interface TextContent {
   inset?: { left: number; top: number; right: number; bottom: number };
   /** 자동 맞춤: 없음(기본) / 넘치면 글자 줄이기 / 상자를 글에 맞추기 */
   autofit?: "none" | "shrink" | "resize";
+  /** 텍스트 방향 (가로·세로·90°·270°) */
+  direction?: TextDirection;
+  /** 다단 (1~3) */
+  columns?: number;
+  /** 단 간격 (px) */
+  columnGap?: number;
 }
 
 /** 번호 형식 (Paragraph.marker, 번호 목록일 때) */
@@ -729,6 +737,7 @@ export type Command =
   | { type: "setSlideGroups"; slideId: Id; groups: Id[][] }
   | { type: "setSlideAmbient"; slideId: Id; ambient?: AmbientEffect | null }
   | { type: "setContent"; elementId: Id; content: Content }
+  | { type: "convertContent"; elementId: Id; content: Content }
   | { type: "setFonts"; fonts: DocFont[] }
   | { type: "setInteractions"; elementId: Id; interactions: Interaction[]; startHidden: boolean }
   | { type: "setAnchor"; elementId: Id; anchor: Anchor | null }

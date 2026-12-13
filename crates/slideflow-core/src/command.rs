@@ -177,6 +177,11 @@ pub enum Command {
         element_id: Id,
         content: Content,
     },
+    /// 요소 내용을 다른 종류로 변환 (텍스트 → 다이어그램 등). 프레임과의 상호 변환은 불가.
+    ConvertContent {
+        element_id: Id,
+        content: Content,
+    },
     /// 문서 글꼴 목록 교체 (글꼴 추가·가져오기·빼기).
     SetFonts {
         fonts: Vec<crate::model::DocFont>,
@@ -525,6 +530,7 @@ impl Command {
                 }
             }
             SetTextContent { element_id, content } => {
+                validate_text(&content)?;
                 let el = element_mut(doc, &element_id)?;
                 match &mut el.content {
                     crate::model::Content::Text(t) => {
@@ -650,6 +656,15 @@ impl Command {
                 }
                 let old = std::mem::replace(&mut el.content, content);
                 SetContent { element_id, content: old }
+            }
+            ConvertContent { element_id, content } => {
+                validate_content(&content)?;
+                let el = element_mut(doc, &element_id)?;
+                if matches!(el.content, Content::Frame(_)) || matches!(content, Content::Frame(_)) {
+                    return Err(Error::Invalid("프레임은 다른 종류로 변환할 수 없음".into()));
+                }
+                let old = std::mem::replace(&mut el.content, content);
+                ConvertContent { element_id, content: old }
             }
             SetFonts { fonts } => {
                 for f in &fonts {
@@ -913,9 +928,25 @@ fn set_slide_size(doc: &mut Presentation, size: Size, resize: ResizeMode) -> Res
     Ok(Command::Batch { commands: inverse })
 }
 
+/// 텍스트 상자 설정 검사 (다단 1~3, 단 간격 0..=500px).
+fn validate_text(t: &TextContent) -> Result<()> {
+    if let Some(cols) = t.columns
+        && !(1..=3).contains(&cols)
+    {
+        return Err(Error::Invalid("단 수는 1~3까지 설정할 수 있음".into()));
+    }
+    if let Some(gap) = t.column_gap
+        && (!gap.is_finite() || !(0.0..=500.0).contains(&gap))
+    {
+        return Err(Error::Invalid("단 간격은 0~500px 사이여야 함".into()));
+    }
+    Ok(())
+}
+
 /// 개체 내용 검사 (삽입·교체 공통).
 pub(crate) fn validate_content(content: &Content) -> Result<()> {
     match content {
+        Content::Text(t) => validate_text(t),
         Content::Table(t) => t.validate().map_err(Error::Invalid),
         Content::Chart(c) => c.validate().map_err(Error::Invalid),
         Content::Diagram(d) => d.validate().map_err(Error::Invalid),
