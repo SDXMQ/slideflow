@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { DEFAULT_RULER, type RulerState } from "./ruler.ts";
 
 /**
  * 그리기 탭 펜 설정 (프런트 전용, localStorage 에 기억). 문서와 무관하므로 코어에 두지 않는다.
@@ -24,9 +25,14 @@ interface InkState {
   pens: PenPreset[];
   activePen: number;
   highlighter: PenPreset;
+  inkToShape: boolean;
+  ruler: RulerState;
   setActivePen: (i: number) => void;
   setPen: (i: number, patch: Partial<PenPreset>) => void;
   setHighlighter: (patch: Partial<PenPreset>) => void;
+  setInkToShape: (inkToShape: boolean) => void;
+  toggleRuler: () => void;
+  setRuler: (patch: Partial<RulerState>) => void;
 }
 
 export const useInk = create<InkState>()(
@@ -39,11 +45,29 @@ export const useInk = create<InkState>()(
       ],
       activePen: 0,
       highlighter: { color: "#ffff00", width: 16 },
+      inkToShape: false,
+      ruler: DEFAULT_RULER,
       setActivePen: (activePen) => set({ activePen }),
       setPen: (i, patch) => set((s) => ({ pens: s.pens.map((p, j) => (j === i ? { ...p, ...patch } : p)) })),
       setHighlighter: (patch) => set((s) => ({ highlighter: { ...s.highlighter, ...patch } })),
+      setInkToShape: (inkToShape) => set({ inkToShape }),
+      toggleRuler: () => set((s) => ({ ruler: { ...s.ruler, visible: !s.ruler.visible } })),
+      setRuler: (patch) => set((s) => ({ ruler: { ...s.ruler, ...patch } })),
     }),
-    { name: "slideflow.ink" },
+    {
+      name: "slideflow.ink",
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<InkState> | undefined) ?? {};
+        return {
+          ...current,
+          ...p,
+          pens: Array.isArray(p.pens) && p.pens.length ? p.pens : current.pens,
+          highlighter: p.highlighter ? { ...current.highlighter, ...p.highlighter } : current.highlighter,
+          inkToShape: Boolean(p.inkToShape),
+          ruler: { ...DEFAULT_RULER, ...(p.ruler ?? {}) },
+        };
+      },
+    },
   ),
 );
 

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { currentSlide, editor, useEditor } from "../../editor/store.ts";
-import type { Command, Id } from "../../model.ts";
+import { defaultStyle, type Command, type Element, type Id } from "../../model.ts";
 import { hitsStroke, inkPath, inkStageStrokes, pointInPolygon, strokeElement, type Pt, type StrokeStyle } from "../../ink/geometry.ts";
-import { currentStrokeStyle, isInkTool } from "../../ink/state.ts";
+import { recognizeInkShape } from "../../ink/recognize.ts";
+import { projectOntoRulerEdge, rulerEdgeSnap } from "../../ink/ruler.ts";
+import { currentStrokeStyle, isInkTool, useInk } from "../../ink/state.ts";
 import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
 
 /**
@@ -20,7 +22,7 @@ const ERASER_PX = 8; // 화면 px
 const MIN_STEP_PX = 1.5; // 이보다 가까운 점은 버린다 (화면 px)
 
 type Gesture =
-  | { kind: "draw"; slideId: Id; pts: Pt[]; style: StrokeStyle }
+  | { kind: "draw"; slideId: Id; pts: Pt[]; style: StrokeStyle; rulerEdge?: -1 | 1 }
   | { kind: "erase"; last: Pt; hit: Set<Id>; strokes: { id: Id; s: { pts: Pt[]; width: number }[] }[] }
   | { kind: "lasso"; pts: Pt[] };
 
@@ -119,7 +121,15 @@ function InkLayer({ scale, toStage }: CanvasLayerProps) {
     rootRef.current?.setPointerCapture(e.pointerId);
     const style = currentStrokeStyle(tool);
     if (style) {
-      gRef.current = { kind: "draw", slideId: slide.id, pts: [p], style };
+      const ruler = useInk.getState().ruler;
+      const snap = ruler.visible ? rulerEdgeSnap(p, ruler, 24 / scale) : null;
+      gRef.current = {
+        kind: "draw",
+        slideId: slide.id,
+        pts: [snap ? snap.snapped : p],
+        style,
+        rulerEdge: snap?.edge,
+      };
       setLive({ kind: "draw", style });
     } else if (tool === "eraser") {
       const strokes = slide.elements.filter((el) => el.content.type === "ink").map((el) => ({ id: el.id, s: inkStageStrokes(el) }));
@@ -147,7 +157,9 @@ function InkLayer({ scale, toStage }: CanvasLayerProps) {
       return;
     }
     const minStep = MIN_STEP_PX / scale;
-    for (const p of pts) {
+    const ruler = useInk.getState().ruler;
+    for (const raw of pts) {
+      const p = g.kind === "draw" && g.rulerEdge ? projectOntoRulerEdge(raw, ruler, g.rulerEdge) : raw;
       const prev = g.pts[g.pts.length - 1];
       if (Math.hypot(p[0] - prev[0], p[1] - prev[1]) >= minStep) g.pts.push(p);
     }
@@ -166,7 +178,14 @@ function InkLayer({ scale, toStage }: CanvasLayerProps) {
     const s = editor();
 
     if (g.kind === "draw") {
-      const el = strokeElement(g.pts, g.style);
+      const rec = tool === "pen" && useInk.getState().inkToShape ? recognizeInkShape(g.pts) : null;
+      const el: Omit<Element, "id"> = rec
+        ? (() => {
+            const st = defaultStyle();
+            st.border = { width: Math.max(2, Math.round(g.style.width)), color: g.style.color, style: "solid" };
+            return { frame: rec.frame, style: st, effects: [], animations: [], content: { type: "shape", shape: rec.kind } };
+          })()
+        : strokeElement(g.rulerEdge && g.pts.length >= 2 ? [g.pts[0], g.pts[g.pts.length - 1]] : g.pts, g.style);
       const key = ++keyRef.current;
       // 커밋이 끝나 코어 렌더가 올 때까지 획을 그대로 보여 준다 (깜빡임 방지)
       setPending((ps) => [...ps, { key, d: inkPath(g.pts), style: g.style }]);
