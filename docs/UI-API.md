@@ -99,12 +99,12 @@ export default layer;
 
 - 클릭 선택, Shift/Ctrl 추가 선택, 빈 곳 드래그 = 영역 선택
 - 이동(Shift: 축 고정, 스마트 가이드 스냅·Alt로 해제), 8방향 리사이즈(Shift: 비율, Ctrl: 중심 기준, 회전된 요소는 로컬 좌표계), 회전 핸들(Shift: 15°)
-- 더블클릭/Enter: 텍스트 편집 (임시 textarea, Tiptap은 M1b), Esc/바깥 클릭으로 커밋
+- 더블클릭/Enter: 텍스트 편집 (Tiptap 서식 있는 텍스트 에디터, Esc/바깥 클릭으로 커밋)
 - 단축키: Ctrl+Z/Y, Ctrl+C/X/V/D/A, Delete, 방향키(Shift 10px), Ctrl+M 새 슬라이드, F5 / Shift+F5 쇼, Ctrl+S 저장
 
 ## 7. 병렬 작업 규칙
 
-- 자기 탭/창/레이어 파일은 자유롭게. 공용 파일(`model.rs`, `command.rs`, `export/html.rs`, `runtime/*`, `ui/src/model.ts`, `styles.css`)은 **작게, 끝에 추가**하는 방식으로 고친다 (열거형 변형은 마지막에, CSS는 파일 끝에 자기 섹션 주석과 함께).
+- 자기 탭/창/레이어 파일은 자유롭게. 공용 파일(`model/`, `command.rs`, `export/html/`, `runtime/*`, `ui/src/model.ts`, `ui/src/styles/`)은 **작게, 끝에 추가**하거나 모듈 단위로 나눈 위치에 맞춘다 (열거형 변형은 마지막에, CSS는 기능별 파일 끝 섹션에 추가).
 - 커밋은 한국어, 단계별로, 그 단계 파일만 명시적 경로로 스테이징. push 금지.
 
 ## 8. 프레젠테이션 모드 / 프론트엔드 모드 — `ui/src/editor/mode.ts`
