@@ -19,6 +19,8 @@
   padding: 8px 8px 16px 0;
   background: var(--panel-bg);
   outline: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .thumb-row {
   display: flex;
@@ -91,6 +93,9 @@
   min-height: 0;
   overflow: auto;
   background: var(--workspace-bg);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .canvas-inner {
   position: relative;
@@ -106,6 +111,21 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slide-render,
+.slide-render * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slide-render img,
+.slide-render svg {
+  -webkit-user-drag: none;
+}
+.slide-render::selection,
+.slide-render *::selection {
+  background: transparent;
 }
 .canvas-stage > .slide-render {
   position: absolute;
@@ -135,10 +155,14 @@
 .sel-layer {
   position: absolute;
   inset: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .hitbox {
   position: absolute;
   cursor: move;
+  -webkit-tap-highlight-color: transparent;
 }
 .canvas-viewport[data-tool="select"] .hitbox:hover:not(.is-selected) {
   outline: 2px solid rgb(79 70 229 / 0.35);
@@ -208,6 +232,16 @@
 .text-editor .rt-editor a {
   color: inherit;
 }
+.text-editor,
+.text-editor *,
+.tbl-edit,
+.tbl-edit *,
+.canvas-viewport input,
+.canvas-viewport textarea,
+.canvas-viewport [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 /* 노트 */
 .notes-pane {
@@ -271,6 +305,8 @@
   gap: 20px;
   padding: 20px;
   background: var(--workspace-bg);
+  user-select: none;
+  -webkit-user-select: none;
 }
 .sorter-item {
   display: flex;

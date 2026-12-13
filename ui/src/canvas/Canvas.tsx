@@ -23,6 +23,12 @@ import { frameAt, framesCommand, previewClasses, useActiveBreakpoint } from "../
 const PAD = 40;
 const SNAP_PX = 6;
 
+/** 캔버스 클릭·드래그 시 브라우저 네이티브 선택(파란 하이라이트)이 남지 않도록 정리한다 */
+function clearBrowserSelection() {
+  const sel = window.getSelection?.();
+  if (sel && sel.rangeCount > 0) sel.removeAllRanges();
+}
+
 type Drag =
   | { kind: "move"; ids: Id[]; carry: Id[]; start: Record<Id, Frame>; px: number; py: number; moved: boolean }
   | { kind: "resize"; id: Id; start: Frame; handle: Handle; px: number; py: number; lock: boolean }
@@ -317,12 +323,16 @@ export function Canvas() {
     if (e.shiftKey || e.ctrlKey) {
       sel = sel.includes(id) ? sel.filter((x) => !unit.includes(x)) : [...new Set([...sel, ...unit])];
       s.setSelection(sel);
-      if (!sel.includes(id)) return;
+      if (!sel.includes(id)) {
+        if (!s.editingTextId) clearBrowserSelection();
+        return;
+      }
     } else if (!sel.includes(id)) {
       sel = unit;
       s.setSelection(sel);
     }
     if (s.editingTextId) s.setEditingText(null);
+    clearBrowserSelection();
     const p = toStage(e.clientX, e.clientY);
     const start: Record<Id, Frame> = {};
     // 잠긴 개체는 끌어도 움직이지 않는다
@@ -342,6 +352,7 @@ export function Canvas() {
 
   const startResize = (e: React.PointerEvent, id: Id, handle: Handle) => {
     e.stopPropagation();
+    clearBrowserSelection();
     const p = toStage(e.clientX, e.clientY);
     const lock = !!slide?.elements.find((el) => el.id === id)?.lockAspect;
     dragRef.current = { kind: "resize", id, start: frames[id], handle, px: p.x, py: p.y, lock };
@@ -350,6 +361,7 @@ export function Canvas() {
 
   const startGroupResize = (e: React.PointerEvent, box: Frame, handle: Handle) => {
     e.stopPropagation();
+    clearBrowserSelection();
     const p = toStage(e.clientX, e.clientY);
     const start: Record<Id, Frame> = {};
     selection.forEach((sid) => frames[sid] && (start[sid] = frames[sid]));
@@ -360,6 +372,7 @@ export function Canvas() {
 
   const startRotate = (e: React.PointerEvent, id: Id) => {
     e.stopPropagation();
+    clearBrowserSelection();
     dragRef.current = { kind: "rotate", id, start: frames[id] };
     viewportRef.current?.setPointerCapture(e.pointerId);
   };
@@ -368,6 +381,7 @@ export function Canvas() {
     if (e.button !== 0 || tool !== "select") return;
     const s = editor();
     s.setEditingText(null);
+    clearBrowserSelection();
     const p = toStage(e.clientX, e.clientY);
     const additive = e.shiftKey || e.ctrlKey;
     if (!additive) s.setSelection([]);
@@ -389,9 +403,12 @@ export function Canvas() {
     if (!el) return;
     e.stopPropagation();
     if (el.content.type === "text") editTextAt(el.id, e.clientX, e.clientY);
-    else if (el.content.type === "image") !el.locked && useCrop.getState().start(el.id);
-    else if (el.content.type === "table") startTableEditAt(el.id, toStage(e.clientX, e.clientY));
-    else openObjectPane(el.content.type);
+    else {
+      clearBrowserSelection();
+      if (el.content.type === "image") !el.locked && useCrop.getState().start(el.id);
+      else if (el.content.type === "table") startTableEditAt(el.id, toStage(e.clientX, e.clientY));
+      else openObjectPane(el.content.type);
+    }
   };
 
   const single = selection.length === 1 ? selection[0] : null;
@@ -419,6 +436,9 @@ export function Canvas() {
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onDragStart={(e) => {
+        if (!(e.target as HTMLElement | null)?.closest?.(".text-editor, .tbl-edit, input, textarea")) e.preventDefault();
+      }}
       onContextMenu={(e) => {
         if (tool !== "select" || editingTextId) return;
         e.preventDefault();
