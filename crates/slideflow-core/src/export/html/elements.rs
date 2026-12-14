@@ -102,6 +102,7 @@ pub(super) fn render_element_in(
         Content::Diagram(_) => "sf-diagram",
         Content::Equation(_) => "sf-equation",
         Content::Model3d(_) => "sf-model",
+        Content::Code(_) => "sf-code",
         Content::Frame(_) => "sf-frame",
         Content::Zoom(_) => "sf-zoom",
         Content::Cameo(_) => "sf-cameo",
@@ -430,6 +431,7 @@ pub(super) fn render_element_in(
         Content::Diagram(d) => diagram::render_diagram(out, d, &doc.theme, el.frame.w, el.frame.h),
         Content::Equation(e) => objects::render_equation(out, e),
         Content::Model3d(m) => objects::render_model3d(out, doc, m, assets),
+        Content::Code(c) => crate::export::code::render_code(out, c),
         Content::Zoom(z) => render_zoom(out, doc, el, z, assets),
         Content::Cameo(c) => render_cameo(out, el, c),
         Content::Frame(fc) => {

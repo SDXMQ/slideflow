@@ -763,17 +763,19 @@ impl Presentation {
     }
 
     /// 이 문서를 온전히 읽고 편집할 수 있는 최소 스키마 버전.
-    /// v2 전용 기능(프레임·줌·컴포넌트·토큰·반응형·스크립트·스타일시트·구역)을 쓰면 2, 아니면 1.
+    /// v2 전용 기능(프레임·줌·카메오·코드 블록·컴포넌트·토큰·반응형·스크립트·스타일시트·구역)을 쓰면 2, 아니면 1.
     pub fn required_reader_version(&self) -> u32 {
         let uses_v2 = !self.tokens.is_empty()
             || !self.breakpoints.is_empty()
             || !self.script.is_empty()
             || !self.stylesheet.is_empty()
             || !self.sections.is_empty()
-            || self
-                .all_slides()
-                .flat_map(|s| s.elements.iter())
-                .any(|el| matches!(el.content, Content::Frame(_) | Content::Zoom(_) | Content::Cameo(_)) || el.web.component.is_some());
+            || self.all_slides().flat_map(|s| s.elements.iter()).any(|el| {
+                matches!(
+                    el.content,
+                    Content::Frame(_) | Content::Zoom(_) | Content::Cameo(_) | Content::Code(_)
+                ) || el.web.component.is_some()
+            });
         if uses_v2 { 2 } else { 1 }
     }
 

@@ -1,4 +1,4 @@
-//! 표·차트·다이어그램·수식·3D 모델 요소의 내용 (`Content` 의 개체 변형들).
+//! 표·차트·다이어그램·수식·3D 모델·코드 블록 요소의 내용 (`Content` 의 개체 변형들).
 //!
 //! 모두 `Content` 안에 `"type"` 태그로 들어간다. 새 필드는 `#[serde(default)]` 로만 추가한다.
 
@@ -438,6 +438,67 @@ impl Model3dContent {
         let finite = [self.yaw, self.pitch, self.zoom, self.rotate_speed].iter().all(|v| v.is_finite());
         if !finite || !(-89.0..=89.0).contains(&self.pitch) || !(0.1..=10.0).contains(&self.zoom) || self.rotate_speed.abs() > 720.0 {
             return Err("3D 모델 보기 값이 범위를 벗어남".into());
+        }
+        Ok(())
+    }
+}
+
+// ---------- 코드 블록 ----------
+
+/// 코드 블록: 사용자가 쓴 HTML·CSS·JS 를 격리된 iframe(sandbox="allow-scripts") 안에서 돌린다.
+/// 슬라이드 쇼·미리 보기·내보낸 HTML 에서 실행되고, 편집 캔버스에는 자리 표시만 보인다.
+/// `libraries` 는 [`crate::export::code::LIBRARIES`] 의 id (CDN 에서 버전 고정·무결성 검사로 불러온다).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodeContent {
+    #[serde(default)]
+    pub html: String,
+    #[serde(default)]
+    pub css: String,
+    /// `<script type="module">` 로 실행된다 (`import * as THREE from "three"` 가능).
+    #[serde(default)]
+    pub js: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub libraries: Vec<String>,
+    /// 쇼에서 마우스·키 입력을 코드가 받는다. false 면 누르면 슬라이드가 넘어간다.
+    #[serde(default = "yes")]
+    pub interactive: bool,
+    /// 편집 화면 자리 표시에 쓰는 이름 (비면 "코드 블록").
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+}
+
+/// 코드 블록 HTML·CSS·JS 를 합친 최대 크기 (바이트).
+pub const MAX_CODE_BYTES: usize = 1024 * 1024;
+
+impl Default for CodeContent {
+    fn default() -> Self {
+        Self {
+            html: String::new(),
+            css: String::new(),
+            js: String::new(),
+            libraries: vec![],
+            interactive: true,
+            name: String::new(),
+        }
+    }
+}
+
+impl CodeContent {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.html.len() + self.css.len() + self.js.len() > MAX_CODE_BYTES {
+            return Err("코드 블록은 HTML·CSS·JS 를 합쳐 1MB 까지".into());
+        }
+        if self.name.chars().count() > 80 {
+            return Err("코드 블록 이름은 80자까지".into());
+        }
+        for (i, id) in self.libraries.iter().enumerate() {
+            if crate::export::code::library(id).is_none() {
+                return Err(format!("알 수 없는 라이브러리: {id}"));
+            }
+            if self.libraries[..i].contains(id) {
+                return Err(format!("라이브러리가 두 번 들어 있음: {id}"));
+            }
         }
         Ok(())
     }

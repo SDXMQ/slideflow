@@ -7,6 +7,15 @@
 import "../../../runtime/slideflow-tools.js";
 import "../../../runtime/slideflow-tools.css";
 import "../../../runtime/slideflow-runtime.js";
+import { codeDocUrl } from "../editor/codeTemplates.ts";
+import { hasBackend } from "../ipc.ts";
+
+// 코드 블록 iframe 은 웹뷰 CSP 가 srcdoc 스크립트를 막으므로 sf-code 프로토콜 문서를 띄운다 (src-tauri serve_code).
+// 매번 새 주소라 고친 코드가 바로 반영된다.
+if (hasBackend) {
+  const windows = /Windows/i.test(navigator.userAgent);
+  (window as unknown as { SlideFlowCodeUrl?: (id: string) => string }).SlideFlowCodeUrl = (id) => codeDocUrl(id, windows, Date.now());
+}
 
 export interface DeckState {
   index: number;

@@ -1020,6 +1020,7 @@ pub(crate) fn validate_content(content: &Content) -> Result<()> {
         Content::Diagram(d) => d.validate().map_err(Error::Invalid),
         Content::Equation(e) => e.validate().map_err(Error::Invalid),
         Content::Model3d(m) => m.validate().map_err(Error::Invalid),
+        Content::Code(c) => c.validate().map_err(Error::Invalid),
         Content::Frame(f) => f.validate().map_err(Error::Invalid),
         Content::Zoom(z) => z.validate().map_err(Error::Invalid),
         Content::Path(p) => p.validate().map_err(Error::Invalid),

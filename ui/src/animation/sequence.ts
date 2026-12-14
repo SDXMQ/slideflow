@@ -371,6 +371,7 @@ export function elementLabel(el: Element): string {
   if (c.type === "video") return "비디오";
   if (c.type === "audio") return "오디오";
   if (c.type === "cameo") return "카메오";
+  if (c.type === "code") return c.name || "코드 블록";
   return (c as { type: string }).type;
 }
 

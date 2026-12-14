@@ -4,6 +4,7 @@ import {
   Calendar,
   Camera,
   ChartColumn,
+  CodeXml,
   Disc,
   Hash,
   Image,
@@ -32,6 +33,8 @@ import type { RibbonTabDef } from "../registry.ts";
 import { TablePicker } from "../insert/TablePicker.tsx";
 import { captureScreenshot, insertCameo } from "../../editor/capture.ts";
 import { insertModel3d } from "../../editor/model3d.ts";
+import { insertCodeBlock } from "../../editor/codeBlock.ts";
+import { CODE_TEMPLATES } from "../../editor/codeTemplates.ts";
 import { CHART_KINDS, DIAGRAM_LAYOUTS, EQUATION_PRESETS, insertChart, insertDiagram, insertEquation, insertTable } from "../../editor/objects.ts";
 import { layoutChoices, slideFor } from "../../editor/layouts.ts";
 import { addSlide } from "../../editor/actions.ts";
@@ -416,6 +419,26 @@ function InsertTab() {
               onClick={() => setMediaOptions({ loop: !mediaOpt("loop") })}
             />
           </RibbonStack>
+      </RibbonGroup>
+
+      <RibbonGroup label="코드">
+        <RibbonDropdown size="large" icon={CodeXml} label="코드 블록" disabled={!hasDoc} title="HTML·CSS·JS 로 만든 움직이는 개체 삽입 (three.js·p5.js·물리 등 라이브러리 선택)">
+          {(close) => (
+            <>
+              <MenuHeader>템플릿으로 시작</MenuHeader>
+              {CODE_TEMPLATES.map((t) => (
+                <MenuItem
+                  key={t.id}
+                  label={t.label}
+                  onClick={() => {
+                    close();
+                    void insertCodeBlock(t.id);
+                  }}
+                />
+              ))}
+            </>
+          )}
+        </RibbonDropdown>
       </RibbonGroup>
 
       {footer && <FooterDialog focus={footer.focus} onClose={() => setFooter(null)} />}

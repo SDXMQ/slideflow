@@ -710,6 +710,55 @@
   white-space: pre;
 }
 
+/* ---------- 코드 블록 창 ---------- */
+.code-block-pane .bg-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+.code-template {
+  flex: none;
+  font-size: 12px;
+  max-width: 130px;
+}
+.code-size {
+  margin-left: auto;
+  font-size: 11px;
+}
+.code-preview {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: repeating-conic-gradient(#f1f3f6 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
+  display: grid;
+  place-items: center;
+}
+.code-preview iframe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  transform-origin: 0 0;
+  background: transparent;
+}
+.code-libs {
+  display: grid;
+  gap: 6px;
+}
+.code-lib {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.code-lib input {
+  margin-top: 3px;
+}
+.code-lib-text {
+  min-width: 0;
+}
+
 /* ---------- 서식 창: 탭 · 아이콘 그룹 · 접히는 섹션 ---------- */
 .fmt-pane {
   gap: 6px;

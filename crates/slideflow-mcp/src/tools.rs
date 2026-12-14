@@ -612,6 +612,7 @@ fn kind_name(c: &Content) -> &'static str {
         Content::Diagram(_) => "diagram",
         Content::Equation(_) => "equation",
         Content::Model3d(_) => "model3d",
+        Content::Code(_) => "code",
         Content::Zoom(_) => "zoom",
         Content::Cameo(_) => "cameo",
         Content::Frame(_) => "frame",

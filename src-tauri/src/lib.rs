@@ -149,12 +149,46 @@ fn serve_asset(app: &tauri::AppHandle, request: http::Request<Vec<u8>>) -> http:
         .unwrap()
 }
 
+/// 코드 블록 요소의 iframe 문서 (`sf-code://localhost/<요소 id>`).
+/// 편집기 창의 CSP는 인라인 스크립트를 막으므로 사용자 코드는 별도 출처의 이 문서로 띄운다.
+/// iframe은 `sandbox="allow-scripts"`(same-origin 없음)라 덱·IPC에 닿지 못한다.
+fn serve_code(app: &tauri::AppHandle, request: http::Request<Vec<u8>>) -> http::Response<Vec<u8>> {
+    let el_id = request.uri().path().rsplit('/').next().unwrap_or("");
+    if el_id.is_empty() || !el_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return asset_error_response(StatusCode::NOT_FOUND, b"code block not found");
+    }
+    let state = app.state::<AppState>();
+    let doc = state
+        .editor
+        .lock()
+        .ok()
+        .and_then(|ed| match ed.doc().element(el_id).map(|el| &el.content) {
+            Some(slideflow_core::model::Content::Code(c)) => Some(slideflow_core::export::code::code_document(c)),
+            _ => None,
+        });
+    let Some(doc) = doc else {
+        return asset_error_response(StatusCode::NOT_FOUND, b"code block not found");
+    };
+    http::Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        // 사용자 코드는 내보낸 HTML에서처럼 자유롭게 돌게 둔다 (격리는 iframe sandbox가 맡는다)
+        .header(
+            "Content-Security-Policy",
+            "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; script-src * data: blob: 'unsafe-inline' 'unsafe-eval'",
+        )
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(doc.into_bytes())
+        .unwrap()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new())
         .register_uri_scheme_protocol("sf-asset", |ctx, request| serve_asset(ctx.app_handle(), request))
+        .register_uri_scheme_protocol("sf-code", |ctx, request| serve_code(ctx.app_handle(), request))
         // 저장하지 않은 변경이 있으면 닫기를 막고 프런트에 묻게 한다 (저장/버리기/취소 뒤 quit_app)
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
