@@ -177,6 +177,11 @@ pub enum Command {
         element_id: Id,
         content: Content,
     },
+    /// 요소 내용을 다른 종류로 변환 (텍스트 → 다이어그램 등). 프레임과의 상호 변환은 불가.
+    ConvertContent {
+        element_id: Id,
+        content: Content,
+    },
     /// 문서 글꼴 목록 교체 (글꼴 추가·가져오기·빼기).
     SetFonts {
         fonts: Vec<crate::model::DocFont>,
@@ -270,6 +275,20 @@ pub enum Command {
     SetResponsiveFrames {
         breakpoint: crate::model::BreakpointKind,
         frames: Vec<(Id, Frame)>,
+    },
+    /// 개체 이름 변경 (선택 창). None 또는 빈 문자열이면 이름 지움.
+    SetElementName {
+        element_id: Id,
+        name: Option<String>,
+    },
+    /// 개체 숨기기 (편집 화면·내보내기·쇼에서 숨김).
+    SetElementHidden {
+        element_id: Id,
+        hidden: bool,
+    },
+    /// 문서 메타 속성(제목·작성자·주제·키워드·범주)과 보호 설정 교체.
+    SetMetaProperties {
+        props: crate::model::MetaProperties,
     },
 }
 
@@ -525,6 +544,7 @@ impl Command {
                 }
             }
             SetTextContent { element_id, content } => {
+                validate_text(&content)?;
                 let el = element_mut(doc, &element_id)?;
                 match &mut el.content {
                     crate::model::Content::Text(t) => {
@@ -609,6 +629,7 @@ impl Command {
                 SetSlideHidden { slide_id, hidden: old }
             }
             SetShowSettings { show } => {
+                show.validate().map_err(Error::Invalid)?;
                 let old = std::mem::replace(&mut doc.show, show);
                 SetShowSettings { show: old }
             }
@@ -654,6 +675,15 @@ impl Command {
                 }
                 let old = std::mem::replace(&mut el.content, content);
                 SetContent { element_id, content: old }
+            }
+            ConvertContent { element_id, content } => {
+                validate_content(&content)?;
+                let el = element_mut(doc, &element_id)?;
+                if matches!(el.content, Content::Frame(_)) || matches!(content, Content::Frame(_)) {
+                    return Err(Error::Invalid("프레임은 다른 종류로 변환할 수 없음".into()));
+                }
+                let old = std::mem::replace(&mut el.content, content);
+                ConvertContent { element_id, content: old }
             }
             SetFonts { fonts } => {
                 for f in &fonts {
@@ -840,6 +870,44 @@ impl Command {
                 let old = std::mem::replace(&mut doc.script, script);
                 SetScript { script: old }
             }
+            SetElementName { element_id, name } => {
+                let clean = name.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                if clean.as_ref().is_some_and(|s| s.chars().count() > 120) {
+                    return Err(Error::Invalid("개체 이름은 120자까지".into()));
+                }
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.name, clean);
+                SetElementName { element_id, name: old }
+            }
+            SetElementHidden { element_id, hidden } => {
+                let el = element_mut(doc, &element_id)?;
+                let old = std::mem::replace(&mut el.hidden, hidden);
+                SetElementHidden { element_id, hidden: old }
+            }
+            SetMetaProperties { mut props } => {
+                props.title = props.title.trim().to_string();
+                props.author = props.author.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.subject = props.subject.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.category = props.category.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.keywords = props
+                    .keywords
+                    .into_iter()
+                    .map(|k| k.trim().to_string())
+                    .filter(|k| !k.is_empty())
+                    .collect();
+                props.password_hash = props.password_hash.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.validate().map_err(Error::Invalid)?;
+                let prev = crate::model::MetaProperties::from_meta(&doc.meta);
+                doc.meta.title = props.title;
+                doc.meta.author = props.author;
+                doc.meta.subject = props.subject;
+                doc.meta.keywords = props.keywords;
+                doc.meta.category = props.category;
+                doc.meta.finalized = props.finalized;
+                doc.meta.read_only = props.read_only;
+                doc.meta.password_hash = props.password_hash;
+                SetMetaProperties { props: prev }
+            }
         })
     }
 }
@@ -928,9 +996,25 @@ fn set_slide_size(doc: &mut Presentation, size: Size, resize: ResizeMode) -> Res
     Ok(Command::Batch { commands: inverse })
 }
 
+/// 텍스트 상자 설정 검사 (다단 1~3, 단 간격 0..=500px).
+fn validate_text(t: &TextContent) -> Result<()> {
+    if let Some(cols) = t.columns
+        && !(1..=3).contains(&cols)
+    {
+        return Err(Error::Invalid("단 수는 1~3까지 설정할 수 있음".into()));
+    }
+    if let Some(gap) = t.column_gap
+        && (!gap.is_finite() || !(0.0..=500.0).contains(&gap))
+    {
+        return Err(Error::Invalid("단 간격은 0~500px 사이여야 함".into()));
+    }
+    Ok(())
+}
+
 /// 개체 내용 검사 (삽입·교체 공통).
 pub(crate) fn validate_content(content: &Content) -> Result<()> {
     match content {
+        Content::Text(t) => validate_text(t),
         Content::Table(t) => t.validate().map_err(Error::Invalid),
         Content::Chart(c) => c.validate().map_err(Error::Invalid),
         Content::Diagram(d) => d.validate().map_err(Error::Invalid),
@@ -979,6 +1063,9 @@ fn assign_element_ids(doc: &mut Presentation, slide: &mut Slide) {
             }
             for a in &mut el.animations {
                 a.more.trigger_el.iter_mut().for_each(map);
+                if let Some(bt) = &mut a.bookmark_trigger {
+                    map(&mut bt.media_id);
+                }
             }
             if let Content::Frame(fc) = &mut el.content {
                 fc.children.iter_mut().for_each(map);

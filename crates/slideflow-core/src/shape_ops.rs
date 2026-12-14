@@ -13,7 +13,7 @@ use crate::command::Command;
 use crate::export::shapes::{PartKind, geom};
 use crate::model::{Content, Element, Frame, Id, PathContent, PathNode, Presentation, ShapeKind, SubPath};
 
-/// 도형 병합 방식 (PowerPoint 의 "도형 병합" 메뉴와 같은 다섯 가지).
+/// 다섯 가지 도형 병합 연산 방식.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum MergeOp {
@@ -349,7 +349,11 @@ pub fn merge_command(doc: &Presentation, ids: &[Id], how: MergeOp) -> Result<Com
         .ok_or("요소를 찾을 수 없습니다")?;
     let mut els = vec![];
     for id in ids {
-        let el = slide.elements.iter().find(|e| &e.id == id).ok_or("같은 슬라이드의 도형만 병합할 수 있습니다")?;
+        let el = slide
+            .elements
+            .iter()
+            .find(|e| &e.id == id)
+            .ok_or("같은 슬라이드의 도형만 병합할 수 있습니다")?;
         if !matches!(el.content, Content::Shape { .. } | Content::Path(_)) {
             return Err("도형만 병합할 수 있습니다".into());
         }

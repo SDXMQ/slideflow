@@ -53,7 +53,6 @@
  *   rewind: true             끝나면 처음 상태로 after: "hide"|"hide-click"|"dim" (+ dim: 색)
  *   trig: "요소 id"           그 요소를 누를 때 따로 재생 (클릭 순서에서 빠짐)
  *   seq: "word"|"letter"     단어·글자 단위 (stagger: 재생 시간 대비 간격, 기본 0.1)
- *   preset "motion-path" + path: [[x,y],…] (원래 자리 기준 px), rot: true 진행 방향으로 회전
  *   추가 프리셋: appear, wipe-in-*, split-in, wheel-in, grow-turn-in, swivel-in, bounce-in, float-in, rise-up
  *   (와 짝인 끝내기), teeter, color-pulse, bold-flash, darken, lighten, desaturate, grow-shrink
  */
@@ -385,10 +384,112 @@
           });
         }
       };
+    },
+    'line-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return { keyframes: [], duration: 800, easing: 'ease-in-out', hold: true, parts: function () { return lineColorParts(el, c); } };
+    },
+    'object-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () { return fillColorParts(el, c).concat(lineColorParts(el, c)); }
+      };
+    },
+    'complementary-color': function (el) {
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () { return complementaryColorParts(el); }
+      };
+    },
+    'brush-color': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () {
+          var parts = fontColorParts(el, c);
+          var cs = getComputedStyle(el);
+          if (cs.backgroundColor && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor)) {
+            parts = parts.concat(fillColorParts(el, c));
+          }
+          return parts;
+        }
+      };
+    },
+    'bold-reveal': function (el) {
+      return {
+        keyframes: [],
+        duration: 600,
+        easing: 'ease-out',
+        hold: true,
+        parts: function () {
+          return textBlocks(el).map(function (b) {
+            return { el: b, keyframes: [{ fontWeight: getComputedStyle(b).fontWeight || '400' }, { fontWeight: '800' }] };
+          });
+        }
+      };
     }
   };
 
   var DEFAULT_EMPHASIS_COLOR = '#e53935';
+
+  function complementaryColor(str) {
+    var m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(str || '');
+    if (!m) return DEFAULT_EMPHASIS_COLOR;
+    return 'rgb(' + (255 - Math.round(Number(m[1]))) + ', ' + (255 - Math.round(Number(m[2]))) + ', ' + (255 - Math.round(Number(m[3]))) + ')';
+  }
+
+  function lineColorParts(el, c) {
+    var parts = [];
+    toArray(el.querySelectorAll('svg *')).forEach(function (n) {
+      var st = n.getAttribute('stroke');
+      if (n.tagName.toLowerCase() !== 'svg' && st && st !== 'none') {
+        parts.push({ el: n, keyframes: [{ stroke: getComputedStyle(n).stroke }, { stroke: c }] });
+      }
+    });
+    var cs = getComputedStyle(el);
+    if (parseFloat(cs.borderWidth) > 0) {
+      parts.push({ el: el, keyframes: [{ borderColor: cs.borderColor }, { borderColor: c }] });
+    }
+    return parts.length ? parts : fontColorParts(el, c);
+  }
+
+  function complementaryColorParts(el) {
+    var parts = [];
+    toArray(el.querySelectorAll('svg *')).forEach(function (n) {
+      if (n.tagName.toLowerCase() === 'svg') return;
+      var cs = getComputedStyle(n);
+      var f = n.getAttribute('fill');
+      if (f && f !== 'none' && !/^(defs|stop|pattern|lineargradient|radialgradient)$/i.test(n.tagName)) {
+        parts.push({ el: n, keyframes: [{ fill: cs.fill }, { fill: complementaryColor(cs.fill) }] });
+      }
+      var st = n.getAttribute('stroke');
+      if (st && st !== 'none') {
+        parts.push({ el: n, keyframes: [{ stroke: cs.stroke }, { stroke: complementaryColor(cs.stroke) }] });
+      }
+    });
+    var ecs = getComputedStyle(el);
+    var bg = ecs.backgroundColor;
+    if (bg && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(bg)) {
+      parts.push({ el: el, keyframes: [{ backgroundColor: bg }, { backgroundColor: complementaryColor(bg) }] });
+    }
+    if (!parts.length) {
+      textBlocks(el).forEach(function (b) {
+        var cur = getComputedStyle(b).color;
+        parts.push({ el: b, keyframes: [{ color: cur }, { color: complementaryColor(cur) }] });
+      });
+    }
+    return parts;
+  }
 
   /** 색 문자열을 CSS 가 받는 것만 통과 (손으로 쓴 HTML 도 받으므로 다시 확인) */
   function safeColor(c) {
@@ -525,13 +626,14 @@
             el: el, host: el, i: i, j: j, k: 0, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
             delay: a.delay, duration: a.duration, easing: a.easing, to: a.to, color: a.color, amount: a.amount,
             repeat: a.repeat, until: a.until, rewind: !!a.rewind, after: a.after, dim: a.dim,
-            // 미디어 책갈피 트리거는 '요소id@책갈피id' 를 키로 쓴다 (누를 때 트리거와 따로)
-            trig: typeof a.trig === 'string' ? a.trig + (typeof a.mark === 'string' && a.mark ? '@' + a.mark : '') : null,
-            path: a.path, rot: !!a.rot
+            trig: typeof a.trig === 'string' && a.trig ? a.trig : null,
+            sound: a.sound || null, rev: !!a.rev,
+            bm: a.bm && typeof a.bm === 'object' ? a.bm : null
           };
           // 단어·글자 단위: 한 번의 재생 안에서 조각이 stagger 간격으로 차례로 (첫 조각만 원래 트리거)
           var bits = a.seq === 'word' || a.seq === 'letter' ? splitText(el, a.seq) : [];
           if (bits.length) {
+            if (base.rev) bits = bits.slice().reverse();
             var gap = num(a.duration, 500) * Math.max(0, Math.min(1, num(a.stagger, 0.1)));
             bits.forEach(function (b, k) {
               var en = assign({}, base);
@@ -547,6 +649,7 @@
           }
           var paras = a.seq === 'paragraph' ? paragraphs(el) : [];
           if (!paras.length) return entries.push(base);
+          if (base.rev) paras = paras.slice().reverse();
           // 단락별로: 첫 단락은 원래 트리거, 다음 단락은 클릭이면 클릭마다, 아니면 앞 단락 다음에
           paras.forEach(function (p, k) {
             var en = assign({}, base);
@@ -623,34 +726,52 @@
   }
 
   /**
-   * 슬라이드의 클릭 단계 목록. steps.triggers = { 요소 id: 단계 } 는 그 요소를 누를 때 따로 재생되는
-   * 트리거 애니메이션이다 (클릭 순서에 들어가지 않음).
+   * 슬라이드의 클릭 단계 및 책갈피 트리거 목록.
+   * steps.triggers = { 요소 id: 단계 } 는 그 요소를 누를 때 따로 재생되는 트리거 애니메이션이다.
    */
-  function buildSteps(slide) {
+  function buildSlideAnim(slide) {
     var steps = [];
     var triggers = {};
+    var bmTriggers = [];
     var cur = null;
     var prevStart = 0;
     var prevEnd = 0;
-    var tcur = {}; // 트리거별 { step, prevStart, prevEnd }
+    var tcur = {}; // 트리거별 { step, s, e }
 
-    var moved = []; // move-to·이동 경로: 요소별 마지막 도착 상태 [{ el, st }]
+    var moved = []; // move-to: 요소별 마지막 도착 상태 [{ el, st }]
 
     animEntries(slide).forEach(function (en) {
       var el = en.el;
       var name = en.name;
       if (!name || name === 'none') return;
-      var def = name === 'move-to' ? moveDef(el, en.to, moved) : name === 'motion-path' ? pathDef(el, en, moved) : resolvePreset(name, el, en);
+      var def = name === 'move-to' ? moveDef(el, en.to, moved) : resolvePreset(name, el, en);
       if (!def) {
         warn('알 수 없는 애니메이션 프리셋: ' + name, el);
         return;
       }
-      var trigger = en.trigger || 'on-click';
       var duration = num(en.duration, def.duration);
       var delay = num(en.delay, 0);
       var iterations = num((en.host || el).getAttribute('data-anim-iterations'), 1);
       if (en.until === 'click' || en.until === 'end') iterations = Infinity;
       else if (num(en.repeat, 0) > 1) iterations = Math.min(1000, num(en.repeat, 1));
+      if (en.bm && en.bm.m && en.bm.b) {
+        bmTriggers.push({
+          el: el,
+          def: def,
+          start: delay,
+          duration: duration,
+          iterations: iterations,
+          easing: en.easing || def.easing,
+          until: iterations === Infinity ? (en.until === 'click' ? 'click' : 'end') : null,
+          rewind: en.rewind,
+          after: en.after,
+          dim: en.dim,
+          sound: en.sound || null,
+          bm: en.bm
+        });
+        return;
+      }
+      var trigger = en.trigger || 'on-click';
       var item = {
         el: el,
         def: def,
@@ -660,7 +781,8 @@
         until: iterations === Infinity ? (en.until === 'click' ? 'click' : 'end') : null,
         rewind: en.rewind,
         after: en.after,
-        dim: en.dim
+        dim: en.dim,
+        sound: en.sound || null
       };
       var len = duration * (iterations === Infinity ? 1 : iterations);
       if (en.trig) {
@@ -687,45 +809,11 @@
       prevEnd = item.start + len;
     });
     steps.triggers = triggers;
-    return steps;
+    return { steps: steps, bmTriggers: bmTriggers };
   }
 
-  /* 이동 경로: path 점 [[x, y], …] (원래 자리 기준 px) 를 따라 간다. 앞 움직임이 끝난 곳에서 시작하고 끝 위치를 유지한다. */
-  function pathDef(el, en, moved) {
-    var pts = Array.isArray(en.path) ? en.path.filter(function (p) {
-      return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]);
-    }) : [];
-    if (pts.length < 2) return null;
-    var rec = null;
-    for (var i = 0; i < moved.length; i++) if (moved[i].el === el) rec = moved[i];
-    var from = rec ? rec.st : { x: 0, y: 0, sx: 1, sy: 1, r: 0, o: 1 };
-    var rot0 = baseRotation(el);
-    var x0 = from.x - pts[0][0];
-    var y0 = from.y - pts[0][1];
-    var total = 0;
-    var seg = [0];
-    for (var k = 1; k < pts.length; k++) {
-      total += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-      seg.push(total);
-    }
-    var kf = pts.map(function (p, j) {
-      var ang = 0;
-      if (en.rot) {
-        var a = pts[Math.max(0, j - 1)];
-        var b = pts[Math.min(pts.length - 1, j === 0 ? 1 : j)];
-        ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-      }
-      return {
-        offset: total ? seg[j] / total : j / (pts.length - 1),
-        transform: 'translate(' + (x0 + p[0]) + 'px,' + (y0 + p[1]) + 'px) rotate(' + (rot0 + from.r + ang) + 'deg) scale(' + from.sx + ',' + from.sy + ')',
-        opacity: from.o
-      };
-    });
-    var last = pts[pts.length - 1];
-    var st = { x: x0 + last[0], y: y0 + last[1], sx: from.sx, sy: from.sy, r: from.r, o: from.o };
-    if (rec) rec.st = st;
-    else moved.push({ el: el, st: st });
-    return { kind: 'move', keyframes: kf, duration: 2000, easing: 'ease-in-out' };
+  function buildSteps(slide) {
+    return buildSlideAnim(slide).steps;
   }
 
   /* 요소 자체 회전(도). 단일 HTML 은 style 속성에, zip 내보내기는 css/style.css 에 있다. */
@@ -1107,11 +1195,16 @@
         // 'letterbox' | 'fill'
         fit: root.getAttribute('data-fit') === 'fill' ? 'fill' : 'letterbox',
         // data-advance-after 자동 넘김과 전환 소리 (에디터 미리보기는 끌 수 있다)
-        autoAdvance: true,
+        autoAdvance: root.getAttribute('data-auto-advance') !== 'false',
         sound: true
       },
       options || {}
     );
+    var showKind = root.getAttribute('data-show-kind') || 'speaker';
+    if (showKind === 'kiosk') {
+      opts.loop = true;
+      opts.clickToAdvance = false;
+    }
 
     var self = this;
     var stage = root.querySelector(':scope > .sf-stage');
@@ -1122,12 +1215,33 @@
       toArray(root.querySelectorAll(':scope > .sf-slide')).forEach(function (s) { stage.appendChild(s); });
       root.insertBefore(stage, root.firstChild);
     }
-    // 숨긴 슬라이드(data-hidden="true")는 탐색 목록에서 뺀다 (DOM 에는 남고 보이지 않음)
-    var slides = toArray(stage.querySelectorAll(':scope > .sf-slide')).filter(function (s) {
-      return s.getAttribute('data-hidden') !== 'true';
+    var allSlides = toArray(stage.querySelectorAll(':scope > .sf-slide'));
+    var slideOrderAttr = root.getAttribute('data-slide-order');
+    var slides;
+    if (slideOrderAttr) {
+      var byId = {};
+      allSlides.forEach(function (s) {
+        var sid = s.getAttribute('data-slide-id');
+        if (sid) byId[sid] = s;
+      });
+      slides = slideOrderAttr
+        .split(',')
+        .map(function (id) { return byId[id.trim()]; })
+        .filter(Boolean);
+      if (!slides.length) slides = allSlides;
+    } else {
+      // 숨긴 슬라이드(data-hidden="true")는 탐색 목록에서 뺀다 (DOM 에는 남고 보이지 않음)
+      slides = allSlides.filter(function (s) {
+        return s.getAttribute('data-hidden') !== 'true';
+      });
+      if (!slides.length) slides = allSlides; // 모두 숨김이면 전부 보여 줌
+    }
+    var noAnim = root.getAttribute('data-no-anim') === 'true';
+    var slideAnims = slides.map(function (s) {
+      return noAnim ? { steps: [], bmTriggers: [] } : buildSlideAnim(s);
     });
-    if (!slides.length) slides = toArray(stage.querySelectorAll(':scope > .sf-slide')); // 모두 숨김이면 전부 보여 줌
-    var steps = slides.map(buildSteps);
+    var steps = slideAnims.map(function (a) { return a.steps; });
+    var bmTriggers = slideAnims.map(function (a) { return a.bmTriggers; });
     fitText(stage);
     if (global.document.fonts && global.document.fonts.ready) global.document.fonts.ready.then(function () { fitText(stage); });
     var index = -1;
@@ -1135,6 +1249,7 @@
     var running = [];       // 현재 단계의 Animation 객체
     var loops = [];         // 끝없이 반복하는 효과 { anim, until: 'click'|'end' } (클릭 넘김을 막지 않게 running 과 따로 둔다)
     var hideNext = [];      // '다음 클릭 시 숨기기' 요소
+    var soundTimers = [];
     var transitionAnims = [];
     var autoTimer = 0;
     // 전환이 끝나면 재생할 자동 단계. 그 전에 넘기면 즉시 끝 상태로 보낸다.
@@ -1248,18 +1363,20 @@
       var seen = [];
       loops = [];
       hideNext = [];
+      var resetItem = function (it) {
+        // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
+        if (seen.indexOf(it.el) >= 0) return;
+        seen.push(it.el);
+        // 런타임이 만든 애니메이션만 취소한다 (효과 모듈·CSS 상시 모션은 그대로).
+        // 색·밑줄 강조는 안쪽 글자·SVG 에도 걸리므로 하위 트리까지 본다.
+        animsOf(it.el).forEach(function (a) { if (a.sfRuntime) a.cancel(); });
+        it.el.classList.remove('sf-gone');
+        it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
+      };
       allSteps(i).forEach(function (step) {
-        step.items.forEach(function (it) {
-          // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
-          if (seen.indexOf(it.el) >= 0) return;
-          seen.push(it.el);
-          // 런타임이 만든 애니메이션만 취소한다 (효과 모듈·CSS 상시 모션은 그대로).
-          // 색·밑줄 강조는 안쪽 글자·SVG 에도 걸리므로 하위 트리까지 본다.
-          animsOf(it.el).forEach(function (a) { if (a.sfRuntime) a.cancel(); });
-          it.el.classList.remove('sf-gone');
-          it.el.classList.toggle('sf-pending', it.def.kind === 'entrance');
-        });
+        step.items.forEach(resetItem);
       });
+      bmTriggers[i].forEach(resetItem);
     }
 
     function animsOf(el) {
@@ -1297,6 +1414,8 @@
         playStep(p, true);
       }
       clearTimeout(advanceTimer);
+      soundTimers.forEach(clearTimeout);
+      soundTimers = [];
       running.forEach(finishNow);
       running = [];
     }
@@ -1312,6 +1431,63 @@
       }, Math.max(0, wait) + num(after, 0));
     }
 
+    function playAnimItem(it, motion) {
+      var el = it.el;
+      el.classList.remove('sf-pending', 'sf-gone');
+      var timing = {
+        duration: motion ? it.duration : 0,
+        delay: motion ? it.start : 0,
+        iterations: motion ? it.iterations : 1,
+        easing: it.easing,
+        // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감 (색·투명·밑줄은 끝 상태 유지)
+        fill: it.def.kind === 'emphasis' ? (it.def.hold ? 'forwards' : 'none') : 'both'
+      };
+      var group = [el.animate(it.def.keyframes, timing)];
+      if (it.def.parts) {
+        it.def.parts().forEach(function (pt) {
+          group.push(pt.el.animate(pt.keyframes, timing));
+        });
+      }
+      var anim = group[0];
+      group.forEach(function (a) { a.sfRuntime = true; });
+      // 끝났을 때 처리 (되감기·퇴장·애니메이션 후). 즉시 끝낼 때는 finishNow 가 동기로 부른다.
+      var settled = false;
+      anim.sfDone = function () {
+        if (settled) return;
+        settled = true;
+        if (el.getAnimations().indexOf(anim) < 0) return; // 그 사이 초기화로 취소됨
+        if (it.rewind) {
+          group.forEach(function (a) { a.cancel(); });
+          if (it.def.kind === 'entrance') el.classList.add('sf-pending');
+          return;
+        }
+        if (it.def.kind === 'exit' || it.after === 'hide') el.classList.add('sf-gone');
+        else if (it.after === 'hide-click') hideNext.push(el);
+        else if (it.after === 'dim') {
+          fontColorParts(el, safeColor(it.dim) || '#9e9e9e').forEach(function (pt) {
+            var d = pt.el.animate(pt.keyframes, { duration: 0, fill: 'forwards' });
+            d.sfRuntime = true;
+          });
+        }
+      };
+      // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 sfDone 이 무시한다
+      anim.addEventListener('finish', function () { anim.sfDone(); });
+      if (!motion) {
+        group.forEach(finishNow);
+      } else if (it.iterations === Infinity) {
+        group.forEach(function (a) { loops.push({ anim: a, until: it.until }); });
+      } else {
+        group.forEach(function (a) { running.push(a); });
+      }
+      if (motion && opts.sound && it.sound && it.sound !== 'none') {
+        if (it.start > 0) {
+          soundTimers.push(setTimeout(function () { playSound(it.sound); }, it.start));
+        } else {
+          playSound(it.sound);
+        }
+      }
+    }
+
     function playStep(step, instant, trigger) {
       var motion = !instant && !reducedMotion();
       if (!trigger) {
@@ -1321,55 +1497,30 @@
         hideNext = [];
       }
       step.items.forEach(function (it) {
-        var el = it.el;
-        el.classList.remove('sf-pending', 'sf-gone');
-        var timing = {
-          duration: motion ? it.duration : 0,
-          delay: motion ? it.start : 0,
-          iterations: motion ? it.iterations : 1,
-          easing: it.easing,
-          // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감 (색·투명·밑줄은 끝 상태 유지)
-          fill: it.def.kind === 'emphasis' ? (it.def.hold ? 'forwards' : 'none') : 'both'
-        };
-        var group = [el.animate(it.def.keyframes, timing)];
-        if (it.def.parts) {
-          it.def.parts().forEach(function (pt) {
-            group.push(pt.el.animate(pt.keyframes, timing));
-          });
-        }
-        var anim = group[0];
-        group.forEach(function (a) { a.sfRuntime = true; });
-        // 끝났을 때 처리 (되감기·퇴장·애니메이션 후). 즉시 끝낼 때는 finishNow 가 동기로 부른다.
-        var settled = false;
-        anim.sfDone = function () {
-          if (settled) return;
-          settled = true;
-          if (el.getAnimations().indexOf(anim) < 0) return; // 그 사이 초기화로 취소됨
-          if (it.rewind) {
-            group.forEach(function (a) { a.cancel(); });
-            if (it.def.kind === 'entrance') el.classList.add('sf-pending');
-            return;
-          }
-          if (it.def.kind === 'exit' || it.after === 'hide') el.classList.add('sf-gone');
-          else if (it.after === 'hide-click') hideNext.push(el);
-          else if (it.after === 'dim') {
-            fontColorParts(el, safeColor(it.dim) || '#9e9e9e').forEach(function (pt) {
-              var d = pt.el.animate(pt.keyframes, { duration: 0, fill: 'forwards' });
-              d.sfRuntime = true;
-            });
-          }
-        };
-        // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 sfDone 이 무시한다
-        anim.addEventListener('finish', function () { anim.sfDone(); });
-        if (!motion) {
-          group.forEach(finishNow);
-        } else if (it.iterations === Infinity) {
-          group.forEach(function (a) { loops.push({ anim: a, until: it.until }); });
-        } else {
-          group.forEach(function (a) { running.push(a); });
-        }
+        playAnimItem(it, motion);
       });
     }
+
+    listen(root, 'sf:mediabookmark', function (e) {
+      if (index < 0 || !e.detail) return;
+      var motion = !reducedMotion();
+      bmTriggers[index].forEach(function (it) {
+        if (it.bm && it.bm.m === e.detail.mediaId && it.bm.b === e.detail.bookmarkId) {
+          playAnimItem(it, motion);
+        }
+      });
+    });
+
+    var hideMediaControls = root.getAttribute('data-media-controls') === 'false';
+    var noNarration = root.getAttribute('data-no-narration') === 'true';
+    toArray(stage.querySelectorAll('video, audio')).forEach(function (m) {
+      if (hideMediaControls) m.removeAttribute('controls');
+      if (noNarration && m.tagName.toLowerCase() === 'audio') {
+        m.muted = true;
+        m.setAttribute('data-sf-muted', 'true');
+      }
+      bindMediaEl(root, m);
+    });
 
     function isRunning() {
       return running.some(function (a) { return a.playState === 'running'; });
@@ -1649,8 +1800,10 @@
     };
     this.destroy = function () {
       if (self.tools) self.tools.destroy();
+      stopCameoStreams(root);
       finishTransition();
       stopRunning();
+      stopLoops();
       cleanups.forEach(function (fn) { fn(); });
       cleanups = [];
       delete root.__slideflow;
@@ -1670,11 +1823,17 @@
         if ((e.key === 'Enter' || e.key === ' ') && t && t !== root && t.closest && t.closest('a[href],button,summary,video,audio,iframe,[role="button"],[role="link"]')) return;
         switch (e.key) {
           case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter':
+            if (showKind === 'kiosk') return;
             self.next(); break;
           case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+            if (showKind === 'kiosk') return;
             self.prev(); break;
-          case 'Home': self.first(); break;
-          case 'End': self.last(); break;
+          case 'Home':
+            if (showKind === 'kiosk') return;
+            self.first(); break;
+          case 'End':
+            if (showKind === 'kiosk') return;
+            self.last(); break;
           case 'f': case 'F':
             if (global.document.fullscreenElement) global.document.exitFullscreen();
             else if (root.requestFullscreen) root.requestFullscreen();
@@ -1696,16 +1855,8 @@
       e.preventDefault();
       playStep(t[id], false, true);
     }, true);
-    // 미디어 책갈피 트리거: 재생이 책갈피에 닿으면(sf:mediabookmark) 그 순서를 재생
-    listen(root, 'sf:mediabookmark', function (e) {
-      if (index < 0 || !steps[index] || !e.detail) return;
-      var t = steps[index].triggers || {};
-      var step = t[e.detail.id + '@' + e.detail.mark];
-      if (step && slides[index].contains(e.target)) playStep(step, false, true);
-    });
     steps.forEach(function (list, i) {
       Object.keys(list.triggers || {}).forEach(function (id) {
-        if (id.indexOf('@') >= 0) return;
         var el = slides[i].querySelector('[data-el-id="' + id.replace(/[^\w-]/g, '') + '"]');
         if (el) el.classList.add('sf-trigger');
       });
@@ -1757,7 +1908,7 @@
 
     if (opts.hash) {
       listen(global, 'hashchange', function () {
-        var n = parseHash();
+        var n = parseHash(slides);
         if (n !== null && n !== index) self.goTo(n);
       });
     }
@@ -1781,7 +1932,7 @@
 
     /* ── 시작 ── */
     layout();
-    var startAt = opts.hash ? parseHash() : null;
+    var startAt = opts.hash ? parseHash(slides) : null;
     self.goTo(startAt === null ? 0 : startAt, { instant: true });
     if (opts.debug) checkOverflow(root);
     // 발표 중 도구 (slideflow-tools.js 가 함께 실렸을 때). 덱의 data-tools="false" 나 tools:false 면 끈다.
@@ -1791,9 +1942,17 @@
     root.__slideflow = self;
   }
 
-  function parseHash() {
-    var m = /^#\/(\d+)/.exec(global.location ? global.location.hash : '');
-    return m ? parseInt(m[1], 10) - 1 : null;
+  function parseHash(slides) {
+    var hash = global.location ? global.location.hash : '';
+    var m = /^#\/(\d+)/.exec(hash);
+    if (m) return parseInt(m[1], 10) - 1;
+    var s = /^#slide-([A-Za-z0-9_-]+)/.exec(hash);
+    if (s && slides) {
+      for (var k = 0; k < slides.length; k++) {
+        if (slides[k].getAttribute('data-slide-id') === s[1]) return k;
+      }
+    }
+    return null;
   }
 
   function warn(msg, el) {
@@ -1881,98 +2040,103 @@
     playSound: playSound,
     /** 넘치는 텍스트(data-autofit="shrink")를 상자에 맞게 줄인다 */
     fitText: fitText,
-    /** 미디어 트리밍·페이드·책갈피를 붙인다 (자동: 문서 로드·슬라이드 진입) */
-    mediaTimeline: mediaTimeline,
+    mediaGain: mediaGain,
     presets: { entrances: ENTRANCES, emphases: EMPHASES }
   };
   global.SlideFlow = api;
 
-  /* ── 삽입 탭: 미디어 재생 / 자동 날짜 ───────────────────────────
-   * 슬라이드가 바뀌면 다른 슬라이드의 비디오·오디오를 멈추고,
-   * 현재 슬라이드의 data-sf-autoplay 미디어를 처음부터 재생한다. */
-  /**
-   * 미디어 타임라인 (data-sf-trim="시작,끝" · data-sf-fade="인,아웃" · data-sf-volume · data-sf-marks="id:초 …", 단위 초).
-   * 트리밍 구간 밖으로 못 가게 하고, 끝에 닿으면 멈추거나(반복이면 처음으로) 페이드로 소리를 키우고 줄인다.
-   * 재생이 책갈피를 지나면 요소에서 sf:mediabookmark { id: 요소 id, mark } 를 올린다.
-   */
-  function mediaTimeline(m) {
-    if (m.sfTimeline) return m.sfTimeline;
-    var pair = function (name) {
-      var v = (m.getAttribute(name) || '').split(',');
-      return [parseFloat(v[0]) || 0, parseFloat(v[1]) || 0];
+  /* ── 삽입 탭: 미디어 재생·타임라인·책갈피 / 자동 날짜 ─────────────── */
+  function mediaGain(tMs, startMs, endMs, fadeInMs, fadeOutMs) {
+    var gain = 1;
+    if (fadeInMs > 0) gain = Math.min(gain, Math.max(0, (tMs - startMs) / fadeInMs));
+    if (fadeOutMs > 0 && endMs > startMs) gain = Math.min(gain, Math.max(0, (endMs - tMs) / fadeOutMs));
+    return Math.max(0, Math.min(1, gain));
+  }
+
+  function bindMediaEl(root, m) {
+    var hideIdle = m.getAttribute('data-sf-hide-idle') === 'true';
+    var updateHide = function () {
+      if (hideIdle) m.classList.toggle('sf-media-idle', m.paused || m.ended);
     };
-    var trim = pair('data-sf-trim');
-    var fade = pair('data-sf-fade');
-    var vol = m.hasAttribute('data-sf-volume') ? Math.max(0, Math.min(1, num(m.getAttribute('data-sf-volume'), 1))) : 1;
-    var marks = (m.getAttribute('data-sf-marks') || '').split(/\s+/).map(function (s) {
-      var k = s.lastIndexOf(':');
-      return k > 0 ? { id: s.slice(0, k), t: parseFloat(s.slice(k + 1)) } : null;
-    }).filter(function (b) { return b && isFinite(b.t); });
-    var tl = { start: trim[0], end: trim[1] };
-    var host = m.closest ? m.closest('[data-el-id]') : null;
-    var last = null;
-    var raf = 0;
-    var endAt = function () {
-      var d = isFinite(m.duration) ? m.duration : Infinity;
-      return tl.end > tl.start ? Math.min(tl.end, d) : d;
+    updateHide();
+    if (m._sfBound) return;
+    m._sfBound = true;
+
+    var trimStart = num(m.getAttribute('data-sf-trim-start'), 0) / 1000;
+    var rawEnd = m.getAttribute('data-sf-trim-end');
+    var trimEnd = rawEnd !== null && rawEnd !== '' ? num(rawEnd, 0) / 1000 : NaN;
+    var fadeInMs = num(m.getAttribute('data-sf-fade-in'), 0);
+    var fadeOutMs = num(m.getAttribute('data-sf-fade-out'), 0);
+    var baseVol = Math.max(0, Math.min(1, num(m.getAttribute('data-sf-volume'), 1)));
+    var rewind = m.getAttribute('data-sf-rewind') === 'true';
+    var bookmarks = [];
+    try {
+      var rawBm = m.getAttribute('data-sf-bookmarks');
+      if (rawBm) bookmarks = JSON.parse(rawBm) || [];
+    } catch (err) {
+      bookmarks = [];
+    }
+    m._sfFiredBm = {};
+
+    var applyVol = function () {
+      var tMs = (m.currentTime || 0) * 1000;
+      var endMs = isFinite(trimEnd) && trimEnd > 0 ? trimEnd * 1000 : (isFinite(m.duration) ? m.duration * 1000 : 0);
+      m.volume = Math.max(0, Math.min(1, baseVol * mediaGain(tMs, trimStart * 1000, endMs, fadeInMs, fadeOutMs)));
     };
-    var apply = function () {
-      var t = m.currentTime;
-      var end = endAt();
-      if (t < tl.start - 0.05) {
-        try { m.currentTime = tl.start; } catch (err) { /* 메타데이터 전 */ }
-        t = tl.start;
+    var seekStart = function () {
+      if (trimStart > 0 && (m.currentTime || 0) < trimStart) {
+        try { m.currentTime = trimStart; } catch (err) {}
       }
-      if (t >= end - 0.01 && isFinite(end)) {
+    };
+    m.addEventListener('loadedmetadata', function () {
+      seekStart();
+      applyVol();
+    });
+    m.addEventListener('play', function () {
+      m._sfFiredBm = {};
+      seekStart();
+      applyVol();
+      updateHide();
+    });
+    m.addEventListener('pause', updateHide);
+    m.addEventListener('ended', function () {
+      if (rewind) {
+        try { m.currentTime = trimStart; } catch (err) {}
+      }
+      m._sfFiredBm = {};
+      updateHide();
+    });
+    m.addEventListener('timeupdate', function () {
+      applyVol();
+      var nowMs = (m.currentTime || 0) * 1000;
+      var hostEl = m.closest('.sf-el');
+      var mediaId = hostEl ? hostEl.getAttribute('data-el-id') : '';
+      bookmarks.forEach(function (bm) {
+        if (!bm || !bm.id || m._sfFiredBm[bm.id] || nowMs < num(bm.t, 0)) return;
+        m._sfFiredBm[bm.id] = true;
+        if (typeof CustomEvent === 'function') {
+          (hostEl || root).dispatchEvent(
+            new CustomEvent('sf:mediabookmark', {
+              detail: { mediaId: mediaId, bookmarkId: bm.id, timeMs: bm.t },
+              bubbles: true
+            })
+          );
+        }
+      });
+      if (isFinite(trimEnd) && trimEnd > 0 && m.currentTime >= trimEnd) {
         if (m.loop) {
-          m.currentTime = tl.start;
-          t = tl.start;
-          last = null;
-        } else if (!m.paused) {
+          m._sfFiredBm = {};
+          try { m.currentTime = trimStart; } catch (err) {}
+          var p = m.play();
+          if (p && p.catch) p.catch(function () {});
+        } else {
           m.pause();
-          m.currentTime = end;
+          if (rewind) {
+            try { m.currentTime = trimStart; } catch (err) {}
+          }
         }
       }
-      var g = 1;
-      if (fade[0] > 0) g = Math.min(g, (t - tl.start) / fade[0]);
-      if (fade[1] > 0 && isFinite(end)) g = Math.min(g, (end - t) / fade[1]);
-      m.volume = Math.max(0, Math.min(1, g)) * vol;
-      if (!m.paused && last !== null && host) {
-        marks.forEach(function (b) {
-          if (b.t > last && b.t <= t) {
-            m.dispatchEvent(new CustomEvent('sf:mediabookmark', { bubbles: true, detail: { id: host.getAttribute('data-el-id'), mark: b.id, time: b.t } }));
-          }
-        });
-      }
-      last = m.paused ? null : t;
-    };
-    var tick = function () {
-      raf = 0;
-      apply();
-      if (!m.paused) raf = global.requestAnimationFrame(tick);
-    };
-    m.addEventListener('loadedmetadata', apply);
-    m.addEventListener('seeked', function () { last = null; apply(); });
-    m.addEventListener('play', function () {
-      if (m.currentTime >= endAt() - 0.05 || m.currentTime < tl.start) m.currentTime = tl.start;
-      last = null;
-      if (!raf) raf = global.requestAnimationFrame(tick);
     });
-    m.addEventListener('pause', apply);
-    m.addEventListener('ended', function () {
-      if (m.loop) return;
-      last = null;
-    });
-    m.volume = fade[0] > 0 ? 0 : vol;
-    tl.restart = function () {
-      last = null;
-      try { m.currentTime = tl.start; } catch (err) { /* 메타데이터 전 */ }
-    };
-    m.sfTimeline = tl;
-    return tl;
-  }
-  function initMediaTimelines(root) {
-    toArray((root || global.document).querySelectorAll('video[data-sf-trim], audio[data-sf-trim], video[data-sf-fade], audio[data-sf-fade], video[data-sf-volume], audio[data-sf-volume], video[data-sf-marks], audio[data-sf-marks]')).forEach(mediaTimeline);
   }
 
   function syncMedia(e) {
@@ -1981,18 +2145,67 @@
     // detail.index 는 숨긴 슬라이드를 뺀 번호라 전체 목록과 다르다. 현재 표시(sf-current)로 찾는다.
     toArray(root.querySelectorAll('.sf-slide')).forEach(function (slide) {
       var current = slide.classList.contains('sf-current');
-      if (current) initMediaTimelines(slide);
       toArray(slide.querySelectorAll('video, audio')).forEach(function (m) {
+        bindMediaEl(root, m);
         if (!current) {
-          if (!m.paused) m.pause();
+          if (m.getAttribute('data-sf-across') !== 'true' && !m.paused) m.pause();
         } else if (m.hasAttribute('data-sf-autoplay') && m.paused) {
-          var tl = mediaTimeline(m);
-          tl.restart();
+          var trimStart = num(m.getAttribute('data-sf-trim-start'), 0) / 1000;
+          try { m.currentTime = trimStart; } catch (err) { /* 메타데이터 전 */ }
           var p = m.play();
           if (p && p.catch) p.catch(function () { /* 자동 재생 차단 */ });
         }
       });
     });
+  }
+  function stopCameoStreams(root) {
+    if (!root || !root.querySelectorAll) return;
+    toArray(root.querySelectorAll('.sf-cameo-box')).forEach(function (box) {
+      box.classList.remove('sf-cameo-live');
+      var vid = box.querySelector('.sf-cameo-video');
+      if (vid && vid.srcObject) {
+        if (vid.srcObject.getTracks) {
+          vid.srcObject.getTracks().forEach(function (t) { try { t.stop(); } catch (err) {} });
+        }
+        vid.srcObject = null;
+      }
+    });
+    if (root._sfCameoStream && root._sfCameoStream.getTracks) {
+      root._sfCameoStream.getTracks().forEach(function (t) { try { t.stop(); } catch (err) {} });
+    }
+    root._sfCameoStream = null;
+  }
+  function syncCameo(root) {
+    if (!root || !root.querySelectorAll) return;
+    var activeBoxes = toArray(root.querySelectorAll('.sf-slide.sf-current .sf-cameo-box[data-sf-cameo="true"][data-sf-autoplay="true"]'));
+    if (!activeBoxes.length) {
+      stopCameoStreams(root);
+      return;
+    }
+    var md = global.navigator && global.navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return;
+    var attach = function (stream) {
+      if (!root.__slideflow) {
+        if (stream && stream.getTracks) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (err) {} });
+        return;
+      }
+      root._sfCameoStream = stream;
+      activeBoxes.forEach(function (box) {
+        var vid = box.querySelector('.sf-cameo-video');
+        if (!vid) return;
+        vid.srcObject = stream;
+        if (vid.play) {
+          var p = vid.play();
+          if (p && p.catch) p.catch(function () {});
+        }
+        box.classList.add('sf-cameo-live');
+      });
+    };
+    if (root._sfCameoStream) attach(root._sfCameoStream);
+    else md.getUserMedia({ video: true, audio: false }).then(attach).catch(function () {});
+  }
+  function syncCameoOnSlide(e) {
+    syncCameo(e.target);
   }
   function fillAutoDates() {
     var text = new Date().toLocaleDateString(global.document.documentElement.lang || undefined);
@@ -2002,12 +2215,9 @@
   }
   if (global.document) {
     global.document.addEventListener('sf:slidechange', syncMedia);
-    var onReady = function () {
-      fillAutoDates();
-      initMediaTimelines();
-    };
-    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', onReady);
-    else onReady();
+    global.document.addEventListener('sf:slidechange', syncCameoOnSlide);
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', fillAutoDates);
+    else fillAutoDates();
   }
 
   // data-manual 이 없는 .sf-deck 은 자동 초기화 (에디터 미리보기는 manual로 두고 직접 init)

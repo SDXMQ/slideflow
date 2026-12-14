@@ -542,6 +542,11 @@ pub(super) fn anim_name(p: AnimPreset) -> &'static str {
         AnimPreset::Transparency => "transparency",
         AnimPreset::Underline => "underline",
         AnimPreset::Wave => "wave",
+        AnimPreset::LineColor => "line-color",
+        AnimPreset::ObjectColor => "object-color",
+        AnimPreset::ComplementaryColor => "complementary-color",
+        AnimPreset::BrushColor => "brush-color",
+        AnimPreset::BoldReveal => "bold-reveal",
         AnimPreset::MoveTo => "move-to",
         AnimPreset::Appear => "appear",
         AnimPreset::WipeInLeft => "wipe-in-left",
@@ -574,7 +579,6 @@ pub(super) fn anim_name(p: AnimPreset) -> &'static str {
         AnimPreset::Lighten => "lighten",
         AnimPreset::Desaturate => "desaturate",
         AnimPreset::GrowShrink => "grow-shrink",
-        AnimPreset::MotionPath => "motion-path",
     }
 }
 

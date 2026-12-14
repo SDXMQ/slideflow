@@ -21,13 +21,12 @@ import {
 } from "lucide-react";
 import {
   addAnimation,
-  ALL_PRESETS,
-  infoKey,
   KIND_ICON,
   KIND_LABEL,
   moveTarget,
   paragraphCount,
   pickPreset,
+  PRESETS,
   presetInfo,
   targetAnim,
   TRIGGERS,
@@ -43,7 +42,7 @@ import {
   type PresetInfo,
 } from "../../animation/sequence.ts";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
-import type { AnimPreset, AnimSequence, AnimTrigger, Easing } from "../../model.ts";
+import type { AnimPreset, AnimSequence, AnimTrigger, Easing, TransitionSound } from "../../model.ts";
 import { previewAnimations } from "../../slideshow/preview.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonRow, RibbonSelect, RibbonStack } from "../components.tsx";
 import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effects/groups.tsx";
@@ -83,6 +82,15 @@ const WIPE_DIRS: { suffix: string; in: string; out: string }[] = [
 /** 크게/작게 배율 */
 const SIZES = [0.5, 0.75, 1.25, 1.5, 2];
 
+const ANIM_SOUNDS: { value: TransitionSound; label: string }[] = [
+  { value: "none", label: "소리 없음" },
+  { value: "chime", label: "차임" },
+  { value: "click", label: "클릭" },
+  { value: "whoosh", label: "휙" },
+  { value: "pop", label: "팝" },
+  { value: "bell", label: "종" },
+];
+
 const EASINGS: { value: Easing; label: string }[] = [
   { value: "ease-out", label: "부드럽게 끝내기" },
   { value: "ease-in", label: "부드럽게 시작" },
@@ -115,11 +123,11 @@ function cell(it: GalleryItem) {
 function PresetMenu({ onPick }: { onPick: (p: PresetInfo) => void }) {
   return (
     <>
-      {(["entrance", "emphasis", "exit", "path"] as AnimKind[]).map((kind) => (
+      {(["entrance", "emphasis", "exit"] as AnimKind[]).map((kind) => (
         <div key={kind}>
           <MenuHeader>{KIND_LABEL[kind]}</MenuHeader>
-          {ALL_PRESETS.filter((p) => p.kind === kind).map((p) => (
-            <MenuItem key={infoKey(p)} icon={KIND_ICON[kind]} label={p.label} onClick={() => onPick(p)} />
+          {PRESETS.filter((p) => p.kind === kind).map((p) => (
+            <MenuItem key={p.preset} icon={KIND_ICON[kind]} label={p.label} onClick={() => onPick(p)} />
           ))}
         </div>
       ))}
@@ -142,13 +150,13 @@ function AnimationsTab() {
   const pane = useEditor((s) => s.rightPane);
   const target = targetAnim(slide, selection, sel);
   const a = target?.anim;
-  const info = a ? presetInfo(a.preset, a) : null;
+  const info = a ? presetInfo(a.preset) : null;
   const stack = useAnimPrefs((p) => p.stack);
   const hasSel = selection.length > 0;
   const anyAnim = !!slide?.elements.some((e) => e.animations.length);
   const selAnim = !!slide?.elements.some((e) => selection.includes(e.id) && e.animations.length);
 
-  const items: GalleryItem[] = [null, ...ALL_PRESETS];
+  const items: GalleryItem[] = [null, ...PRESETS];
   const family = info?.family;
   const targetEl = target?.element;
   const multiPara = !!targetEl && paragraphCount(targetEl) > 1;
@@ -175,7 +183,7 @@ function AnimationsTab() {
           items={items}
           itemWidth={62}
           itemHeight={62}
-          selected={(it) => (it ? !!info && infoKey(it) === infoKey(info) : hasSel && !a)}
+          selected={(it) => (it ? it.preset === a?.preset : hasSel && !a)}
           onPick={(it) => pickPreset(it)}
           render={cell}
         />
@@ -252,25 +260,16 @@ function AnimationsTab() {
                         }}
                       />
                     ))}
-                  </>
-                )}
-                {info?.kind === "path" && a?.path && (
-                  <>
-                    <MenuHeader>경로</MenuHeader>
                     <MenuItem
-                      label="경로 방향 바꾸기"
+                      label="마지막부터 역순"
+                      checked={!!a?.reverseOrder}
                       onClick={() => {
-                        const pts = a.path!;
-                        const [ex, ey] = pts[pts.length - 1];
-                        updateAnim({ path: pts.slice().reverse().map(([x, y]) => [x - ex, y - ey] as [number, number]) });
-                        close();
-                      }}
-                    />
-                    <MenuItem
-                      label="진행 방향으로 회전"
-                      checked={!!a.autoRotate}
-                      onClick={() => {
-                        updateAnim({ autoRotate: a.autoRotate ? undefined : true });
+                        const nextRev = !a?.reverseOrder;
+                        updateAnim(
+                          nextRev && (a?.sequence ?? "as-one") !== "by-paragraph"
+                            ? { reverseOrder: true, sequence: "by-paragraph" }
+                            : { reverseOrder: nextRev || undefined },
+                        );
                         close();
                       }}
                     />
@@ -315,6 +314,18 @@ function AnimationsTab() {
                     })}
                   </>
                 )}
+                <MenuHeader>애니메이션 소리</MenuHeader>
+                {ANIM_SOUNDS.map((s) => (
+                  <MenuItem
+                    key={s.value}
+                    label={s.label}
+                    checked={(a?.sound ?? "none") === s.value}
+                    onClick={() => {
+                      updateAnim({ sound: s.value === "none" ? undefined : s.value });
+                      close();
+                    }}
+                  />
+                ))}
                 <MenuHeader>속도 변화</MenuHeader>
                 {EASINGS.map((e) => (
                   <MenuItem
@@ -356,7 +367,7 @@ function AnimationsTab() {
             <>
               <MenuItem
                 label="클릭 순서대로"
-                checked={!a?.triggerEl}
+                checked={!a?.triggerEl && !a?.bookmarkTrigger}
                 onClick={() => {
                   updateAnim(triggerPatch(""));
                   close();

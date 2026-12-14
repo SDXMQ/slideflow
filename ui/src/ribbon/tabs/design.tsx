@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { EyeOff, Maximize2, Minimize2, PaintBucket, Palette, RectangleHorizontal, Type } from "lucide-react";
+import { EyeOff, Layers, Maximize2, Minimize2, PaintBucket, Paintbrush, Palette, RectangleHorizontal, Sparkles, Type } from "lucide-react";
 import { batch } from "../../editor/actions.ts";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
-import type { Command, Presentation, Theme } from "../../model.ts";
+import type { Background, Command, Presentation, Theme } from "../../model.ts";
 import { backgroundCss, ensureFontLinks, FONT_PAIRS, fontStack, PALETTES, THEMES } from "../../design/themes.ts";
+import { backgroundStylesOf, themeVariantsOf } from "../../design/variants.ts";
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup } from "../components.tsx";
 import { AmbientBackgroundGroup, ThreeDGroup } from "../../effects/groups.tsx";
 import type { RibbonTabDef } from "../registry.ts";
@@ -47,14 +48,27 @@ function ThemeCell({ theme }: { theme: Theme }) {
 
 function DesignTab() {
   const doc = useEditor((s) => s.doc);
+  const slide = useCurrentSlide();
   const pane = useEditor((s) => s.rightPane);
   const [pendingSize, setPendingSize] = useState<(typeof SIZES)[number] | null>(null);
+  const [applyAllBg, setApplyAllBg] = useState(false);
 
   // 갤러리 미리 보기용 글꼴
   useEffect(() => ensureFontLinks(THEMES.flatMap((t) => [t.fonts.heading, t.fonts.body])), []);
 
   const theme = doc?.theme;
   const size = doc?.meta.size;
+
+  const applyBgStyle = (bg: Background) => {
+    if (!doc) return;
+    if (applyAllBg) {
+      editor().apply(
+        batch(doc.slides.map((s) => ({ type: "setSlideBackground", slideId: s.id, background: structuredClone(bg) }))),
+      );
+    } else if (slide) {
+      editor().apply({ type: "setSlideBackground", slideId: slide.id, background: structuredClone(bg) });
+    }
+  };
 
   return (
     <>
@@ -70,6 +84,56 @@ function DesignTab() {
         />
       </RibbonGroup>
       <RibbonGroup label="적용 범위">
+        <RibbonDropdown size="large" icon={Layers} label="변형" disabled={!theme}>
+          {(close) =>
+            theme && (
+              <div className="variant-grid">
+                {themeVariantsOf(theme).map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className="variant-card"
+                    title={v.name}
+                    onClick={() => {
+                      if (doc) applyTheme(doc, v.theme);
+                      close();
+                    }}
+                  >
+                    <ThemeCell theme={v.theme} />
+                    <span className="variant-label">{v.name}</span>
+                  </button>
+                ))}
+              </div>
+            )
+          }
+        </RibbonDropdown>
+        <RibbonDropdown size="large" icon={Paintbrush} label="배경 스타일" disabled={!theme || !doc}>
+          {(close) =>
+            theme && (
+              <div className="bg-style-menu">
+                <label className="bg-style-all">
+                  <input type="checkbox" checked={applyAllBg} onChange={(e) => setApplyAllBg(e.target.checked)} />
+                  모든 슬라이드에 적용
+                </label>
+                <div className="bg-style-grid">
+                  {backgroundStylesOf(theme).map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className="bg-style-swatch"
+                      title={b.label}
+                      style={{ background: backgroundCss(b.background) }}
+                      onClick={() => {
+                        applyBgStyle(b.background);
+                        close();
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )
+          }
+        </RibbonDropdown>
         <RibbonDropdown size="large" icon={Palette} label="색" disabled={!theme}>
           {(close) => (
             <>
@@ -176,6 +240,17 @@ function DesignTab() {
       </RibbonGroup>
       <AmbientBackgroundGroup />
       <ThreeDGroup />
+      <RibbonGroup label="디자이너">
+        <RibbonButton
+          size="large"
+          icon={Sparkles}
+          label="디자인 제안"
+          active={pane === "designer"}
+          disabled={!doc}
+          title="현재 슬라이드에 어울리는 레이아웃과 배경을 제안합니다"
+          onClick={() => editor().toggleRightPane("designer")}
+        />
+      </RibbonGroup>
     </>
   );
 }

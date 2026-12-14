@@ -18,6 +18,8 @@ fn el(id: &str, x: f32, y: f32, w: f32, h: f32, content: Content) -> Element {
         lock_aspect: false,
         locked: false,
         web: Default::default(),
+        name: None,
+        hidden: false,
     }
 }
 

@@ -148,6 +148,10 @@ async fn save_to_path(app: &tauri::AppHandle, state: &AppState, target: PathBuf)
         (ed.doc().clone(), assets.clone(), ed.revision())
     };
     let target_io = target.clone();
+    let app_ver = app.clone();
+    let doc_ver = doc.clone();
+    let assets_ver = assets.clone();
+    let target_ver = target.clone();
     tauri::async_runtime::spawn_blocking(move || -> IpcResult<()> {
         // 임시 파일에 쓰고 바꿔치기: 저장 중 실패해도 기존 파일이 깨지지 않게.
         let tmp = target_io.with_extension("sflow.tmp");
@@ -157,6 +161,7 @@ async fn save_to_path(app: &tauri::AppHandle, state: &AppState, target: PathBuf)
             e.to_string()
         })?;
         std::fs::rename(&tmp, &target_io).map_err(|e| format!("저장 실패: {e}"))?;
+        let _ = crate::session::record_version(&app_ver, &doc_ver, &assets_ver, Some(&target_ver), "저장");
         Ok(())
     })
     .await
@@ -344,4 +349,87 @@ pub(crate) fn with_ext(p: PathBuf, want: &str) -> PathBuf {
     } else {
         p.with_extension(want)
     }
+}
+
+/// 비교용 외부 프레젠테이션 로드 결과 (현재 편집 상태는 바꾸지 않는다).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareDoc {
+    pub name: String,
+    pub doc: Presentation,
+}
+
+/// 비교할 다른 `.sflow`/`.html`/`.pptx` 파일을 선택해 문서 모델만 읽어 반환한다.
+#[tauri::command]
+pub async fn pick_compare_document(app: tauri::AppHandle, window: tauri::Window) -> IpcResult<Option<CompareDoc>> {
+    let app_dlg = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app_dlg
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("비교할 프레젠테이션", &["sflow", "html", "htm", "pptx"])
+            .blocking_pick_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("파일 선택 실패: {e}"))?;
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string());
+    let doc = tauri::async_runtime::spawn_blocking(move || -> IpcResult<Presentation> {
+        let doc = match ext(&path).as_deref() {
+            Some("html" | "htm") => {
+                let text = std::fs::read_to_string(&path).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
+                html_import::import(&text).map_err(|e| e.to_string())?.0
+            }
+            Some("pptx") => {
+                let bytes = std::fs::read(&path).map_err(|e| format!("파일을 읽을 수 없음: {e}"))?;
+                pptx_import::import(&bytes).map_err(|e| e.to_string())?.0
+            }
+            _ => {
+                let f = File::open(&path).map_err(|e| format!("파일을 열 수 없음: {e}"))?;
+                sflow::load(f).map_err(|e| e.to_string())?.0
+            }
+        };
+        Ok(doc)
+    })
+    .await
+    .map_err(|e| format!("비교 파일 읽기 실패: {e}"))??;
+    Ok(Some(CompareDoc { name, doc }))
+}
+
+/// 유인물 HTML 파일 저장 대화상자.
+#[tauri::command]
+pub async fn export_handout_dialog(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: State<'_, AppState>,
+    html: String,
+) -> IpcResult<Option<String>> {
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}-유인물.html"))
+            .add_filter("유인물 HTML", &["html", "htm"])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("유인물 저장 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(None);
+    };
+    let target = with_ext(p, "html");
+    let target_io = target.clone();
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(&target_io, html).map_err(|e| format!("유인물 저장 실패: {e}")))
+        .await
+        .map_err(|e| format!("유인물 저장 작업 실패: {e}"))??;
+    Ok(Some(target.display().to_string()))
 }

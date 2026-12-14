@@ -1,5 +1,7 @@
-import { Eraser, Highlighter, Lasso, MessageSquarePlus, MessagesSquare, MousePointer2, Pen, PenLine, PenTool, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Eraser, Highlighter, Lasso, MessageSquarePlus, MessagesSquare, MousePointer2, Pen, PenLine, PenTool, Ruler, Shapes, Sigma, type LucideIcon } from "lucide-react";
 import { editor, useEditor } from "../../editor/store.ts";
+import { InkEquationDialog } from "../../ink/InkEquationDialog.tsx";
 import { HIGHLIGHTER_WIDTHS, PEN_WIDTHS, useInk, type PenPreset } from "../../ink/state.ts";
 import { openNewMemo } from "../../panes/memos.tsx";
 import { ColorPalette, MenuHeader, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup } from "../components.tsx";
@@ -12,8 +14,11 @@ function DrawTab() {
   const pens = useInk((s) => s.pens);
   const activePen = useInk((s) => s.activePen);
   const hl = useInk((s) => s.highlighter);
+  const inkToShape = useInk((s) => s.inkToShape);
+  const rulerVisible = useInk((s) => s.ruler.visible);
   const themeColors = useEditor((s) => s.doc?.theme.colors);
   const memoPaneOpen = useEditor((s) => s.rightPane === "memos");
+  const [eqOpen, setEqOpen] = useState(false);
 
   return (
     <>
@@ -69,6 +74,33 @@ function DrawTab() {
           }}
         />
       </RibbonGroup>
+      <RibbonGroup label="스텐실">
+        <RibbonButton
+          size="large"
+          icon={Ruler}
+          label="눈금자"
+          title="그리기 눈금자를 켜고 가장자리를 따라 직선을 긋거나 휠·핸들로 각도를 맞춥니다"
+          active={rulerVisible}
+          onClick={() => useInk.getState().toggleRuler()}
+        />
+      </RibbonGroup>
+      <RibbonGroup label="변환">
+        <RibbonButton
+          size="large"
+          icon={Shapes}
+          label="잉크를 도형으로"
+          title="켜고 펜으로 선·원·사각형·삼각형·마름모를 그리면 도형으로 자동 변환합니다"
+          active={inkToShape}
+          onClick={() => useInk.getState().setInkToShape(!inkToShape)}
+        />
+        <RibbonButton
+          size="large"
+          icon={Sigma}
+          label="잉크를 수식으로"
+          title="선택한 잉크나 손글씨를 LaTeX 수식 개체로 바꿉니다"
+          onClick={() => setEqOpen(true)}
+        />
+      </RibbonGroup>
       <RibbonGroup label="메모">
         <RibbonButton
           size="large"
@@ -85,6 +117,7 @@ function DrawTab() {
           onClick={() => editor().toggleRightPane("memos")}
         />
       </RibbonGroup>
+      {eqOpen && <InkEquationDialog onClose={() => setEqOpen(false)} />}
     </>
   );
 }

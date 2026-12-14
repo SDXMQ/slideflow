@@ -167,7 +167,7 @@ export function StackTable({ onMenu }: { onMenu: (x: number, y: number, items: C
                 return (
                   <div key={s} className="st-cell" style={{ height: Math.max(1, chips.length) * ROW + 6 }} {...hov(el.id)}>
                     {chips.map((it, k) => {
-                      const info = presetInfo(it.anim.preset, it.anim);
+                      const info = presetInfo(it.anim.preset);
                       const active = sel?.elementId === it.elementId && sel.index === it.index;
                       return (
                         <div
@@ -203,7 +203,7 @@ export function StackTable({ onMenu }: { onMenu: (x: number, y: number, items: C
       {trig.length > 0 && (
         <div className="st-trig">
           {trig.map((it) => {
-            const info = presetInfo(it.anim.preset, it.anim);
+            const info = presetInfo(it.anim.preset);
             const active = sel?.elementId === it.elementId && sel.index === it.index;
             return (
               <button

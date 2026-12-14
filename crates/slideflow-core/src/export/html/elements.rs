@@ -7,14 +7,14 @@ use crate::model::*;
 
 use super::css::{
     anim_name, color, easing_css, esc_attr, esc_text, fill_image, flow_item_css, frame_css, is_svg_shape, layout_css, linear_gradient, num,
-    picture_filter_css, reflection_css, style_css, trigger_name,
+    picture_filter_css, reflection_css, sound_name, style_css, trigger_name,
 };
 use super::text::render_text;
 use super::{AssetResolver, render_slide};
 
 /// 요소별 애니메이션의 슬라이드 안 재생 순번. `결과[요소 인덱스][애니메이션 인덱스]` = 순번.
 /// 정렬 키: (`Animation::order`, 요소 z 순서, 요소 안 인덱스).
-/// `data-anims` 항목의 고급 옵션 (반복·되감기·애니메이션 후·트리거·경로). 생략된 값은 쓰지 않는다.
+/// `data-anims` 항목의 고급 옵션 (반복·되감기·애니메이션 후·트리거). 생략된 값은 쓰지 않는다.
 fn push_anim_options(out: &mut String, o: &AnimOptions) {
     if !o.is_valid() {
         return;
@@ -49,47 +49,9 @@ fn push_anim_options(out: &mut String, o: &AnimOptions) {
             id.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), "")
         );
     }
-    if let (Some(_), Some(m)) = (&o.trigger_el, &o.trigger_mark) {
-        let _ = write!(
-            out,
-            ",\"mark\":\"{}\"",
-            m.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), "")
-        );
-    }
-    if !o.path.is_empty() {
-        let pts: Vec<String> = o.path.iter().map(|p| format!("[{},{}]", num(p[0]), num(p[1]))).collect();
-        let _ = write!(out, ",\"path\":[{}]", pts.join(","));
-    }
-    if o.auto_rotate {
-        out.push_str(",\"rot\":true");
-    }
     if let Some(v) = o.stagger {
         let _ = write!(out, ",\"stagger\":{}", num(v.clamp(0.0, 1.0)));
     }
-}
-
-/// 미디어 트리밍·페이드·볼륨·책갈피 → 런타임이 읽는 data 속성 (초 단위).
-fn media_attrs(m: &crate::model::MediaOptions) -> String {
-    let sec = |ms: u32| num(ms as f32 / 1000.0);
-    let mut a = String::new();
-    if m.trim_start_ms > 0 || m.trim_end_ms.is_some() {
-        let _ = write!(a, " data-sf-trim=\"{},{}\"", sec(m.trim_start_ms), m.trim_end_ms.map(sec).unwrap_or_default());
-    }
-    if m.fade_in_ms > 0 || m.fade_out_ms > 0 {
-        let _ = write!(a, " data-sf-fade=\"{},{}\"", sec(m.fade_in_ms), sec(m.fade_out_ms));
-    }
-    if let Some(v) = m.volume.filter(|v| *v < 100) {
-        let _ = write!(a, " data-sf-volume=\"{}\"", num(v as f32 / 100.0));
-    }
-    if !m.bookmarks.is_empty() {
-        let marks: Vec<String> = m
-            .bookmarks
-            .iter()
-            .map(|b| format!("{}:{}", b.id.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), ""), sec(b.time_ms)))
-            .collect();
-        let _ = write!(a, " data-sf-marks=\"{}\"", marks.join(" "));
-    }
-    a
 }
 
 pub fn anim_sequence(slide: &Slide) -> Vec<Vec<u32>> {
@@ -142,6 +104,7 @@ pub(super) fn render_element_in(
         Content::Model3d(_) => "sf-model",
         Content::Frame(_) => "sf-frame",
         Content::Zoom(_) => "sf-zoom",
+        Content::Cameo(_) => "sf-cameo",
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = match parent {
@@ -222,6 +185,12 @@ pub(super) fn render_element_in(
         }
         css.push_str(user);
     }
+    if el.hidden {
+        if !css.is_empty() && !css.ends_with(';') {
+            css.push(';');
+        }
+        css.push_str("display:none;");
+    }
     let id_attr = if crate::model::is_web_name(&el.web.html_id) {
         format!(" id=\"{}\"", el.web.html_id)
     } else {
@@ -236,6 +205,9 @@ pub(super) fn render_element_in(
         anchor_attrs,
         esc_attr(&css)
     );
+    if el.hidden {
+        out.push_str(" aria-hidden=\"true\"");
+    }
     out.push_str(&fx_attrs);
     if let Content::Text(t) = &el.content {
         match t.autofit {
@@ -263,7 +235,14 @@ pub(super) fn render_element_in(
         );
     }
     let extended = |a: &Animation| {
-        a.to.is_some() || a.color.is_some() || a.amount.is_some() || !a.sequence.is_as_one() || a.more != AnimOptions::default()
+        a.to.is_some()
+            || a.color.is_some()
+            || a.amount.is_some()
+            || !a.sequence.is_as_one()
+            || a.bookmark_trigger.is_some()
+            || a.sound != TransitionSound::None
+            || a.reverse_order
+            || a.more != AnimOptions::default()
     };
     if el.animations.len() > 1 || el.animations.iter().any(extended) {
         let list: Vec<String> = el
@@ -298,6 +277,25 @@ pub(super) fn render_element_in(
                     AnimSequence::ByLetter => more.push_str(",\"seq\":\"letter\""),
                 }
                 push_anim_options(&mut more, &a.more);
+                if a.sound != TransitionSound::None {
+                    let _ = write!(more, ",\"sound\":\"{}\"", sound_name(a.sound));
+                }
+                if a.reverse_order {
+                    more.push_str(",\"rev\":true");
+                }
+                if let Some(bt) = &a.bookmark_trigger {
+                    let clean = |s: &str| {
+                        s.chars()
+                            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                            .collect::<String>()
+                    };
+                    let _ = write!(
+                        more,
+                        ",\"bm\":{{\"m\":\"{}\",\"b\":\"{}\"}}",
+                        clean(&bt.media_id),
+                        clean(&bt.bookmark_id)
+                    );
+                }
                 format!(
                     "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}{to}{more}}}",
                     anim_name(a.preset),
@@ -344,15 +342,63 @@ pub(super) fn render_element_in(
                     } else {
                         "width:100%;height:100%;display:block"
                     };
+                    let controls = if doc.show.show_media_controls { " controls" } else { "" };
                     let _ = write!(
                         out,
-                        "<{tag} data-asset-id=\"{}\" src=\"{}\" controls playsinline preload=\"metadata\" data-noadvance{}{}{} style=\"{style}\"></{tag}>",
+                        "<{tag} data-asset-id=\"{}\" src=\"{}\"{controls} playsinline preload=\"metadata\" data-noadvance",
                         esc_attr(&asset.id),
                         esc_attr(&url),
-                        if media.autoplay { " data-sf-autoplay" } else { "" },
-                        if media.looping { " loop" } else { "" },
-                        media_attrs(media),
                     );
+                    if media.autoplay || media.start == Some(MediaStart::Auto) {
+                        out.push_str(" data-sf-autoplay");
+                    }
+                    if media.start == Some(MediaStart::InSequence) {
+                        out.push_str(" data-sf-start=\"in-sequence\"");
+                    }
+                    if media.looping {
+                        out.push_str(" loop");
+                    }
+                    if let Some(ms) = media.trim_start_ms {
+                        let _ = write!(out, " data-sf-trim-start=\"{ms}\"");
+                    }
+                    if let Some(ms) = media.trim_end_ms {
+                        let _ = write!(out, " data-sf-trim-end=\"{ms}\"");
+                    }
+                    if let Some(ms) = media.fade_in_ms.filter(|v| *v > 0) {
+                        let _ = write!(out, " data-sf-fade-in=\"{ms}\"");
+                    }
+                    if let Some(ms) = media.fade_out_ms.filter(|v| *v > 0) {
+                        let _ = write!(out, " data-sf-fade-out=\"{ms}\"");
+                    }
+                    if let Some(vol) = media.volume.filter(|v| v.is_finite()) {
+                        let _ = write!(out, " data-sf-volume=\"{}\"", num(vol.clamp(0.0, 1.0)));
+                    }
+                    if media.muted {
+                        out.push_str(" muted data-sf-muted");
+                    }
+                    if media.play_across_slides {
+                        out.push_str(" data-sf-across=\"true\"");
+                    }
+                    if media.hide_while_not_playing {
+                        out.push_str(" data-sf-hide-idle=\"true\"");
+                    }
+                    if media.rewind_after_play {
+                        out.push_str(" data-sf-rewind=\"true\"");
+                    }
+                    if !media.bookmarks.is_empty() {
+                        let clean = |s: &str| {
+                            s.chars()
+                                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                                .collect::<String>()
+                        };
+                        let items: Vec<String> = media
+                            .bookmarks
+                            .iter()
+                            .map(|b| format!("{{\"id\":\"{}\",\"t\":{}}}", clean(&b.id), b.time_ms))
+                            .collect();
+                        let _ = write!(out, " data-sf-bookmarks=\"{}\"", esc_attr(&format!("[{}]", items.join(","))));
+                    }
+                    let _ = write!(out, " style=\"{style}\"></{tag}>");
                 }
                 None => {
                     let _ = write!(
@@ -385,6 +431,7 @@ pub(super) fn render_element_in(
         Content::Equation(e) => objects::render_equation(out, e),
         Content::Model3d(m) => objects::render_model3d(out, doc, m, assets),
         Content::Zoom(z) => render_zoom(out, doc, el, z, assets),
+        Content::Cameo(c) => render_cameo(out, el, c),
         Content::Frame(fc) => {
             if let Some(f) = flow
                 && fc.layout.is_active()
@@ -486,6 +533,25 @@ fn render_zoom(out: &mut String, doc: &Presentation, el: &Element, z: &ZoomConte
         num(w),
         num(h),
         num(s)
+    );
+}
+
+/// 카메오(발표자 카메라 피드): 도형 마스크로 자르고 런타임이 카메라 스트림을 연결한다.
+fn render_cameo(out: &mut String, el: &Element, cameo: &CameoContent) {
+    let clip = cameo
+        .shape
+        .map(|k| shapes::clip_path(k, el.frame.w, el.frame.h))
+        .filter(|(d, _)| !d.is_empty());
+    let clip_css = match &clip {
+        Some((d, true)) => format!("clip-path:path(evenodd,'{d}');"),
+        Some((d, false)) => format!("clip-path:path('{d}');"),
+        None => String::new(),
+    };
+    let _ = write!(
+        out,
+        "<div class=\"sf-cameo-box\" data-sf-cameo=\"true\" data-sf-mirror=\"{}\" data-sf-autoplay=\"{}\" style=\"{clip_css}\"><video class=\"sf-cameo-video\" autoplay playsinline muted></video><div class=\"sf-cameo-placeholder\">카메라</div></div>",
+        if cameo.mirror { "true" } else { "false" },
+        if cameo.autoplay { "true" } else { "false" },
     );
 }
 
@@ -722,7 +788,24 @@ pub(super) fn render_memos(out: &mut String, memos: &[Memo]) {
         if let Some(t) = m.created_at.as_deref().filter(|t| !t.is_empty()) {
             let _ = write!(head, " | {t}");
         }
-        let _ = writeln!(out, "<!-- {}\n{} -->", comment_safe(&head), comment_safe(&m.text));
+        if let Some(eid) = m.element_id.as_deref().filter(|eid| !eid.is_empty()) {
+            let _ = write!(head, " | el:{eid}");
+        }
+        if m.resolved {
+            head.push_str(" | [해결됨]");
+        }
+        let mut body = m.text.clone();
+        for r in &m.replies {
+            let who = r.author.as_deref().filter(|a| !a.is_empty()).unwrap_or("익명");
+            let when = r
+                .created_at
+                .as_deref()
+                .filter(|t| !t.is_empty())
+                .map(|t| format!(" ({t})"))
+                .unwrap_or_default();
+            let _ = write!(body, "\n> {who}{when}: {}", r.text);
+        }
+        let _ = writeln!(out, "<!-- {}\n{} -->", comment_safe(&head), comment_safe(&body));
     }
 }
 

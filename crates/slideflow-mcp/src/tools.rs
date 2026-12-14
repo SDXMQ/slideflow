@@ -47,6 +47,11 @@ const ANIM_PRESETS: &[&str] = &[
     "transparency",
     "underline",
     "wave",
+    "line-color",
+    "object-color",
+    "complementary-color",
+    "brush-color",
+    "bold-reveal",
     "move-to",
     "appear",
     "wipe-in-left",
@@ -608,6 +613,7 @@ fn kind_name(c: &Content) -> &'static str {
         Content::Equation(_) => "equation",
         Content::Model3d(_) => "model3d",
         Content::Zoom(_) => "zoom",
+        Content::Cameo(_) => "cameo",
         Content::Frame(_) => "frame",
     }
 }
@@ -1305,6 +1311,9 @@ fn set_animation(session: &mut Session, args: &Value) -> ToolResult<String> {
             }
             None => Default::default(),
         },
+        bookmark_trigger: None,
+        sound: Default::default(),
+        reverse_order: false,
         more: Default::default(),
     };
     let mut animations = if replace { vec![] } else { el.animations.clone() };

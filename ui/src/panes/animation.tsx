@@ -117,7 +117,7 @@ function AnimationPane() {
       {view === "list" && (
         <ol className="anim-list" onDragLeave={() => setDrop(null)}>
           {seq.map((it, i) => {
-            const info = presetInfo(it.anim.preset, it.anim);
+            const info = presetInfo(it.anim.preset);
             const Kind = KIND_ICON[info.kind];
             const trig = it.step < 0;
             const Trig = trig ? Zap : TRIGGER_ICON[it.anim.trigger];

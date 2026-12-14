@@ -7,6 +7,7 @@ mod file_commands;
 mod fonts;
 mod recent;
 mod session;
+mod window_commands;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -191,11 +192,15 @@ pub fn run() {
             file_commands::save_document_as,
             file_commands::export_html_dialog,
             file_commands::export_site_dialog,
+            file_commands::pick_compare_document,
+            file_commands::export_handout_dialog,
             export_commands::pick_export_pdf,
             export_commands::pick_export_images,
+            export_commands::pick_export_gif,
+            export_commands::pick_export_video,
             export_commands::export_pdf,
             export_commands::export_images,
-            export_commands::pick_export_video,
+            export_commands::export_gif,
             export_commands::export_video,
             export_commands::print_page,
             commands::add_asset,
@@ -215,8 +220,13 @@ pub fn run() {
             session::recovery_info,
             session::restore_recovery,
             session::clear_recovery,
+            session::list_versions,
+            session::save_version_snapshot,
+            session::restore_version,
             session::quit_app,
             session::set_editing,
+            window_commands::open_new_window,
+            window_commands::arrange_windows,
         ])
         .run(tauri::generate_context!())
         .expect("SlideFlow 실행 중 오류");

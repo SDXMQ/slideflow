@@ -71,6 +71,41 @@ pub enum Content {
     Frame(FrameContent),
     /// 확대/축소: 다른 슬라이드(또는 구역)의 축소판. 쇼에서 누르면 그 슬라이드로 확대해 넘어간다.
     Zoom(ZoomContent),
+    /// 카메오: 발표자 실시간 카메라 피드.
+    Cameo(CameoContent),
+}
+
+fn default_cameo_shape() -> Option<ShapeKind> {
+    Some(ShapeKind::Ellipse)
+}
+
+fn is_true_ref(v: &bool) -> bool {
+    *v
+}
+
+/// 발표자 카메라(카메오) 개체.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CameoContent {
+    /// 카메라 마스크 도형 (기본 원형).
+    #[serde(default = "default_cameo_shape", skip_serializing_if = "Option::is_none")]
+    pub shape: Option<ShapeKind>,
+    /// 좌우 거울 반전 (기본 true).
+    #[serde(default = "super::default_true", skip_serializing_if = "is_true_ref")]
+    pub mirror: bool,
+    /// 슬라이드 진입 시 자동 카메라 시작 (기본 true).
+    #[serde(default = "super::default_true", skip_serializing_if = "is_true_ref")]
+    pub autoplay: bool,
+}
+
+impl Default for CameoContent {
+    fn default() -> Self {
+        Self {
+            shape: default_cameo_shape(),
+            mirror: true,
+            autoplay: true,
+        }
+    }
 }
 
 /// 확대/축소 개체 (슬라이드 확대·구역 확대·요약 확대).
@@ -113,8 +148,28 @@ pub struct SvgNode {
     pub attrs: std::collections::BTreeMap<String, String>,
 }
 
-/// 비디오/오디오 재생 옵션.
+/// 미디어 재생 시작 방식.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MediaStart {
+    #[default]
+    OnClick,
+    Auto,
+    InSequence,
+}
+
+/// 미디어 재생 위치 책갈피 (애니메이션 트리거에 연결 가능).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaBookmark {
+    pub id: Id,
+    #[serde(default)]
+    pub label: String,
+    pub time_ms: u32,
+}
+
+/// 비디오/오디오 재생 옵션 및 타임라인 설정.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaOptions {
     /// 슬라이드가 나타나면 자동 재생 (발표 런타임).
@@ -122,69 +177,69 @@ pub struct MediaOptions {
     pub autoplay: bool,
     #[serde(default, rename = "loop")]
     pub looping: bool,
-    /// 트리밍: 이 시각(ms)부터 재생한다.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub trim_start_ms: u32,
-    /// 트리밍: 이 시각(ms)에서 끝낸다. 없으면 파일 끝까지.
+    /// 재생 시작 방식 (없으면 `autoplay` 기준).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<MediaStart>,
+    /// 트리밍 시작 시각 (ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim_start_ms: Option<u32>,
+    /// 트리밍 끝 시각 (ms).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trim_end_ms: Option<u32>,
-    /// 페이드 인 길이 (ms, 소리가 0 에서 커진다).
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub fade_in_ms: u32,
-    /// 페이드 아웃 길이 (ms, 끝나기 전에 소리가 0 으로 줄어든다).
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub fade_out_ms: u32,
-    /// 볼륨 0..=100 (없으면 100). 0 이면 음소거.
+    /// 페이드 인 길이 (ms).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub volume: Option<u8>,
-    /// 책갈피: 재생이 이 시각에 닿으면 트리거 애니메이션을 시작할 수 있다.
+    pub fade_in_ms: Option<u32>,
+    /// 페이드 아웃 길이 (ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_out_ms: Option<u32>,
+    /// 볼륨 (0.0..=1.0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f32>,
+    /// 음소거 여부.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub muted: bool,
+    /// 슬라이드를 넘어가도 계속 재생.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub play_across_slides: bool,
+    /// 재생하지 않는 동안 숨기기.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_while_not_playing: bool,
+    /// 재생 후 되감기.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rewind_after_play: bool,
+    /// 미디어 타임라인 책갈피 목록.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bookmarks: Vec<MediaBookmark>,
 }
 
-fn is_zero(v: &u32) -> bool {
-    *v == 0
-}
-
-/// 미디어 책갈피.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MediaBookmark {
-    /// 요소 안에서 고유한 id (영숫자·`-`·`_`, 64자 이하). 애니메이션 `triggerMark` 가 가리킨다.
-    pub id: String,
-    #[serde(default)]
-    pub name: String,
-    pub time_ms: u32,
-}
-
-/// 미디어 길이 상한 (24시간).
-const MEDIA_MAX_MS: u32 = 86_400_000;
-
 impl MediaOptions {
     pub fn validate(&self) -> Result<(), String> {
-        if self.trim_start_ms > MEDIA_MAX_MS || self.trim_end_ms.is_some_and(|e| e > MEDIA_MAX_MS) {
-            return Err("트리밍 시각이 너무 큽니다".into());
+        if let Some(v) = self.volume
+            && (!v.is_finite() || !(0.0..=1.0).contains(&v))
+        {
+            return Err("볼륨은 0.0~1.0 사이여야 함".into());
         }
-        if self.trim_end_ms.is_some_and(|e| e <= self.trim_start_ms) {
-            return Err("트리밍 끝은 시작보다 뒤여야 합니다".into());
+        if let (Some(s), Some(e)) = (self.trim_start_ms, self.trim_end_ms)
+            && e <= s
+        {
+            return Err("트리밍 끝 시간은 시작 시간보다 뒤여야 함".into());
         }
-        if self.fade_in_ms > 600_000 || self.fade_out_ms > 600_000 {
-            return Err("페이드 길이는 10분 이하여야 합니다".into());
+        if self.fade_in_ms.is_some_and(|v| v > 600_000) || self.fade_out_ms.is_some_and(|v| v > 600_000) {
+            return Err("페이드 길이는 600초까지 설정할 수 있음".into());
         }
-        if self.volume.is_some_and(|v| v > 100) {
-            return Err("볼륨은 0~100 입니다".into());
+        if self.bookmarks.len() > 100 {
+            return Err("책갈피는 최대 100개까지 추가할 수 있음".into());
         }
-        if self.bookmarks.len() > 200 {
-            return Err("책갈피는 200개까지입니다".into());
-        }
-        let mut ids = std::collections::HashSet::new();
         for b in &self.bookmarks {
-            let id_ok = !b.id.is_empty() && b.id.len() <= 64 && b.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-            if !id_ok || !ids.insert(b.id.as_str()) {
-                return Err(format!("책갈피 id 가 잘못됐습니다: {}", b.id));
+            let id_ok = !b.id.is_empty() && b.id.len() <= 64 && b.id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+            if !id_ok {
+                return Err("책갈피 id 형식이 올바르지 않음".into());
             }
-            if b.name.chars().count() > 200 || b.time_ms > MEDIA_MAX_MS {
-                return Err("책갈피 이름이나 시각이 너무 깁니다".into());
+            if b.label.chars().count() > 80 {
+                return Err("책갈피 이름은 80자까지 입력할 수 있음".into());
+            }
+            if b.time_ms > 86_400_000 {
+                return Err("책갈피 시간이 범위를 벗어남".into());
             }
         }
         Ok(())
@@ -387,6 +442,26 @@ shape_kinds! {
     ActionBlank,
 }
 
+/// 텍스트 진행 방향.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TextDirection {
+    #[default]
+    Horizontal,
+    /// 세로쓰기 (위→아래, 글자 똑바로)
+    Vertical,
+    /// 시계방향 90° 회전
+    Rotate90,
+    /// 270° 회전
+    Rotate270,
+}
+
+impl TextDirection {
+    pub fn is_horizontal(&self) -> bool {
+        *self == Self::Horizontal
+    }
+}
+
 /// 스키마화된 리치텍스트 (Tiptap JSON 의 허용 하위집합에서 변환).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -400,6 +475,15 @@ pub struct TextContent {
     /// 넘칠 때 처리 (자동 맞춤).
     #[serde(default, skip_serializing_if = "AutoFit::is_none")]
     pub autofit: AutoFit,
+    /// 텍스트 방향 (가로·세로·90°·270°).
+    #[serde(default, skip_serializing_if = "TextDirection::is_horizontal")]
+    pub direction: TextDirection,
+    /// 다단 구성 (1 = 기본, 2~3 = 다단).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u8>,
+    /// 단 사이 간격 (px). None 이면 기본 24px.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_gap: Option<f32>,
 }
 
 /// 안쪽 여백 (px).

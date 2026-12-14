@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { clone, findSlide, type ChartContent, type Content, type DiagramContent, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
+import { clone, findSlide, type ChartContent, type Content, type DiagramContent, type DiagramLayout, type Element, type Id, type TableCell, type TableContent } from "../model.ts";
 import { insertElement, newElement } from "./actions.ts";
 import { centered, stageSize } from "./insert.ts";
 import { deleteCol, deleteRow, insertCol, insertRow, ownerOf, rangeRect, type CellRect } from "./tableSpans.ts";
 import { editor, selectedElements, useEditor } from "./store.ts";
+import { textToDiagram } from "./textTools.ts";
 
 /**
  * 개체 요소(표·차트·다이어그램·수식·3D 모델) 공통 도우미.
@@ -39,6 +40,15 @@ export function openObjectPane(type: string) {
 
 export async function setContent(elementId: Id, content: Content) {
   await editor().apply({ type: "setContent", elementId, content });
+}
+
+/** 선택한 텍스트 상자 하나를 다이어그램(SmartArt 도해)으로 변환한다 */
+export async function convertTextToDiagram(el: Element, layout: DiagramLayout) {
+  if (el.content.type !== "text") return;
+  const accent = editor().doc?.theme.colors[1];
+  const diag = textToDiagram(el.content, layout, accent);
+  const ok = await editor().apply({ type: "convertContent", elementId: el.id, content: { type: "diagram", ...diag } });
+  if (ok) openObjectPane("diagram");
 }
 
 /** 선택된 개체 내용을 복사본으로 고쳐 커밋 */

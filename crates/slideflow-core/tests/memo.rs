@@ -12,6 +12,9 @@ fn memo(text: &str) -> Memo {
         text: text.into(),
         author: Some("홍길동".into()),
         created_at: Some("2026-12-10T09:00:00.000Z".into()),
+        resolved: false,
+        replies: vec![],
+        element_id: None,
     }
 }
 
@@ -180,4 +183,42 @@ fn source_marker_in_memo_or_notes_does_not_confuse_import() {
     let out = html::render_deck(&doc, &NoAssets, &ExportOptions::default());
     let (back, _) = import::html::import(&out).unwrap();
     assert_eq!(back, doc);
+}
+
+#[test]
+fn memo_replies_resolved_and_element_roundtrip() {
+    let mut ed = Editor::new(Presentation::new("답글"));
+    let sid = ed.doc().slides[0].id.clone();
+    ed.apply(Command::AddMemo {
+        slide_id: sid.clone(),
+        index: None,
+        memo: memo("검토 요청"),
+    })
+    .unwrap();
+    let mut updated = ed.doc().slides[0].memos[0].clone();
+    updated.resolved = true;
+    updated.element_id = Some("e1".into());
+    updated.replies.push(MemoReply {
+        id: "r1".into(),
+        text: "반영 완료".into(),
+        author: Some("김철수".into()),
+        created_at: Some("2026-12-11T10:00:00.000Z".into()),
+    });
+    ed.apply(Command::UpdateMemo {
+        slide_id: sid.clone(),
+        memo: updated.clone(),
+    })
+    .unwrap();
+    assert!(ed.doc().slides[0].memos[0].resolved);
+    assert_eq!(ed.doc().slides[0].memos[0].replies.len(), 1);
+    assert!(ed.undo());
+    assert!(!ed.doc().slides[0].memos[0].resolved);
+    assert!(ed.doc().slides[0].memos[0].replies.is_empty());
+    assert!(ed.redo());
+
+    let out = html::render_deck(ed.doc(), &NoAssets, &ExportOptions::default());
+    assert!(out.contains("| el:e1 | [해결됨]"));
+    assert!(out.contains("> 김철수 (2026-12-11T10:00:00.000Z): 반영 완료"));
+    let (back, _) = import::html::import(&out).unwrap();
+    assert_eq!(back, *ed.doc());
 }

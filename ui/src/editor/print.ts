@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { hasBackend } from "../ipc.ts";
+import { useHandoutPrefs } from "../shell/NotesHandoutViews.tsx";
 import { SlideFlow } from "../slideshow/runtime.ts";
 import { settle } from "./file.ts";
 import { pickSlides, type SlideRange } from "./exportRaster.ts";
@@ -61,16 +62,19 @@ export async function printSlides(opts: PrintOptions): Promise<boolean> {
     return false;
   }
   cleanup();
+  const prefs = useHandoutPrefs.getState();
   const { w, h } = stageSize();
   const handout = opts.perPage > 1;
   const { cols, rows } = grid(opts.perPage);
   // 쪽 크기 (CSS px). 슬라이드 한 장이면 높이 7.5 인치에 슬라이드 비율 (PDF 내보내기와 같은 크기)
-  const pageW = handout ? mm(A4.w) : 7.5 * PX_PER_IN * (w / h);
-  const pageH = handout ? mm(A4.h) : 7.5 * PX_PER_IN;
+  const land = handout && prefs.orientation === "landscape";
+  const pageW = handout ? mm(land ? A4.h : A4.w) : 7.5 * PX_PER_IN * (w / h);
+  const pageH = handout ? mm(land ? A4.w : A4.h) : 7.5 * PX_PER_IN;
   const pad = handout ? mm(A4.margin) : 0;
   const gap = handout ? mm(6) : 0;
+  const hfExtra = handout ? 44 : 0;
   const slotW = (pageW - pad * 2 - gap * (cols - 1)) / cols;
-  const slotH = (pageH - pad * 2 - gap * (rows - 1)) / rows;
+  const slotH = (pageH - pad * 2 - hfExtra - gap * (rows - 1)) / rows;
   const scale = Math.min(slotW / w, slotH / h);
 
   const root = document.createElement("div");
@@ -81,8 +85,11 @@ export async function printSlides(opts: PrintOptions): Promise<boolean> {
     st.runtimeCss,
     st.doc?.stylesheet?.trim() ? scopeStylesheet(st.doc.stylesheet) : "",
     `@page{size:${pageW / PX_PER_IN}in ${pageH / PX_PER_IN}in;margin:0}`,
-    `#${ROOT_ID} .sfp-page{width:${pageW}px;height:${pageH}px;padding:${pad}px;gap:${gap}px;` +
+    `#${ROOT_ID} .sfp-page{position:relative;width:${pageW}px;height:${pageH}px;padding:${pad + (handout ? 20 : 0)}px ${pad}px;gap:${gap}px;` +
       `grid-template-columns:repeat(${cols},${slotW}px);grid-template-rows:repeat(${rows},${slotH}px)}`,
+    `#${ROOT_ID} .sfp-hf{position:absolute;left:${pad}px;right:${pad}px;display:flex;justify-content:space-between;font-size:11px;color:#6b7280}`,
+    `#${ROOT_ID} .sfp-hf-top{top:${pad / 2}px}`,
+    `#${ROOT_ID} .sfp-hf-bot{bottom:${pad / 2}px}`,
     `#${ROOT_ID} .sfp-slide{width:${w * scale}px;height:${h * scale}px}`,
     `#${ROOT_ID} .sfp-slide>.slide-render{width:${w}px;height:${h}px;transform:scale(${scale})}`,
   ].join("\n");
@@ -90,9 +97,20 @@ export async function printSlides(opts: PrintOptions): Promise<boolean> {
   if (opts.color === "gray") root.classList.add("is-gray");
   if (opts.frame) root.classList.add("is-framed");
 
-  for (let i = 0; i < picked.ids.length; i += opts.perPage) {
+  const today = new Date().toLocaleDateString("ko-KR");
+  for (let i = 0, pno = 1; i < picked.ids.length; i += opts.perPage, pno++) {
     const page = document.createElement("section");
     page.className = "sfp-page";
+    if (handout && (prefs.showHeader || prefs.showDate)) {
+      const hf = document.createElement("div");
+      hf.className = "sfp-hf sfp-hf-top";
+      const left = document.createElement("span");
+      left.textContent = prefs.showHeader ? prefs.headerText || st.doc?.meta.title || "" : "";
+      const right = document.createElement("span");
+      right.textContent = prefs.showDate ? today : "";
+      hf.append(left, right);
+      page.appendChild(hf);
+    }
     for (const id of picked.ids.slice(i, i + opts.perPage)) {
       const slot = document.createElement("div");
       slot.className = "sfp-slot";
@@ -104,6 +122,16 @@ export async function printSlides(opts: PrintOptions): Promise<boolean> {
       box.appendChild(render);
       slot.appendChild(box);
       page.appendChild(slot);
+    }
+    if (handout && (prefs.showFooter || prefs.showPageNumber)) {
+      const hf = document.createElement("div");
+      hf.className = "sfp-hf sfp-hf-bot";
+      const left = document.createElement("span");
+      left.textContent = prefs.showFooter ? prefs.footerText : "";
+      const right = document.createElement("span");
+      right.textContent = prefs.showPageNumber ? String(pno) : "";
+      hf.append(left, right);
+      page.appendChild(hf);
     }
     root.appendChild(page);
   }

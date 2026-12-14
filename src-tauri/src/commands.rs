@@ -7,7 +7,7 @@ use slideflow_core::assets::{AssetStore, MemoryAssets, register_asset};
 use slideflow_core::export::html::{AssetResolver, DataUriResolver, RUNTIME_CSS, render_slide_fragment};
 use slideflow_core::model::{Asset, AssetKind, ShapeKind};
 use slideflow_core::{Command, Editor, Presentation};
-use tauri::State;
+use tauri::{Emitter, State};
 
 use crate::AppState;
 
@@ -58,18 +58,36 @@ pub fn get_document(state: State<'_, AppState>) -> IpcResult<Presentation> {
 
 /// 커맨드 1회 커밋 → Undo 1단계 (DESIGN.md §3 pointerup 커밋).
 #[tauri::command]
-pub fn apply_command(state: State<'_, AppState>, command: Command) -> IpcResult<EditorStatus> {
-    let mut ed = editor(&state)?;
-    ed.apply(command).map_err(|e| e.to_string())?;
-    Ok(EditorStatus::of(&ed))
+pub fn apply_command(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: State<'_, AppState>,
+    command: Command,
+) -> IpcResult<EditorStatus> {
+    let status = {
+        let mut ed = editor(&state)?;
+        ed.apply(command).map_err(|e| e.to_string())?;
+        EditorStatus::of(&ed)
+    };
+    let _ = app.emit("sf:doc-changed", window.label());
+    Ok(status)
 }
 
 /// 직전 Undo 단계에 덧붙여 적용 (자동 맞춤 높이 조정 등).
 #[tauri::command]
-pub fn amend_command(state: State<'_, AppState>, command: Command) -> IpcResult<EditorStatus> {
-    let mut ed = editor(&state)?;
-    ed.amend(command).map_err(|e| e.to_string())?;
-    Ok(EditorStatus::of(&ed))
+pub fn amend_command(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    state: State<'_, AppState>,
+    command: Command,
+) -> IpcResult<EditorStatus> {
+    let status = {
+        let mut ed = editor(&state)?;
+        ed.amend(command).map_err(|e| e.to_string())?;
+        EditorStatus::of(&ed)
+    };
+    let _ = app.emit("sf:doc-changed", window.label());
+    Ok(status)
 }
 
 /// 현재 Undo/Redo/저장 상태.
@@ -79,17 +97,25 @@ pub fn editor_status(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
 }
 
 #[tauri::command]
-pub fn undo(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
-    let mut ed = editor(&state)?;
-    ed.undo();
-    Ok(EditorStatus::of(&ed))
+pub fn undo(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<EditorStatus> {
+    let status = {
+        let mut ed = editor(&state)?;
+        ed.undo();
+        EditorStatus::of(&ed)
+    };
+    let _ = app.emit("sf:doc-changed", window.label());
+    Ok(status)
 }
 
 #[tauri::command]
-pub fn redo(state: State<'_, AppState>) -> IpcResult<EditorStatus> {
-    let mut ed = editor(&state)?;
-    ed.redo();
-    Ok(EditorStatus::of(&ed))
+pub fn redo(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<EditorStatus> {
+    let status = {
+        let mut ed = editor(&state)?;
+        ed.redo();
+        EditorStatus::of(&ed)
+    };
+    let _ = app.emit("sf:doc-changed", window.label());
+    Ok(status)
 }
 
 /// 에셋 바이트를 Base64 로 인라인하지 않고 커스텀 프로토콜(`sf-asset`) URL 로 가리킨다.
@@ -224,7 +250,11 @@ pub fn shape_outline(state: State<'_, AppState>, element_id: String) -> IpcResul
 /// 도형 병합 (합치기·결합·조각·교차·빼기) 커맨드를 만든다. 첫 요소가 결과를 이어받는다.
 /// UI 가 apply_command 로 적용한다 (Undo 1단계, 다른 명령과 같은 줄에서).
 #[tauri::command]
-pub fn merge_shapes_command(state: State<'_, AppState>, element_ids: Vec<String>, op: slideflow_core::shape_ops::MergeOp) -> IpcResult<Command> {
+pub fn merge_shapes_command(
+    state: State<'_, AppState>,
+    element_ids: Vec<String>,
+    op: slideflow_core::shape_ops::MergeOp,
+) -> IpcResult<Command> {
     let ed = editor(&state)?;
     slideflow_core::shape_ops::merge_command(ed.doc(), &element_ids, op)
 }

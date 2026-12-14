@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { animPathOfTool, finishPathDraw } from "../../animation/sequence.ts";
 import { insertPathAt, pathOfTool } from "../../editor/insert.ts";
 import { editor, useEditor } from "../../editor/store.ts";
-import { draftToSubpath, flattenSubpath, svgD, type Pt } from "../../shapes/pathGeom.ts";
+import { draftToSubpath, svgD, type Pt } from "../../shapes/pathGeom.ts";
 import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
 
 /** 그리는 중인 경로: 확정된 꼭짓점 목록 (각 꼭짓점은 클릭 점 하나 또는 끈 선 한 줄기) */
@@ -22,16 +21,11 @@ const DRAG_PX = 4;
  * - 곡선: 클릭한 점을 지나는 부드러운 곡선. 끝내기·닫기는 같다.
  * - 낙서: 누른 채 그리고 떼면 끝 (시작점 근처에서 떼면 닫힌 도형).
  * Esc 취소, Backspace 마지막 점 지우기. 끝나면 경로 도형 1개 삽입 = Undo 1단계.
- *
- * 사용자 지정 이동 경로(tool === "anim-path:line|curve|freeform|scribble")도 같은 방법으로 그리고,
- * 끝나면 선택 요소의 이동 경로 효과가 된다 (선: 누른 곳에서 뗀 곳까지 직선).
  */
 function PathDrawLayer({ scale, toStage }: CanvasLayerProps) {
   const tool = useEditor((s) => s.tool);
   const size = useEditor((s) => s.doc?.meta.size);
-  const animKind = animPathOfTool(tool);
-  const isLine = animKind === "line";
-  const kind = pathOfTool(tool) ?? (isLine ? "scribble" : animKind);
+  const kind = pathOfTool(tool);
   const [draft, setDraft] = useState<Draft>({ runs: [] });
   const [hover, setHover] = useState<Pt | null>(null);
   const ref = useRef(draft);
@@ -51,8 +45,7 @@ function PathDrawLayer({ scale, toStage }: CanvasLayerProps) {
     const sp = draftToSubpath(kind, runs, closed, 2.5 / Math.max(scale, 0.05) / 2);
     editor().setTool("select");
     if (!sp) return;
-    if (animKind) await finishPathDraw(flattenSubpath(sp));
-    else await insertPathAt([sp]);
+    await insertPathAt([sp]);
   };
 
   useEffect(() => {
@@ -83,8 +76,7 @@ function PathDrawLayer({ scale, toStage }: CanvasLayerProps) {
 
   // 미리보기: 확정된 점 + 끌고 있는 줄기 + 마우스 위치까지
   const live: Pt[][] = [...runs];
-  if (isLine && press.current) live.push([press.current.start], [hover ?? press.current.start]);
-  else if (press.current?.dragging) live.push(press.current.pts);
+  if (press.current?.dragging) live.push(press.current.pts);
   else if (hover && kind !== "scribble" && runs.length) live.push([hover]);
   const preview = live.length ? draftToSubpath(kind, live, false, 1) : null;
   const sw = 2 / scale;
@@ -93,9 +85,7 @@ function PathDrawLayer({ scale, toStage }: CanvasLayerProps) {
     <div
       className="ins-draw-layer"
       title={
-        isLine
-          ? "누른 곳에서 뗀 곳까지 직선 경로 · Esc 취소"
-          : kind === "scribble"
+        kind === "scribble"
           ? "누른 채 그리기 · 시작점에서 떼면 닫힌 도형 · Esc 취소"
           : "클릭: 점 추가 · 끌기: 손그림 · 첫 점 클릭: 닫기 · 더블클릭/Enter: 끝내기 · Backspace: 점 지우기 · Esc: 취소"
       }
@@ -129,10 +119,6 @@ function PathDrawLayer({ scale, toStage }: CanvasLayerProps) {
         press.current = null;
         if (!pr) return;
         e.stopPropagation();
-        if (isLine) {
-          void finish([[pr.start], [pr.pts[pr.pts.length - 1]]], false);
-          return;
-        }
         if (kind === "scribble") {
           const end = pr.pts[pr.pts.length - 1];
           const closed = pr.pts.length > 8 && Math.hypot(end[0] - pr.start[0], end[1] - pr.start[1]) * scale < CLOSE_PX * 2;

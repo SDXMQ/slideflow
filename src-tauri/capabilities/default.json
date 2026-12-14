@@ -4,7 +4,8 @@
   "description": "메인 창과 두 번째 모니터 쇼 창 기본 권한",
   "windows": [
     "main",
-    "show-audience"
+    "show-audience",
+    "edit-*"
   ],
   "permissions": [
     "core:default",

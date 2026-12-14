@@ -84,6 +84,14 @@ export interface DocFont {
   fallback?: string[];
 }
 
+export interface CustomShow {
+  id: Id;
+  name: string;
+  slideIds: Id[];
+}
+
+export type ShowKind = "speaker" | "window" | "kiosk";
+
 export interface ShowSettings {
   /** 마지막 다음에 처음으로, Esc 까지 반복 */
   loopUntilEsc: boolean;
@@ -95,6 +103,24 @@ export interface ShowSettings {
   penColor?: Color;
   /** 레이저 포인터 색 (없으면 빨강) */
   laserColor?: Color;
+  /** 쇼 진행 형식 (발표자 / 창 / 키오스크) */
+  kind?: ShowKind;
+  /** 슬라이드 범위 시작 (1부터, 없으면 1) */
+  slideFrom?: number;
+  /** 슬라이드 범위 끝 (1부터, 없으면 마지막) */
+  slideTo?: number;
+  /** 활성 사용자 지정 쇼 id */
+  activeCustomShow?: Id;
+  /** 녹음 설명 없이 실행 */
+  withoutNarration?: boolean;
+  /** 애니메이션 없이 실행 */
+  withoutAnimation?: boolean;
+  /** 시간 사용(자동 넘김) */
+  useTimings?: boolean;
+  /** 미디어 컨트롤 막대 표시 */
+  showMediaControls?: boolean;
+  /** 사용자 지정 쇼 목록 */
+  customShows?: CustomShow[];
 }
 
 /** letterbox: 슬라이드 비율 그대로 검은 여백 / fill: 화면을 채우고 요소는 위치 기준대로 */
@@ -115,6 +141,24 @@ export interface Meta {
   size: { width: number; height: number };
   idCounter: number;
   lang?: string;
+  author?: string;
+  subject?: string;
+  keywords?: string[];
+  category?: string;
+  finalized?: boolean;
+  readOnly?: boolean;
+  passwordHash?: string;
+}
+
+export interface MetaProperties {
+  title: string;
+  author?: string;
+  subject?: string;
+  keywords?: string[];
+  category?: string;
+  finalized?: boolean;
+  readOnly?: boolean;
+  passwordHash?: string;
 }
 
 export interface Theme {
@@ -165,12 +209,23 @@ export interface Slide {
   name?: string;
 }
 
+export interface MemoReply {
+  id: Id;
+  text: string;
+  author?: string;
+  /** ISO 8601 */
+  createdAt?: string;
+}
+
 export interface Memo {
   id: Id;
   text: string;
   author?: string;
   /** ISO 8601 */
   createdAt?: string;
+  resolved?: boolean;
+  replies?: MemoReply[];
+  elementId?: Id;
 }
 
 export interface GradientStop {
@@ -236,6 +291,10 @@ export interface Element {
   lockAspect?: boolean;
   /** 개체 잠금: 캔버스에서 옮기기·크기 조절·회전 막기 */
   locked?: boolean;
+  /** 사용자 지정 개체 이름 (선택 창·애니메이션 창 표시용) */
+  name?: string;
+  /** 개체 숨기기 (선택 창 눈 아이콘: 편집 화면·내보내기·쇼에서 숨김) */
+  hidden?: boolean;
   /** 프론트엔드 모드: HTML id·클래스·요소 CSS */
   web?: WebProps;
 }
@@ -445,6 +504,11 @@ export type AnimPreset =
   | "transparency"
   | "underline"
   | "wave"
+  | "line-color"
+  | "object-color"
+  | "complementary-color"
+  | "brush-color"
+  | "bold-reveal"
   | "move-to"
   | "appear"
   | "wipe-in-left"
@@ -476,8 +540,7 @@ export type AnimPreset =
   | "darken"
   | "lighten"
   | "desaturate"
-  | "grow-shrink"
-  | "motion-path";
+  | "grow-shrink";
 export type AnimTrigger = "on-click" | "with-previous" | "after-previous";
 
 export interface Animation {
@@ -508,14 +571,19 @@ export interface Animation {
   dimColor?: Color;
   /** 트리거: 이 요소를 누를 때 재생 (클릭 순서에서 빠짐) */
   triggerEl?: Id;
-  /** 트리거: triggerEl 미디어의 이 책갈피에 닿을 때 재생 (없으면 누를 때) */
-  triggerMark?: string;
-  /** 이동 경로 점 [x, y] (원래 자리 기준 px) */
-  path?: [number, number][];
-  /** 이동 경로: 진행 방향으로 회전 */
-  autoRotate?: boolean;
   /** 단어·글자 단위 간격 (재생 시간 대비 0~1, 기본 0.1) */
   stagger?: number;
+  /** 미디어 책갈피 도달 시 자동 실행 트리거 (있으면 일반 클릭 순서에서 제외) */
+  bookmarkTrigger?: BookmarkTrigger;
+  /** 애니메이션 시작 시 함께 재생할 소리 */
+  sound?: TransitionSound;
+  /** 단락별 순서를 마지막부터 거꾸로 재생 */
+  reverseOrder?: boolean;
+}
+
+export interface BookmarkTrigger {
+  mediaId: Id;
+  bookmarkId: Id;
 }
 
 export type AnimSequence = "as-one" | "by-paragraph" | "by-word" | "by-letter";
@@ -555,7 +623,16 @@ export type Content =
   /** 프론트엔드 모드 프레임 (div 컨테이너, 오토 레이아웃) */
   | ({ type: "frame" } & FrameContent)
   /** 확대/축소: 다른 슬라이드(구역)의 축소판. 쇼에서 누르면 확대해 가고 다 보면 돌아온다 */
-  | ({ type: "zoom" } & ZoomContent);
+  | ({ type: "zoom" } & ZoomContent)
+  /** 카메오: 발표자 실시간 카메라 피드 */
+  | ({ type: "cameo" } & CameoContent);
+
+/** 발표자 카메라(카메오) 개체 */
+export interface CameoContent {
+  shape?: ShapeKind | null;
+  mirror?: boolean;
+  autoplay?: boolean;
+}
 
 /** 경로 꼭짓점 (frame 기준 비율). cin·cout: 들어오는·나가는 곡선 핸들 (없으면 직선) */
 export interface PathNode {
@@ -688,28 +765,29 @@ export interface SvgNode {
   attrs: Record<string, string>;
 }
 
+export type MediaStart = "on-click" | "auto" | "in-sequence";
+
+export interface MediaBookmark {
+  id: string;
+  label?: string;
+  timeMs: number;
+}
+
 export interface MediaOptions {
   /** 슬라이드가 나타나면 자동 재생 */
   autoplay: boolean;
   loop: boolean;
-  /** 트리밍 시작 (ms) */
+  start?: MediaStart;
   trimStartMs?: number;
-  /** 트리밍 끝 (ms). 없으면 파일 끝까지 */
   trimEndMs?: number;
-  /** 페이드 인·아웃 길이 (ms) */
   fadeInMs?: number;
   fadeOutMs?: number;
-  /** 볼륨 0~100 (없으면 100, 0 이면 음소거) */
   volume?: number;
-  /** 책갈피: 재생이 닿으면 트리거 애니메이션을 시작할 수 있다 */
+  muted?: boolean;
+  playAcrossSlides?: boolean;
+  hideWhileNotPlaying?: boolean;
+  rewindAfterPlay?: boolean;
   bookmarks?: MediaBookmark[];
-}
-
-export interface MediaBookmark {
-  /** 요소 안에서 고유 (영숫자·-·_) */
-  id: string;
-  name: string;
-  timeMs: number;
 }
 
 export interface Footer {
@@ -733,6 +811,8 @@ export interface Stroke {
   highlighter?: boolean;
 }
 
+export type TextDirection = "horizontal" | "vertical" | "rotate90" | "rotate270";
+
 export interface TextContent {
   paragraphs: Paragraph[];
   verticalAlign: "top" | "middle" | "bottom";
@@ -740,6 +820,12 @@ export interface TextContent {
   inset?: { left: number; top: number; right: number; bottom: number };
   /** 자동 맞춤: 없음(기본) / 넘치면 글자 줄이기 / 상자를 글에 맞추기 */
   autofit?: "none" | "shrink" | "resize";
+  /** 텍스트 방향 (가로·세로·90°·270°) */
+  direction?: TextDirection;
+  /** 다단 (1~3) */
+  columns?: number;
+  /** 단 간격 (px) */
+  columnGap?: number;
 }
 
 /** 번호 형식 (Paragraph.marker, 번호 목록일 때) */
@@ -821,6 +907,7 @@ export type Command =
   | { type: "setSlideGroups"; slideId: Id; groups: Id[][] }
   | { type: "setSlideAmbient"; slideId: Id; ambient?: AmbientEffect | null }
   | { type: "setContent"; elementId: Id; content: Content }
+  | { type: "convertContent"; elementId: Id; content: Content }
   | { type: "setFonts"; fonts: DocFont[] }
   | { type: "setInteractions"; elementId: Id; interactions: Interaction[]; startHidden: boolean }
   | { type: "setAnchor"; elementId: Id; anchor: Anchor | null }
@@ -846,6 +933,10 @@ export type Command =
   | { type: "setBreakpoints"; breakpoints: Breakpoint[] }
   | { type: "setResponsive"; elementId: Id; responsive: ResponsiveStyle[] }
   | { type: "setResponsiveFrames"; breakpoint: BreakpointKind; frames: [Id, Frame][] }
+  | { type: "setElementName"; elementId: Id; name?: string | null }
+  | { type: "setElementHidden"; elementId: Id; hidden: boolean }
+  | { type: "setMetaProperties"; props: MetaProperties }
+  | { type: "restoreSlide"; slide: Slide }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

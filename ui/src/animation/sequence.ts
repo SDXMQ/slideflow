@@ -1,10 +1,11 @@
-import { LogIn, LogOut, Move, Route, Star, type LucideIcon } from "lucide-react";
+import { LogIn, LogOut, Move, Star, type LucideIcon } from "lucide-react";
 import { create } from "zustand";
 import { batch } from "../editor/actions.ts";
+import { customElementName } from "../editor/elementName.ts";
+import { formatTimeMs } from "../editor/mediaTimeline.ts";
 import { currentSlide, editor, selectedElements, useEditor } from "../editor/store.ts";
 import { clone, type AnimPreset, type AnimTrigger, type Animation, type Command, type Element, type Id, type Slide } from "../model.ts";
 import { shapeName } from "../shapes/catalog.ts";
-import { simplify } from "../shapes/pathGeom.ts";
 
 /**
  * 슬라이드 애니메이션 순서 모델 (애니메이션 탭·애니메이션 창 공용).
@@ -15,7 +16,7 @@ import { simplify } from "../shapes/pathGeom.ts";
  * 바뀐 요소마다 setAnimations 를 Batch 1개(= Undo 1단계)로 커밋한다.
  */
 
-export type AnimKind = "entrance" | "emphasis" | "exit" | "move" | "path";
+export type AnimKind = "entrance" | "emphasis" | "exit" | "move";
 
 export interface PresetInfo {
   preset: AnimPreset;
@@ -25,55 +26,7 @@ export interface PresetInfo {
   family?: "slide-in" | "slide-out" | "wipe-in" | "wipe-out";
   /** 효과 옵션에서 고르는 값: 색(채우기·글꼴 색) / 정도(투명) / 크기(크게/작게) */
   option?: "color" | "amount" | "size";
-  /** 이동 경로 프리셋: 점 목록 (원래 자리 기준 px) */
-  path?: [number, number][];
-  /** 갤러리·메뉴 항목 키 (이동 경로는 프리셋 이름이 같아서) */
-  id?: string;
-  /** 사용자 지정 경로: 고르면 슬라이드에 직접 그린다 */
-  draw?: AnimPathDraw;
 }
-
-/** 사용자 지정 이동 경로를 그리는 방법 */
-export type AnimPathDraw = "line" | "curve" | "freeform" | "scribble";
-
-/** 원 둘레 점 (원점에서 시작해 한 바퀴) */
-function circlePath(r: number, n = 24): [number, number][] {
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = (i / n) * Math.PI * 2;
-    return [Math.round(r * Math.sin(t)), Math.round(r * (1 - Math.cos(t)))];
-  });
-}
-/** 반원 호 (오른쪽으로, 위로 볼록) */
-function arcPath(w: number, h: number, n = 16): [number, number][] {
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    return [Math.round(w * t), Math.round(-h * Math.sin(Math.PI * t))];
-  });
-}
-/** S 곡선 */
-function wavePath(w: number, h: number, n = 24): [number, number][] {
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    return [Math.round(w * t), Math.round(-h * Math.sin(Math.PI * 2 * t))];
-  });
-}
-
-/** 이동 경로 프리셋 (preset 은 모두 motion-path, path 로 구분) */
-export const PATH_PRESETS: PresetInfo[] = [
-  { id: "path-down", preset: "motion-path", label: "선: 아래로", kind: "path", path: [[0, 0], [0, 300]] },
-  { id: "path-up", preset: "motion-path", label: "선: 위로", kind: "path", path: [[0, 0], [0, -300]] },
-  { id: "path-right", preset: "motion-path", label: "선: 오른쪽", kind: "path", path: [[0, 0], [400, 0]] },
-  { id: "path-left", preset: "motion-path", label: "선: 왼쪽", kind: "path", path: [[0, 0], [-400, 0]] },
-  { id: "path-arc", preset: "motion-path", label: "호", kind: "path", path: arcPath(400, 200) },
-  { id: "path-turn", preset: "motion-path", label: "회전", kind: "path", path: [[0, 0], [250, 0], [330, 30], [360, 110], [360, 300]] },
-  { id: "path-circle", preset: "motion-path", label: "원", kind: "path", path: circlePath(160) },
-  { id: "path-wave", preset: "motion-path", label: "물결", kind: "path", path: wavePath(500, 80) },
-  { id: "path-zigzag", preset: "motion-path", label: "지그재그", kind: "path", path: [[0, 0], [100, -80], [200, 0], [300, -80], [400, 0]] },
-  { id: "path-draw-line", preset: "motion-path", label: "사용자 지정: 선", kind: "path", draw: "line" },
-  { id: "path-draw-curve", preset: "motion-path", label: "사용자 지정: 곡선", kind: "path", draw: "curve" },
-  { id: "path-draw-freeform", preset: "motion-path", label: "사용자 지정: 자유형", kind: "path", draw: "freeform" },
-  { id: "path-draw-scribble", preset: "motion-path", label: "사용자 지정: 낙서", kind: "path", draw: "scribble" },
-];
 
 export const PRESETS: PresetInfo[] = [
   { preset: "fade-in", label: "페이드", kind: "entrance" },
@@ -110,6 +63,11 @@ export const PRESETS: PresetInfo[] = [
   { preset: "darken", label: "어둡게", kind: "emphasis" },
   { preset: "lighten", label: "밝게", kind: "emphasis" },
   { preset: "desaturate", label: "흑백으로", kind: "emphasis" },
+  { preset: "line-color", label: "선 색", kind: "emphasis", option: "color" },
+  { preset: "object-color", label: "개체 색", kind: "emphasis", option: "color" },
+  { preset: "complementary-color", label: "보색", kind: "emphasis" },
+  { preset: "brush-color", label: "세필하기", kind: "emphasis", option: "color" },
+  { preset: "bold-reveal", label: "굵게 나타내기", kind: "emphasis" },
   { preset: "fade-out", label: "페이드", kind: "exit" },
   { preset: "slide-out-down", label: "날아가기", kind: "exit", family: "slide-out" },
   { preset: "slide-out-left", label: "왼쪽으로", kind: "exit", family: "slide-out" },
@@ -137,8 +95,8 @@ function familyOf(p: AnimPreset): PresetInfo | undefined {
   return base && { ...base, preset: p };
 }
 
-export const KIND_LABEL: Record<AnimKind, string> = { entrance: "나타내기", emphasis: "강조", exit: "끝내기", move: "움직이기", path: "이동 경로" };
-export const KIND_ICON: Record<AnimKind, LucideIcon> = { entrance: LogIn, emphasis: Star, exit: LogOut, move: Move, path: Route };
+export const KIND_LABEL: Record<AnimKind, string> = { entrance: "나타내기", emphasis: "강조", exit: "끝내기", move: "움직이기" };
+export const KIND_ICON: Record<AnimKind, LucideIcon> = { entrance: LogIn, emphasis: Star, exit: LogOut, move: Move };
 /** 녹화·직접 편집으로 만드는 움직임 (갤러리에는 없다) */
 export const MOVE_INFO: PresetInfo = { preset: "move-to", label: "움직이기", kind: "move" };
 
@@ -148,31 +106,16 @@ export const TRIGGERS: { value: AnimTrigger; label: string }[] = [
   { value: "after-previous", label: "이전 효과 다음에" },
 ];
 
-export const PATH_INFO: PresetInfo = { preset: "motion-path", label: "사용자 지정 경로", kind: "path" };
-
-/** 애니메이션 하나의 표시 정보. 이동 경로는 점 모양으로 프리셋을 찾는다 */
-export function presetInfo(p: AnimPreset, anim?: Animation): PresetInfo {
+export function presetInfo(p: AnimPreset): PresetInfo {
   if (p === "move-to") return MOVE_INFO;
-  if (p === "motion-path") {
-    const key = JSON.stringify(anim?.path ?? []);
-    return PATH_PRESETS.find((x) => JSON.stringify(x.path) === key) ?? PATH_INFO;
-  }
   return PRESETS.find((x) => x.preset === p) ?? familyOf(p) ?? PRESETS[0];
 }
 
-/** 갤러리·메뉴에서 고를 모든 효과 (종류 순서: 나타내기 → 강조 → 끝내기 → 이동 경로) */
-export const ALL_PRESETS: PresetInfo[] = [...PRESETS, ...PATH_PRESETS];
-export const infoKey = (i: PresetInfo) => i.id ?? i.preset;
+const DEFAULT_MS: Record<AnimKind, number> = { entrance: 600, emphasis: 800, exit: 500, move: 800 };
 
-const DEFAULT_MS: Record<AnimKind, number> = { entrance: 600, emphasis: 800, exit: 500, move: 800, path: 2000 };
-
-export function newAnimation(preset: AnimPreset, order: number, trigger: AnimTrigger = "on-click", extra: Partial<Animation> = {}): Animation {
-  const kind = preset === "motion-path" ? "path" : presetInfo(preset).kind;
-  return { preset, trigger, delayMs: 0, durationMs: DEFAULT_MS[kind], easing: kind === "path" ? "ease-in-out" : "ease-out", order, ...extra };
+export function newAnimation(preset: AnimPreset, order: number, trigger: AnimTrigger = "on-click"): Animation {
+  return { preset, trigger, delayMs: 0, durationMs: DEFAULT_MS[presetInfo(preset).kind], easing: "ease-out", order };
 }
-
-/** 프리셋 정보로 만들 때 붙는 값 (이동 경로 점) */
-export const extraOf = (i: PresetInfo): Partial<Animation> => (i.path ? { path: i.path.map((p) => [p[0], p[1]] as [number, number]) } : {});
 
 /** 애니메이션 하나를 가리키는 참조 (요소 id + 요소 안 인덱스) */
 export interface AnimRef {
@@ -194,8 +137,9 @@ export function slideSequence(slide: Slide | undefined): SeqItem[] {
     element.animations.map((anim, index) => ({ elementId: element.id, index, anim, element, ei, step: 0 })),
   );
   items.sort((a, b) => a.anim.order - b.anim.order || a.ei - b.ei || a.index - b.index);
-  // 트리거 효과(요소를 누를 때 재생)는 클릭 순서에서 빠져 맨 뒤에 트리거 요소별로 모인다 (런타임 buildSteps 와 같다)
-  const isTrig = (it: { anim: Animation }) => !!it.anim.triggerEl && slide.elements.some((e) => e.id === it.anim.triggerEl);
+  // 트리거 효과(요소 누를 때·미디어 책갈피)는 클릭 순서에서 빠져 맨 뒤에 트리거별로 모인다
+  const isTrig = (it: { anim: Animation }) =>
+    !!it.anim.bookmarkTrigger || (!!it.anim.triggerEl && slide.elements.some((e) => e.id === it.anim.triggerEl));
   const trig = items.filter(isTrig);
   trig.sort((a, b) => (triggerKey(a.anim) < triggerKey(b.anim) ? -1 : triggerKey(a.anim) > triggerKey(b.anim) ? 1 : 0));
   items.splice(0, items.length, ...items.filter((it) => !isTrig(it)), ...trig);
@@ -303,7 +247,6 @@ export async function pickPreset(info: PresetInfo | null, add = false) {
   const slide = currentSlide();
   const els = selectedElements();
   if (!slide || !els.length) return;
-  if (info?.draw) return startPathDraw(info.draw, add || useAnimPrefs.getState().stack);
   if (info === null) {
     await editor().apply(batch(els.map((el) => ({ type: "setAnimations", elementId: el.id, animations: [] }))));
     return;
@@ -311,19 +254,15 @@ export async function pickPreset(info: PresetInfo | null, add = false) {
   if (add || useAnimPrefs.getState().stack) return addAnimation(info);
   const target = curTarget();
   let next = maxOrder(slide) + 1;
-  const patch = (a: Animation): Animation => {
-    const { path: _p, ...rest } = a;
-    return { ...rest, preset: info.preset, ...extraOf(info) };
-  };
   const cmds: Command[] = els.map((el) => {
-    let anims = el.animations.map((a) => ({ ...a }));
+    const anims = el.animations.map((a) => ({ ...a }));
     if (target && target.elementId === el.id) {
-      anims[target.index] = patch(anims[target.index]);
+      anims[target.index].preset = info.preset;
     } else if (anims.length) {
       const first = anims.reduce((m, a, i) => (a.order < anims[m].order ? i : m), 0);
-      anims = anims.map((a, i) => (i === first ? patch(a) : a));
+      anims[first].preset = info.preset;
     } else {
-      anims.push(newAnimation(info.preset, next++, "on-click", extraOf(info)));
+      anims.push(newAnimation(info.preset, next++));
     }
     return { type: "setAnimations", elementId: el.id, animations: anims };
   });
@@ -333,10 +272,6 @@ export async function pickPreset(info: PresetInfo | null, add = false) {
 /** 애니메이션 추가: 대상 요소(기본은 선택 요소)마다 맨 뒤 순서로 하나 더 */
 export async function addAnimation(info: PresetInfo | AnimPreset, ids?: Id[]) {
   const pi = typeof info === "string" ? presetInfo(info) : info;
-  if (pi.draw) {
-    if (ids?.length) editor().setSelection(ids);
-    return startPathDraw(pi.draw, true);
-  }
   const slide = currentSlide();
   const els = ids ? (slide?.elements.filter((e) => ids.includes(e.id)) ?? []) : selectedElements();
   if (!slide || !els.length) return;
@@ -346,47 +281,12 @@ export async function addAnimation(info: PresetInfo | AnimPreset, ids?: Id[]) {
       els.map((el) => ({
         type: "setAnimations",
         elementId: el.id,
-        animations: [...el.animations, newAnimation(pi.preset, next++, "on-click", extraOf(pi))],
+        animations: [...el.animations, newAnimation(pi.preset, next++)],
       })),
     ),
   );
   const last = els[els.length - 1];
   useAnimSel.getState().setSel({ elementId: last.id, index: last.animations.length });
-}
-
-/* ---------- 사용자 지정 이동 경로 그리기 ---------- */
-
-/** 그리기 도구 값 (editor().tool). 캔버스 그리기: canvas/layers/pathDraw.tsx */
-export const animPathOfTool = (tool: string): AnimPathDraw | null => {
-  const k = tool.startsWith("anim-path:") ? tool.slice(10) : "";
-  return k === "line" || k === "curve" || k === "freeform" || k === "scribble" ? k : null;
-};
-
-/** 그린 경로를 새 효과로 붙일지 (아니면 대상 효과를 바꾼다) */
-let drawAdds = false;
-
-export function startPathDraw(kind: AnimPathDraw, add: boolean) {
-  drawAdds = add;
-  editor().setTool(`anim-path:${kind}`);
-}
-
-/** 경로 점 한도 (코어 검사와 같다) */
-const PATH_MAX = 500;
-
-/**
- * 그린 점들(스테이지 px)을 선택 요소의 이동 경로로. 첫 점이 요소의 지금 자리가 되도록 옮긴다
- * (요소는 그린 모양대로 움직이고 시작할 때 튀지 않는다).
- */
-export async function finishPathDraw(points: [number, number][]) {
-  const els = selectedElements();
-  if (!els.length || points.length < 2) return;
-  let pts = points;
-  for (let tol = 1; pts.length > PATH_MAX; tol *= 2) pts = simplify(points, tol);
-  const [x0, y0] = pts[0];
-  const path = pts.map(([x, y]) => [Math.round(x - x0), Math.round(y - y0)] as [number, number]);
-  const info: PresetInfo = { ...PATH_INFO, path };
-  if (drawAdds) await addAnimation(info);
-  else await pickPreset(info);
 }
 
 /** 효과 복제: 같은 요소에 바로 뒤 순서로 "이전 효과와 함께" 사본을 넣는다 */
@@ -403,13 +303,9 @@ export async function duplicateAnim(ref: AnimRef) {
   useAnimSel.getState().setSel(remap({ elementId: src.elementId, index: copyIndex }));
 }
 
-/** 효과 바꾸기 (경로 점 포함) */
+/** 효과 바꾸기 */
 export async function changeEffect(ref: AnimRef, info: PresetInfo) {
-  const el = currentSlide()?.elements.find((e) => e.id === ref.elementId);
-  const a = el?.animations[ref.index];
-  if (!el || !a) return;
-  const { path: _p, ...rest } = a;
-  await updateAnim({ ...rest, preset: info.preset, path: info.path ? extraOf(info).path : undefined }, ref);
+  await updateAnim({ preset: info.preset }, ref);
 }
 
 /** 이 효과부터 재생 (그 효과의 클릭 단계를 미리 본다) */
@@ -460,8 +356,10 @@ export async function moveTarget(delta: -1 | 1) {
   await reorder(pos, pos + delta);
 }
 
-/** 애니메이션 창 행 이름: 텍스트 앞부분 또는 요소 종류 */
+/** 애니메이션 창 행 이름: 사용자 이름 우선, 없으면 텍스트 앞부분·요소 종류 */
 export function elementLabel(el: Element): string {
+  const named = customElementName(el, 18);
+  if (named) return named;
   const c = el.content;
   if (c.type === "text") {
     const s = c.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join(" ").trim();
@@ -472,28 +370,41 @@ export function elementLabel(el: Element): string {
   if (c.type === "path") return "자유형";
   if (c.type === "video") return "비디오";
   if (c.type === "audio") return "오디오";
+  if (c.type === "cameo") return "카메오";
   return (c as { type: string }).type;
 }
 
 /* ---------- 트리거 (누를 때 · 미디어 책갈피에 닿을 때) ---------- */
 
-/** 트리거 묶음 키: 누를 때 = 요소 id, 책갈피 = "요소id@책갈피id" (런타임 buildSteps 와 같다). 없으면 "" */
-export const triggerKey = (a: Animation) => (a.triggerEl ? a.triggerEl + (a.triggerMark ? `@${a.triggerMark}` : "") : "");
+/** 트리거 묶음 키: 누를 때 = 요소 id, 책갈피 = "미디어id@책갈피id". 없으면 "" */
+export const triggerKey = (a: Animation) =>
+  a.bookmarkTrigger ? `${a.bookmarkTrigger.mediaId}@${a.bookmarkTrigger.bookmarkId}` : (a.triggerEl ?? "");
 
 /** triggerKey 값 → 애니메이션 패치 ("" 이면 클릭 순서대로) */
-export function triggerPatch(key: string): Pick<Animation, "triggerEl" | "triggerMark"> {
-  const [el, mark] = key.split("@");
-  return { triggerEl: el || undefined, triggerMark: el && mark ? mark : undefined };
+export function triggerPatch(key: string): Pick<Animation, "triggerEl" | "bookmarkTrigger"> {
+  if (!key) return { triggerEl: undefined, bookmarkTrigger: undefined };
+  const at = key.indexOf("@");
+  if (at >= 0) {
+    return { triggerEl: undefined, bookmarkTrigger: { mediaId: key.slice(0, at), bookmarkId: key.slice(at + 1) } };
+  }
+  return { triggerEl: key, bookmarkTrigger: undefined };
 }
 
 /** 트리거 설명: "제목 누를 때" / "비디오 책갈피 '후렴'에 닿을 때" */
 export function triggerLabel(slide: Slide | null | undefined, a: Animation): string {
+  if (a.bookmarkTrigger) {
+    const m = slide?.elements.find((e) => e.id === a.bookmarkTrigger!.mediaId);
+    const mName = m ? elementLabel(m) : "?";
+    const c = m?.content;
+    const b =
+      c && (c.type === "video" || c.type === "audio")
+        ? c.media.bookmarks?.find((x) => x.id === a.bookmarkTrigger!.bookmarkId)
+        : undefined;
+    const bmText = b ? b.label || formatTimeMs(b.timeMs) : a.bookmarkTrigger.bookmarkId;
+    return `${mName} 책갈피 '${bmText}'에 닿을 때`;
+  }
   const el = slide?.elements.find((e) => e.id === a.triggerEl);
-  const name = el ? elementLabel(el) : "?";
-  if (!a.triggerMark) return `${name} 누를 때`;
-  const c = el?.content;
-  const b = c && (c.type === "video" || c.type === "audio") ? c.media.bookmarks?.find((x) => x.id === a.triggerMark) : undefined;
-  return `${name} 책갈피 '${b?.name || a.triggerMark}'에 닿을 때`;
+  return `${el ? elementLabel(el) : "?"} 누를 때`;
 }
 
 /** 트리거로 고를 수 있는 것: 다른 요소를 누를 때 + 미디어(자기 자신 포함) 책갈피. value 는 triggerKey */
@@ -503,7 +414,9 @@ export function triggerChoices(slide: Slide | null | undefined, selfId: string):
   for (const e of slide?.elements ?? []) {
     const c = e.content;
     if (c.type !== "video" && c.type !== "audio") continue;
-    for (const b of c.media.bookmarks ?? []) out.push({ value: `${e.id}@${b.id}`, label: `${elementLabel(e)} 책갈피 '${b.name || b.id}'`, mark: true });
+    for (const b of c.media.bookmarks ?? []) {
+      out.push({ value: `${e.id}@${b.id}`, label: `${elementLabel(e)} 책갈피 '${b.label || formatTimeMs(b.timeMs)}'`, mark: true });
+    }
   }
   return out;
 }

@@ -1,12 +1,16 @@
-import { useEffect } from "react";
-import { X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Lock, X } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Canvas } from "./canvas/Canvas.tsx";
+import { hashPassword } from "./editor/docTools.ts";
 import { loadFileInfo } from "./editor/file.ts";
 import { startSession } from "./editor/session.ts";
 import { useGlobalShortcuts } from "./editor/shortcuts.ts";
 import { editor, useEditor } from "./editor/store.ts";
 import { api, hasBackend } from "./ipc.ts";
 import { NotesPane } from "./shell/NotesPane.tsx";
+import { HandoutMasterView, NotesMasterView, NotesPageView } from "./shell/NotesHandoutViews.tsx";
 import { Ribbon } from "./shell/Ribbon.tsx";
 import { SlidePanel } from "./shell/SlidePanel.tsx";
 import { MasterPanel } from "./shell/MasterPanel.tsx";
@@ -29,7 +33,13 @@ export function App() {
   const outline = useOutline((s) => s.open);
   const showNotes = useEditor((s) => s.showNotes);
   const error = useEditor((s) => s.error);
-  const title = useEditor((s) => s.doc?.meta.title);
+  const meta = useEditor((s) => s.doc?.meta);
+  const title = meta?.title;
+  const protectedFlag = !!(meta?.finalized || meta?.readOnly || meta?.passwordHash);
+  const [unlockedFor, setUnlockedFor] = useState<string | null>(null);
+  const [pwTry, setPwTry] = useState("");
+  const lockSig = `${meta?.finalized ?? false}:${meta?.readOnly ?? false}:${meta?.passwordHash ?? ""}`;
+  const showProtectBanner = protectedFlag && unlockedFor !== lockSig;
 
   useGlobalShortcuts();
 
@@ -41,7 +51,15 @@ export function App() {
       .catch((e) => editor().setError(String(e)));
     editor().refresh();
     loadFileInfo().catch(() => {});
-    return startSession();
+    const stopSession = startSession();
+    const myLabel = getCurrentWebviewWindow().label;
+    const unlisten = listen<string>("sf:doc-changed", (ev) => {
+      if (ev.payload !== myLabel) void editor().refresh();
+    });
+    return () => {
+      stopSession();
+      void unlisten.then((f) => f());
+    };
   }, []);
 
   useEffect(() => {
@@ -52,6 +70,45 @@ export function App() {
     <div className="app">
       <TitleBar />
       <Ribbon />
+      {showProtectBanner && (
+        <div className="protect-bar">
+          <span>
+            <Lock size={14} />{" "}
+            {meta?.finalized
+              ? "작성자가 이 프레젠테이션을 최종본으로 표시했습니다."
+              : meta?.passwordHash
+                ? "편집 보호 암호가 설정된 문서입니다."
+                : "읽기 전용으로 설정된 프레젠테이션입니다."}
+          </span>
+          <div className="protect-actions">
+            {meta?.passwordHash && (
+              <input
+                type="password"
+                value={pwTry}
+                placeholder="암호 입력"
+                onChange={(e) => setPwTry(e.target.value)}
+              />
+            )}
+            <button
+              type="button"
+              className="fmt-btn"
+              onClick={async () => {
+                if (meta?.passwordHash) {
+                  const h = await hashPassword(pwTry);
+                  if (h !== meta.passwordHash) {
+                    editor().setError("편집 보호 암호가 일치하지 않습니다.");
+                    return;
+                  }
+                }
+                setPwTry("");
+                setUnlockedFor(lockSig);
+              }}
+            >
+              계속 편집
+            </button>
+          </div>
+        </div>
+      )}
       <div className="main">
         {view === "normal" && (outline ? <OutlinePanel /> : <SlidePanel />)}
         {view === "master" && <MasterPanel />}
@@ -64,6 +121,9 @@ export function App() {
           )}
           {view === "sorter" && <SorterView />}
           {view === "reading" && <ReadingView />}
+          {view === "notesPage" && <NotesPageView />}
+          {view === "notesMaster" && <NotesMasterView />}
+          {view === "handoutMaster" && <HandoutMasterView />}
         </section>
         {(view === "normal" || view === "master") && <RightPaneHost />}
       </div>

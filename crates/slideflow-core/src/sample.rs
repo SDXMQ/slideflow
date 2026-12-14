@@ -42,6 +42,9 @@ fn anim(preset: AnimPreset, trigger: AnimTrigger, delay_ms: u32) -> Animation {
         color: None,
         amount: None,
         sequence: Default::default(),
+        bookmark_trigger: None,
+        sound: TransitionSound::None,
+        reverse_order: false,
         more: Default::default(),
     }
 }
@@ -108,6 +111,8 @@ pub fn demo() -> Presentation {
                 start_hidden: false,
                 anchor: None,
                 placeholder: None,
+                name: None,
+                hidden: false,
             },
             Element {
                 lock_aspect: false,
@@ -145,6 +150,8 @@ pub fn demo() -> Presentation {
                 start_hidden: false,
                 anchor: None,
                 placeholder: None,
+                name: None,
+                hidden: false,
             },
             Element {
                 lock_aspect: false,
@@ -172,6 +179,8 @@ pub fn demo() -> Presentation {
                 start_hidden: false,
                 anchor: None,
                 placeholder: None,
+                name: None,
+                hidden: false,
             },
             Element {
                 lock_aspect: false,
@@ -202,6 +211,8 @@ pub fn demo() -> Presentation {
                 start_hidden: false,
                 anchor: None,
                 placeholder: None,
+                name: None,
+                hidden: false,
             },
         ];
     }
@@ -238,6 +249,8 @@ pub fn demo() -> Presentation {
             start_hidden: false,
             anchor: None,
             placeholder: None,
+            name: None,
+            hidden: false,
         },
         Element {
             lock_aspect: false,
@@ -286,6 +299,8 @@ pub fn demo() -> Presentation {
             start_hidden: false,
             anchor: None,
             placeholder: None,
+            name: None,
+            hidden: false,
         },
     ];
     p.slides.push(slide2);

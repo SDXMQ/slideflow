@@ -25,6 +25,8 @@ fn el(content: Content, fill: Fill, effects: Vec<Effect>, animations: Vec<Animat
         start_hidden: false,
         anchor: None,
         placeholder: None,
+        name: None,
+        hidden: false,
     }
 }
 
@@ -62,6 +64,9 @@ fn anim(preset: AnimPreset) -> Animation {
         color: None,
         amount: None,
         sequence: Default::default(),
+        bookmark_trigger: None,
+        sound: TransitionSound::None,
+        reverse_order: false,
         more: Default::default(),
     }
 }

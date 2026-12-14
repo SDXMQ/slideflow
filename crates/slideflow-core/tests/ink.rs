@@ -37,6 +37,8 @@ fn ink_el(points: Vec<[f32; 2]>, highlighter: bool) -> Element {
         start_hidden: false,
         anchor: None,
         placeholder: None,
+        name: None,
+        hidden: false,
     }
 }
 

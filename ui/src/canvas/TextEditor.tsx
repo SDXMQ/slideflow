@@ -75,12 +75,19 @@ export function TextEditor({ element }: { element: Element }) {
   }, [element.id]);
 
   // 비교 기준도 같은 변환을 거친 모양으로 (키 순서·빈 문단 차이로 헛커밋하지 않게)
-  // 문단 밖 상자 설정(여백·자동 맞춤)은 Tiptap 이 모르니 따로 들고 있다가 붙인다
-  const extrasRef = useRef<Pick<TextContent, "inset" | "autofit">>({ inset: content.inset, autofit: content.autofit });
-  const withExtras = (t: TextContent): TextContent => {
-    const { inset, autofit } = extrasRef.current;
-    return { ...t, ...(inset && { inset }), ...(autofit && { autofit }) };
-  };
+  // 문단 밖 상자 설정(여백·자동 맞춤·텍스트 방향·다단)은 Tiptap 이 모르니 따로 들고 있다가 붙인다
+  type BoxExtras = Pick<TextContent, "inset" | "autofit" | "direction" | "columns" | "columnGap">;
+  const pickExtras = (t: TextContent): BoxExtras => ({
+    ...(t.inset && { inset: t.inset }),
+    ...(t.autofit && t.autofit !== "none" && { autofit: t.autofit }),
+    ...(t.direction && t.direction !== "horizontal" && { direction: t.direction }),
+    ...(t.columns && t.columns >= 2 && { columns: t.columns }),
+    ...(t.columns && t.columns >= 2 && t.columnGap !== undefined && { columnGap: t.columnGap }),
+  });
+  const [extras, setExtras] = useState<BoxExtras>(() => pickExtras(content));
+  const extrasRef = useRef<BoxExtras>(extras);
+  extrasRef.current = extras;
+  const withExtras = (t: TextContent): TextContent => ({ ...t, ...extrasRef.current });
   const originalJson = useRef(JSON.stringify(withExtras(fromDoc(toDoc(content), content.verticalAlign, fallback))));
   /** 마지막으로 바뀐 Tiptap 문서 (언마운트 때 인스턴스가 먼저 정리돼도 커밋할 수 있게) */
   const latest = useRef<JSONContent | null>(null);
@@ -160,7 +167,9 @@ export function TextEditor({ element }: { element: Element }) {
       replace: (t) => {
         const { from, to } = tiptap.state.selection;
         vAlignRef.current = t.verticalAlign;
-        extrasRef.current = { inset: t.inset, autofit: t.autofit };
+        const nextExtras = pickExtras(t);
+        extrasRef.current = nextExtras;
+        setExtras(nextExtras);
         setVAlign(t.verticalAlign);
         tiptap.commands.setContent(toDoc(t));
         latest.current = tiptap.getJSON();
@@ -242,16 +251,31 @@ export function TextEditor({ element }: { element: Element }) {
 
   const f = element.frame;
   const baseStyle = editorBaseStyle(content, activeSize);
+  const dir = extras.direction ?? "horizontal";
+  const cols = extras.columns ?? 1;
+  const rotTf = f.rotation ? `rotate(${f.rotation}deg)` : "";
+  const extraTf = dir === "rotate270" ? `${rotTf ? `${rotTf} ` : ""}rotate(180deg)` : rotTf || undefined;
+  const dirStyle: CSSProperties =
+    dir === "vertical"
+      ? { writingMode: "vertical-rl", textOrientation: "upright" }
+      : dir === "rotate90"
+        ? { writingMode: "vertical-rl", textOrientation: "mixed" }
+        : dir === "rotate270"
+          ? { writingMode: "vertical-lr" }
+          : {};
+  const colVars = (cols >= 2 ? { "--sf-cols": String(cols), "--sf-col-gap": `${extras.columnGap ?? 24}px` } : {}) as CSSProperties;
   const style: CSSProperties = {
     ...inherited,
     ...baseStyle,
+    ...dirStyle,
+    ...colVars,
     left: f.x,
     top: f.y,
     width: f.w,
     // 상자를 글에 맞춤: 편집하면서 바로 늘고 줄게 (끝나면 캔버스가 frame 높이를 맞춘다)
-    height: content.autofit === "resize" ? "auto" : f.h,
-    ...(content.inset && { padding: `${content.inset.top}px ${content.inset.right}px ${content.inset.bottom}px ${content.inset.left}px` }),
-    transform: f.rotation ? `rotate(${f.rotation}deg)` : undefined,
+    height: extras.autofit === "resize" ? "auto" : f.h,
+    ...(extras.inset && { padding: `${extras.inset.top}px ${extras.inset.right}px ${extras.inset.bottom}px ${extras.inset.left}px` }),
+    transform: extraTf,
     justifyContent: vAlign === "top" ? "flex-start" : vAlign === "bottom" ? "flex-end" : "center",
   };
   const isHeading = element.placeholder?.kind === "title" || element.placeholder?.kind === "subtitle";
@@ -260,6 +284,7 @@ export function TextEditor({ element }: { element: Element }) {
     <div
       ref={rootRef}
       className={`text-editor${isHeading ? " is-heading" : ""}`}
+      data-cols={cols >= 2 ? cols : undefined}
       style={style}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {

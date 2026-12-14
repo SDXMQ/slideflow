@@ -293,6 +293,8 @@ impl Ctx {
             lock_aspect: false,
             locked: false,
             web: Default::default(),
+            name: None,
+            hidden: false,
         }
     }
 
@@ -521,6 +523,7 @@ impl Ctx {
             vertical_align,
             inset,
             autofit,
+            ..Default::default()
         })
     }
 

@@ -136,6 +136,23 @@ pub struct Meta {
     /// 문서 언어 코드 (BCP-47, 예: `"ko"`, `"en-US"`). 없으면 `"ko"` 로 간주.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lang: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// 최종본으로 표시 (편집 잠금 안내 배너).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finalized: bool,
+    /// 읽기 전용 권장.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only: bool,
+    /// 편집 잠금 해제용 비밀번호 SHA-256 해시 (hex).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_hash: Option<String>,
 }
 
 /// BCP-47 형식의 간단한 언어 코드 검사 (`ko`, `en`, `en-US`, `zh-Hans` 등).
@@ -151,6 +168,67 @@ pub fn is_valid_lang(tag: &str) -> bool {
         return false;
     }
     parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+/// 문서 속성 및 보호 설정 업데이트용 구조체 (`Command::SetMetaProperties`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaProperties {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finalized: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_hash: Option<String>,
+}
+
+impl MetaProperties {
+    pub fn from_meta(m: &Meta) -> Self {
+        Self {
+            title: m.title.clone(),
+            author: m.author.clone(),
+            subject: m.subject.clone(),
+            keywords: m.keywords.clone(),
+            category: m.category.clone(),
+            finalized: m.finalized,
+            read_only: m.read_only,
+            password_hash: m.password_hash.clone(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.title.trim().is_empty() || self.title.chars().count() > 200 {
+            return Err("문서 제목은 1~200자여야 함".into());
+        }
+        if self.author.as_deref().is_some_and(|s| s.chars().count() > 120) {
+            return Err("작성자는 120자까지".into());
+        }
+        if self.subject.as_deref().is_some_and(|s| s.chars().count() > 300) {
+            return Err("주제/설명은 300자까지".into());
+        }
+        if self.category.as_deref().is_some_and(|s| s.chars().count() > 120) {
+            return Err("범주는 120자까지".into());
+        }
+        if self.keywords.len() > 50 || self.keywords.iter().any(|k| k.chars().count() > 60) {
+            return Err("키워드는 최대 50개, 각 60자까지".into());
+        }
+        if let Some(h) = self.password_hash.as_deref()
+            && !h.is_empty()
+            && (h.len() > 128 || !h.chars().all(|c| c.is_ascii_hexdigit()))
+        {
+            return Err("비밀번호 해시 형식이 올바르지 않음".into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -297,6 +375,19 @@ pub struct Slide {
     pub name: Option<String>,
 }
 
+/// 메모 답글 하나.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoReply {
+    pub id: Id,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// ISO 8601 문자열.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+}
+
 /// 슬라이드 메모 (검토용 코멘트).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -308,6 +399,15 @@ pub struct Memo {
     /// ISO 8601 문자열 (프런트가 채움).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
+    /// 해결됨 표시.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resolved: bool,
+    /// 답글 스레드.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<MemoReply>,
+    /// 연결된 요소 id (없으면 슬라이드 전체 메모).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element_id: Option<Id>,
 }
 
 fn is_true(b: &bool) -> bool {
@@ -358,6 +458,12 @@ pub struct Element {
     /// 프론트엔드 모드: HTML id·클래스·요소 CSS. 내보낸 웹에 그대로 쓰인다.
     #[serde(default, skip_serializing_if = "WebProps::is_empty")]
     pub web: WebProps,
+    /// 사용자 지정 개체 이름 (선택 창·애니메이션 창 표시용).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// 개체 숨기기 (선택 창 눈 아이콘: 편집 화면과 내보내기·쇼에서 숨김).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
 }
 
 /// 개체 틀 표시.
@@ -379,6 +485,35 @@ pub enum PlaceholderKind {
     Picture,
 }
 
+/// 사용자 지정 쇼: 덱 안의 슬라이드 일부를 원하는 순서대로 골라 발표한다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomShow {
+    pub id: Id,
+    pub name: String,
+    #[serde(default)]
+    pub slide_ids: Vec<Id>,
+}
+
+/// 슬라이드 쇼 진행 방식.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShowKind {
+    /// 발표자가 전체 화면으로 진행 (기본)
+    #[default]
+    Speaker,
+    /// 창 / 웹 형식으로 진행 (전체 화면 강제 안 함)
+    Window,
+    /// 대화형 자동 진행(키오스크): 클릭·키 넘김을 막고 처음부터 끝까지 반복
+    Kiosk,
+}
+
+impl ShowKind {
+    pub fn is_speaker(&self) -> bool {
+        *self == ShowKind::Speaker
+    }
+}
+
 /// 슬라이드 쇼 설정.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -398,6 +533,33 @@ pub struct ShowSettings {
     /// 레이저 포인터 색. 없으면 빨강.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laser_color: Option<Color>,
+    /// 쇼 진행 방식 (발표자 / 웹 창 / 키오스크).
+    #[serde(default, skip_serializing_if = "ShowKind::is_speaker")]
+    pub kind: ShowKind,
+    /// 표시할 시작 슬라이드 번호 (1부터 시작, None 이면 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_from: Option<u32>,
+    /// 표시할 끝 슬라이드 번호 (1부터 시작, None 이면 마지막).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_to: Option<u32>,
+    /// 활성화된 사용자 지정 쇼 id (설정 시 해당 쇼의 순서대로 재생).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_custom_show: Option<Id>,
+    /// 녹음 설명(오디오) 없이 실행.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_narration: bool,
+    /// 애니메이션 없이 실행.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_animation: bool,
+    /// 슬라이드 자동 넘김 시간(advance_after_ms) 사용 여부.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub use_timings: bool,
+    /// 미디어 요소에 재생 컨트롤 막대 표시 여부.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub show_media_controls: bool,
+    /// 사용자 지정 쇼 목록.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_shows: Vec<CustomShow>,
 }
 
 impl Default for ShowSettings {
@@ -408,7 +570,48 @@ impl Default for ShowSettings {
             tools: true,
             pen_color: None,
             laser_color: None,
+            kind: ShowKind::default(),
+            slide_from: None,
+            slide_to: None,
+            active_custom_show: None,
+            without_narration: false,
+            without_animation: false,
+            use_timings: true,
+            show_media_controls: true,
+            custom_shows: Vec::new(),
         }
+    }
+}
+
+impl ShowSettings {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.slide_from == Some(0) || self.slide_to == Some(0) {
+            return Err("슬라이드 범위는 1번 이상이어야 함".into());
+        }
+        if let (Some(from), Some(to)) = (self.slide_from, self.slide_to)
+            && to < from
+        {
+            return Err("끝 슬라이드 번호는 시작 번호 이상이어야 함".into());
+        }
+        if self.custom_shows.len() > 64 {
+            return Err("사용자 지정 쇼는 최대 64개까지 만들 수 있음".into());
+        }
+        let mut seen = std::collections::HashSet::new();
+        for cs in &self.custom_shows {
+            let id_ok =
+                !cs.id.is_empty() && cs.id.len() <= 64 && cs.id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+            if !id_ok {
+                return Err("사용자 지정 쇼 id 형식이 올바르지 않음".into());
+            }
+            if !seen.insert(cs.id.as_str()) {
+                return Err("중복된 사용자 지정 쇼 id 가 있음".into());
+            }
+            let name = cs.name.trim();
+            if name.is_empty() || name.chars().count() > 120 {
+                return Err("사용자 지정 쇼 이름은 1~120자여야 함".into());
+            }
+        }
+        Ok(())
     }
 }
 
@@ -467,6 +670,13 @@ impl Presentation {
                 size: Size::default(),
                 id_counter: 0,
                 lang: None,
+                author: None,
+                subject: None,
+                keywords: vec![],
+                category: None,
+                finalized: false,
+                read_only: false,
+                password_hash: None,
             },
             theme: Theme::default(),
             assets: vec![],
@@ -563,7 +773,7 @@ impl Presentation {
             || self
                 .all_slides()
                 .flat_map(|s| s.elements.iter())
-                .any(|el| matches!(el.content, Content::Frame(_) | Content::Zoom(_)) || el.web.component.is_some());
+                .any(|el| matches!(el.content, Content::Frame(_) | Content::Zoom(_) | Content::Cameo(_)) || el.web.component.is_some());
         if uses_v2 { 2 } else { 1 }
     }
 
@@ -597,7 +807,10 @@ impl Presentation {
         for s in self.slides.iter().chain(self.layouts.iter()) {
             see(&s.id);
             s.elements.iter().for_each(|e| see(&e.id));
-            s.memos.iter().for_each(|m| see(&m.id));
+            s.memos.iter().for_each(|m| {
+                see(&m.id);
+                m.replies.iter().for_each(|r| see(&r.id));
+            });
         }
         self.meta.id_counter = max;
 

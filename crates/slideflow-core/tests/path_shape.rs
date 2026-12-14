@@ -28,6 +28,8 @@ fn el(id: &str, content: Content) -> Element {
         start_hidden: false,
         anchor: None,
         placeholder: None,
+        name: None,
+        hidden: false,
     }
 }
 
@@ -168,7 +170,9 @@ fn two_rects() -> Editor {
 
 /// 경로 도형의 넓이 (짝홀, 직선 꼭짓점만, px)
 fn area(e: &Element) -> f32 {
-    let Content::Path(p) = &e.content else { panic!("경로 도형이 아님") };
+    let Content::Path(p) = &e.content else {
+        panic!("경로 도형이 아님")
+    };
     p.subpaths
         .iter()
         .map(|sp| {
@@ -200,7 +204,10 @@ fn union_keeps_first_id_and_removes_others() {
     let els = &ed.doc().slides[0].elements;
     assert_eq!(els.len(), 1);
     assert_eq!(els[0].id, "a");
-    assert_eq!((els[0].frame.x, els[0].frame.y, els[0].frame.w, els[0].frame.h), (0.0, 0.0, 300.0, 300.0));
+    assert_eq!(
+        (els[0].frame.x, els[0].frame.y, els[0].frame.w, els[0].frame.h),
+        (0.0, 0.0, 300.0, 300.0)
+    );
     assert!((area(&els[0]) - 70000.0).abs() < 50.0, "{}", area(&els[0]));
 }
 
@@ -263,7 +270,8 @@ fn rotated_shapes_merge_in_slide_coordinates() {
     b.frame.rotation = 45.0;
     doc.slides[0].elements = vec![rect_at("a", 0.0, 0.0, 200.0, 200.0), b];
     let mut ed = Editor::new(doc);
-    ed.apply(merge_command(ed.doc(), &["a".into(), "b".into()], MergeOp::Union).unwrap()).unwrap();
+    ed.apply(merge_command(ed.doc(), &["a".into(), "b".into()], MergeOp::Union).unwrap())
+        .unwrap();
     let e = &ed.doc().slides[0].elements[0];
     // 45° 돌린 정사각형의 대각선 = 200√2
     assert!((e.frame.w - 282.84).abs() < 0.5, "{}", e.frame.w);
@@ -290,7 +298,10 @@ fn outline_turns_shapes_into_editable_points() {
     };
     let p = outline(&el("e", ell)).unwrap();
     let nodes = &p.subpaths[0].nodes;
-    assert!(nodes.len() >= 4 && nodes.iter().all(|n| n.cin.is_some() && n.cout.is_some() && n.smooth), "{nodes:?}");
+    assert!(
+        nodes.len() >= 4 && nodes.iter().all(|n| n.cin.is_some() && n.cout.is_some() && n.smooth),
+        "{nodes:?}"
+    );
     // 비율 좌표 안
     assert!(nodes.iter().all(|n| (-0.01..=1.01).contains(&n.x) && (-0.01..=1.01).contains(&n.y)));
 }

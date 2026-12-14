@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { hasBackend } from "../ipc.ts";
-import { clone, type Asset, type Color, type Command, type Effect, type Element, type Footer, type Frame, type Id, type Interaction, type InteractionAction, type MediaOptions, type ShapeKind, type SubPath, type SvgNode } from "../model.ts";
+import { clone, type Asset, type Color, type Effect, type Element, type Footer, type Frame, type Id, type Interaction, type InteractionAction, type MediaOptions, type ShapeKind, type SubPath, type SvgNode } from "../model.ts";
 import { LINE_SHAPES } from "../shapes/catalog.ts";
 import { fromStage } from "../shapes/pathGeom.ts";
 import { insertElement, newElement, textContent, updateSelectedText, batch } from "./actions.ts";
 import { classifyDroppedFile } from "./clipboardUtils.ts";
+import { normalizeMediaPatch } from "./mediaTimeline.ts";
 import { currentSlide, editor, selectedElements } from "./store.ts";
 
 /**
@@ -87,7 +88,7 @@ function guessMime(name: string, kind: string): string {
 }
 
 /** 이미지/비디오 원본 크기 (실패하면 null) */
-function mediaSize(file: File, kind: "image" | "video"): Promise<{ w: number; h: number } | null> {
+export function mediaSize(file: File, kind: "image" | "video"): Promise<{ w: number; h: number } | null> {
   const url = URL.createObjectURL(file);
   return new Promise<{ w: number; h: number } | null>((resolve) => {
     if (kind === "image") {
@@ -175,13 +176,17 @@ export async function insertDroppedFiles(files: File[], point?: { x: number; y: 
   return inserted;
 }
 
-/** 선택된 비디오/오디오 요소의 재생 옵션 변경 (Undo 1단계) */
+/** 선택된 비디오/오디오 요소의 재생 옵션 변경 */
 export async function setMediaOptions(patch: Partial<MediaOptions>) {
-  const cmds: Command[] = selectedElements().flatMap((e) =>
-    e.content.type === "video" || e.content.type === "audio"
-      ? [{ type: "setContent", elementId: e.id, content: { ...e.content, media: { ...e.content.media, ...patch } } }]
-      : [],
-  );
+  const cmds = selectedElements()
+    .filter((e) => e.content.type === "video" || e.content.type === "audio")
+    .map((e) => {
+      const content = clone(e.content);
+      if (content.type === "video" || content.type === "audio") {
+        content.media = normalizeMediaPatch(content.media, patch);
+      }
+      return { type: "setContent" as const, elementId: e.id, content };
+    });
   if (cmds.length) await editor().apply(batch(cmds));
 }
 

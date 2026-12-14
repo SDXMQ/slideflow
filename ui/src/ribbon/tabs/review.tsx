@@ -1,10 +1,26 @@
-import { Accessibility, MessageSquare, SpellCheck, TextSearch } from "lucide-react";
+import { useState } from "react";
+import {
+  Accessibility,
+  ArrowLeft,
+  ArrowRight,
+  BookOpenText,
+  GitCompareArrows,
+  Languages,
+  MessageSquare,
+  MessageSquarePlus,
+  SpellCheck,
+  TextSearch,
+  WholeWord,
+} from "lucide-react";
 import { editor, useEditor } from "../../editor/store.ts";
 import { nextSpellTarget, PROOFING_LANGS, useProofing } from "../../editor/proofing.ts";
+import { openLanguagePane } from "../../panes/language.tsx";
+import { jumpMemo, openNewMemo } from "../../panes/memos.tsx";
+import { CompareDialog } from "../../shell/CompareDialog.tsx";
 import { RibbonButton, RibbonGroup, RibbonSelect, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
-/** 검토 탭: 언어 교정(맞춤법 검사), 접근성 검사 */
+/** 검토 탭: 언어 교정(맞춤법 검사), 접근성 검사, 언어 도구, 메모, 비교 */
 
 function ProofingGroup() {
   const spellcheck = useProofing((s) => s.spellcheck);
@@ -34,6 +50,36 @@ function ProofingGroup() {
   );
 }
 
+function LanguageGroup() {
+  const rightPane = useEditor((s) => s.rightPane);
+  return (
+    <RibbonGroup label="언어">
+      <RibbonButton
+        size="large"
+        icon={Languages}
+        label="번역"
+        active={rightPane === "language"}
+        title="선택한 텍스트를 한국어·영어로 번역합니다"
+        onClick={() => openLanguagePane("translate")}
+      />
+      <RibbonStack>
+        <RibbonButton
+          icon={WholeWord}
+          label="한글/한자"
+          title="단어의 한자 후보를 찾아 바꿉니다"
+          onClick={() => openLanguagePane("hanja")}
+        />
+        <RibbonButton
+          icon={BookOpenText}
+          label="동의어 사전"
+          title="비슷한 표현(유의어)을 찾습니다"
+          onClick={() => openLanguagePane("synonyms")}
+        />
+      </RibbonStack>
+    </RibbonGroup>
+  );
+}
+
 function AccessibilityGroup() {
   const rightPane = useEditor((s) => s.rightPane);
   return (
@@ -58,11 +104,49 @@ function AccessibilityGroup() {
   );
 }
 
+function MemoGroup() {
+  const rightPane = useEditor((s) => s.rightPane);
+  return (
+    <RibbonGroup label="메모">
+      <RibbonButton
+        size="large"
+        icon={MessageSquarePlus}
+        label="새 메모"
+        title="현재 슬라이드에 새 메모를 추가합니다"
+        onClick={openNewMemo}
+      />
+      <RibbonStack>
+        <RibbonButton
+          icon={MessageSquare}
+          label="메모 표시"
+          active={rightPane === "memos"}
+          onClick={() => editor().toggleRightPane("memos")}
+        />
+        <RibbonButton icon={ArrowLeft} label="이전 메모" title="이전 메모로 이동" onClick={() => jumpMemo(-1)} />
+        <RibbonButton icon={ArrowRight} label="다음 메모" title="다음 메모로 이동" onClick={() => jumpMemo(1)} />
+      </RibbonStack>
+    </RibbonGroup>
+  );
+}
+
 function ReviewTab() {
+  const [compareOpen, setCompareOpen] = useState(false);
   return (
     <>
       <ProofingGroup />
+      <LanguageGroup />
       <AccessibilityGroup />
+      <MemoGroup />
+      <RibbonGroup label="비교">
+        <RibbonButton
+          size="large"
+          icon={GitCompareArrows}
+          label="비교"
+          title="다른 프레젠테이션 파일과 슬라이드를 비교해 변경 내용을 받아들입니다"
+          onClick={() => setCompareOpen(true)}
+        />
+      </RibbonGroup>
+      {compareOpen && <CompareDialog onClose={() => setCompareOpen(false)} />}
     </>
   );
 }

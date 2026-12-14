@@ -289,6 +289,14 @@ pub struct MotionKeyframe {
     pub opacity: f32,
 }
 
+/// 미디어 책갈피에 도달했을 때 애니메이션을 재생하도록 연결.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookmarkTrigger {
+    pub media_id: Id,
+    pub bookmark_id: Id,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Animation {
@@ -315,9 +323,22 @@ pub struct Animation {
     /// 효과 옵션 › 시퀀스: 텍스트를 단락별로 하나씩.
     #[serde(default, skip_serializing_if = "AnimSequence::is_as_one")]
     pub sequence: AnimSequence,
-    /// 반복·되감기·애니메이션 후·트리거·이동 경로 등 고급 옵션 (모두 생략 가능).
+    /// 미디어 책갈피 도달 시 자동 실행 트리거 (있으면 일반 클릭 순서에서 빠진다).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bookmark_trigger: Option<BookmarkTrigger>,
+    /// 애니메이션 시작 시 함께 재생할 소리.
+    #[serde(default, skip_serializing_if = "is_sound_none")]
+    pub sound: TransitionSound,
+    /// 단락별/순서 재생을 마지막 항목부터 역순으로 실행.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reverse_order: bool,
+    /// 반복·되감기·애니메이션 후·트리거 등 고급 옵션 (모두 생략 가능).
     #[serde(flatten)]
     pub more: AnimOptions,
+}
+
+fn is_sound_none(s: &TransitionSound) -> bool {
+    *s == TransitionSound::None
 }
 
 impl Animation {
@@ -348,15 +369,6 @@ pub struct AnimOptions {
     /// 트리거: 이 요소(같은 슬라이드)를 누르면 재생. 있으면 클릭 순서에서 빠져 따로 재생된다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trigger_el: Option<Id>,
-    /// 트리거: `trigger_el` 미디어의 이 책갈피(id)에 닿으면 재생 (없으면 그 요소를 누를 때).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub trigger_mark: Option<String>,
-    /// 이동 경로(`MotionPath`): 원래 자리 기준 점들 [x, y] (px). 첫 점은 보통 [0, 0].
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub path: Vec<[f32; 2]>,
-    /// 이동 경로: 진행 방향으로 회전.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub auto_rotate: bool,
     /// 글자·단어 단위일 때 다음 글자까지 간격 (재생 시간 대비 비율, 0..1). 없으면 0.1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stagger: Option<f32>,
@@ -364,12 +376,9 @@ pub struct AnimOptions {
 
 impl AnimOptions {
     pub fn is_valid(&self) -> bool {
-        self.repeat.is_none_or(|n| (1..=1000).contains(&n))
-            && self.path.len() <= 500
-            && self.path.iter().all(|p| p.iter().all(|v| v.is_finite() && v.abs() <= 100_000.0))
-            && self.stagger.is_none_or(|v| (0.0..=1.0).contains(&v))
+        self.repeat.is_none_or(|n| (2..=100).contains(&n))
+            && self.stagger.is_none_or(|v| v.is_finite() && (0.0..=1.0).contains(&v))
             && self.trigger_el.as_ref().is_none_or(|id| id.len() <= 128)
-            && self.trigger_mark.as_ref().is_none_or(|m| m.len() <= 64 && self.trigger_el.is_some())
     }
 }
 
@@ -480,6 +489,16 @@ pub enum AnimPreset {
     Underline,
     /// 물결
     Wave,
+    /// 선 색 바꾸기 (`Animation::color`). 유지.
+    LineColor,
+    /// 개체 색 바꾸기 (`Animation::color`). 유지.
+    ObjectColor,
+    /// 보색으로 바꾸기. 유지.
+    ComplementaryColor,
+    /// 세필하기 (`Animation::color`). 유지.
+    BrushColor,
+    /// 굵게 나타내기. 유지.
+    BoldReveal,
     /// 지정한 상태로 옮겨 가기 (`Animation::to`). 끝 상태를 유지한다.
     MoveTo,
     // ── 추가 나타내기 ──
@@ -517,9 +536,6 @@ pub enum AnimPreset {
     Desaturate,
     /// 크게/작게: `amount` 배율 (없으면 1.5). 유지.
     GrowShrink,
-    // ── 이동 경로 ──
-    /// `AnimOptions::path` 를 따라 이동. 끝 위치를 유지한다.
-    MotionPath,
 }
 
 impl AnimPreset {
@@ -570,6 +586,11 @@ impl AnimPreset {
                 | Lighten
                 | Desaturate
                 | GrowShrink
+                | LineColor
+                | ObjectColor
+                | ComplementaryColor
+                | BrushColor
+                | BoldReveal
         )
     }
 }

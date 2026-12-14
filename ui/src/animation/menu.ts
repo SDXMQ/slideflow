@@ -5,13 +5,12 @@ import type { ContextMenuItem } from "../shell/ContextMenu.tsx";
 import { previewAnimations } from "../slideshow/preview.ts";
 import {
   addAnimation,
-  ALL_PRESETS,
   changeEffect,
   deleteAnim,
   duplicateAnim,
-  infoKey,
   KIND_ICON,
   KIND_LABEL,
+  PRESETS,
   presetInfo,
   reorder,
   slideSequence,
@@ -27,7 +26,7 @@ import {
 } from "./sequence.ts";
 
 const sep: ContextMenuItem = { label: "", separator: true };
-const KINDS: AnimKind[] = ["entrance", "emphasis", "exit", "path"];
+const KINDS: AnimKind[] = ["entrance", "emphasis", "exit"];
 
 /** 반복 선택지: [표시, 값] */
 export const REPEATS: { label: string; patch: Partial<Animation> }[] = [
@@ -52,9 +51,9 @@ export function presetSubmenus(onPick: (p: PresetInfo) => void, current?: Preset
   return KINDS.map((kind) => ({
     label: KIND_LABEL[kind],
     icon: KIND_ICON[kind],
-    children: ALL_PRESETS.filter((p) => p.kind === kind).map((p) => ({
+    children: PRESETS.filter((p) => p.kind === kind).map((p) => ({
       label: p.label,
-      checked: !!current && infoKey(current) === infoKey(p),
+      checked: !!current && current.preset === p.preset,
       onClick: () => onPick(p),
     })),
   }));
@@ -73,17 +72,18 @@ export function animMenu(ref: AnimRef): ContextMenuItem[] {
   const it = seq[pos];
   if (!slide || !it) return [];
   const a = it.anim;
-  const info = presetInfo(a.preset, a);
+  const info = presetInfo(a.preset);
   const set = (patch: Partial<Animation>) => () => void updateAnim(patch, ref);
   const select = () => {
     useAnimSel.getState().setSel(ref);
     editor().setSelection([ref.elementId]);
   };
   select();
+  const isSeq = !a.triggerEl && !a.bookmarkTrigger;
   return [
-    { label: "클릭할 때 시작", icon: MousePointerClick, checked: a.trigger === "on-click" && !a.triggerEl, onClick: set({ trigger: "on-click", triggerEl: undefined, triggerMark: undefined }) },
-    { label: "이전 효과와 함께 시작", icon: Link2, checked: a.trigger === "with-previous" && !a.triggerEl, onClick: set({ trigger: "with-previous", triggerEl: undefined, triggerMark: undefined }) },
-    { label: "이전 효과 다음에 시작", icon: Clock, checked: a.trigger === "after-previous" && !a.triggerEl, onClick: set({ trigger: "after-previous", triggerEl: undefined, triggerMark: undefined }) },
+    { label: "클릭할 때 시작", icon: MousePointerClick, checked: a.trigger === "on-click" && isSeq, onClick: set({ trigger: "on-click", triggerEl: undefined, bookmarkTrigger: undefined }) },
+    { label: "이전 효과와 함께 시작", icon: Link2, checked: a.trigger === "with-previous" && isSeq, onClick: set({ trigger: "with-previous", triggerEl: undefined, bookmarkTrigger: undefined }) },
+    { label: "이전 효과 다음에 시작", icon: Clock, checked: a.trigger === "after-previous" && isSeq, onClick: set({ trigger: "after-previous", triggerEl: undefined, bookmarkTrigger: undefined }) },
     sep,
     { label: "효과 바꾸기", icon: Replace, children: presetSubmenus((p) => void changeEffect(ref, p), info) },
     { label: "효과 복제", icon: CopyPlus, hint: "함께 재생", onClick: () => void duplicateAnim(ref) },

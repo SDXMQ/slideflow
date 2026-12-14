@@ -163,6 +163,16 @@ pub(crate) fn push_head_meta(out: &mut String, doc: &Presentation) {
     );
     out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
+    if let Some(author) = doc.meta.author.as_deref().filter(|s| !s.is_empty()) {
+        let _ = writeln!(out, "<meta name=\"author\" content=\"{}\">", esc_attr(author));
+    }
+    if let Some(subject) = doc.meta.subject.as_deref().filter(|s| !s.is_empty()) {
+        let _ = writeln!(out, "<meta name=\"description\" content=\"{}\">", esc_attr(subject));
+    }
+    if !doc.meta.keywords.is_empty() {
+        let joined = doc.meta.keywords.join(", ");
+        let _ = writeln!(out, "<meta name=\"keywords\" content=\"{}\">", esc_attr(&joined));
+    }
     let _ = writeln!(out, "<title>{}</title>", esc_text(&doc.meta.title));
     for url in font_css_urls(doc) {
         let _ = writeln!(out, "<link rel=\"stylesheet\" href=\"{}\">", esc_attr(&url));
@@ -183,6 +193,50 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
     }
     if !doc.show.tools {
         out.push_str(" data-tools=\"false\"");
+    }
+    match doc.show.kind {
+        ShowKind::Speaker => {}
+        ShowKind::Window => out.push_str(" data-show-kind=\"window\""),
+        ShowKind::Kiosk => out.push_str(" data-show-kind=\"kiosk\""),
+    }
+    if doc.show.without_animation {
+        out.push_str(" data-no-anim=\"true\"");
+    }
+    if doc.show.without_narration {
+        out.push_str(" data-no-narration=\"true\"");
+    }
+    if !doc.show.use_timings {
+        out.push_str(" data-auto-advance=\"false\"");
+    }
+    if !doc.show.show_media_controls {
+        out.push_str(" data-media-controls=\"false\"");
+    }
+    let slide_order: Option<Vec<&str>> = if let Some(cid) = doc.show.active_custom_show.as_deref() {
+        doc.show.custom_shows.iter().find(|cs| cs.id == cid).map(|cs| {
+            cs.slide_ids
+                .iter()
+                .filter(|id| doc.slides.iter().any(|s| s.id == **id))
+                .map(String::as_str)
+                .collect()
+        })
+    } else if doc.show.slide_from.is_some() || doc.show.slide_to.is_some() {
+        let total = doc.slides.len();
+        if total > 0 {
+            let from = doc.show.slide_from.unwrap_or(1).max(1) as usize;
+            let to = doc.show.slide_to.unwrap_or(total as u32).max(1) as usize;
+            if from <= to && from <= total {
+                Some(doc.slides[(from - 1)..to.min(total)].iter().map(|s| s.id.as_str()).collect())
+            } else {
+                Some(Vec::new())
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(ids) = slide_order.filter(|v| !v.is_empty()) {
+        let _ = write!(out, " data-slide-order=\"{}\"", esc_attr(&ids.join(",")));
     }
     if let Some(bps) = crate::responsive::data_attr(doc) {
         let _ = write!(out, " data-breakpoints=\"{}\"", esc_attr(&bps));
@@ -464,6 +518,8 @@ mod tests {
             start_hidden: false,
             anchor: None,
             placeholder: None,
+            name: None,
+            hidden: false,
         });
         doc
     }

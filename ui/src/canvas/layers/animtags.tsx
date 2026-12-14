@@ -51,7 +51,7 @@ function AnimTagsLayer({ scale }: CanvasLayerProps) {
             onPointerLeave={() => hover(null)}
           >
             {items.map((it) => {
-              const info = presetInfo(it.anim.preset, it.anim);
+              const info = presetInfo(it.anim.preset);
               const trig = it.step < 0;
               const active = sel?.elementId === it.elementId && sel.index === it.index;
               return (

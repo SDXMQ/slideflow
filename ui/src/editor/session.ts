@@ -23,30 +23,33 @@ interface RecoveryInfo {
 /** App 마운트 때 한 번. 정리 함수를 돌려준다. */
 export function startSession(): () => void {
   if (!hasBackend) return () => {};
-  // 시작 파일·복구 확인은 앱 수명 동안 한 번 (StrictMode 의 이중 마운트에도)
+  // 시작 파일·복구 확인은 앱 수명 동안 한 번 (StrictMode 의 이중 마운트에도). 보조 창은 건너뛴다
   if (!initialized) initialized = true;
   else return attach();
-  void (async () => {
-    if (await openStartup()) return;
-    const rec = await invoke<RecoveryInfo | null>("recovery_info").catch(() => null);
-    // 연 파일도 복구본도 없으면 시작 화면 (옵션에서 끌 수 있다)
-    if (!rec) {
-      if (showStartScreen()) openBackstage("file", "home");
-      return;
-    }
-    const when = new Date(rec.savedAt).toLocaleString();
-    const ok = await ask(`지난번에 저장하지 않고 끝난 "${rec.title}" 문서가 있습니다 (${when} 자동 저장). 복구할까요?`, {
-      title: "SlideFlow 복구",
-      kind: "info",
-      okLabel: "복구",
-      cancelLabel: "버리기",
-    });
-    if (ok) await applyLoaded(await invoke<FileInfo>("restore_recovery"));
-    else {
-      await invoke("clear_recovery");
-      if (showStartScreen()) openBackstage("file", "home");
-    }
-  })();
+  const isSecondary = window.location.hash === "#secondary";
+  if (!isSecondary) {
+    void (async () => {
+      if (await openStartup()) return;
+      const rec = await invoke<RecoveryInfo | null>("recovery_info").catch(() => null);
+      // 연 파일도 복구본도 없으면 시작 화면 (옵션에서 끌 수 있다)
+      if (!rec) {
+        if (showStartScreen()) openBackstage("file", "home");
+        return;
+      }
+      const when = new Date(rec.savedAt).toLocaleString();
+      const ok = await ask(`지난번에 저장하지 않고 끝난 "${rec.title}" 문서가 있습니다 (${when} 자동 저장). 복구할까요?`, {
+        title: "SlideFlow 복구",
+        kind: "info",
+        okLabel: "복구",
+        cancelLabel: "버리기",
+      });
+      if (ok) await applyLoaded(await invoke<FileInfo>("restore_recovery"));
+      else {
+        await invoke("clear_recovery");
+        if (showStartScreen()) openBackstage("file", "home");
+      }
+    })();
+  }
 
   return attach();
 }

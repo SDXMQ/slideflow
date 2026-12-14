@@ -21,6 +21,7 @@ import { editor, useCurrentSlide, useEditor, useSelectedElements } from "../edit
 import type { AmbientEffect, Easing, Element } from "../model.ts";
 import { MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonStack } from "../ribbon/components.tsx";
 import { applyAmbientToAll, autoMatchMorph, findFx, setAmbient, setSelectionFx, setSlideTransitionKind, updateAmbient } from "./actions.ts";
+import { MOTION_PATH_PRESETS, reverseMotionPath } from "./motionPaths.ts";
 import {
   AMBIENT_PRESETS,
   ambientFor,
@@ -202,14 +203,46 @@ export function KeyframeGroup() {
         }
       </RibbonDropdown>}
       <RibbonStack>
+        <RibbonDropdown icon={Route} label="경로 프리셋" disabled={!one}>
+          {(close) =>
+            MOTION_PATH_PRESETS.map((p) => (
+              <MenuItem
+                key={p.id}
+                label={p.label}
+                hint={p.loop ? "루프" : undefined}
+                onClick={() => {
+                  close();
+                  setSelectionFx("motionPath", () => ({
+                    type: "motionPath",
+                    points: p.points,
+                    durationMs: 2200,
+                    repeat: p.loop,
+                    autoRotate: false,
+                    easing: "ease-in-out",
+                  }));
+                }}
+              />
+            ))
+          }
+        </RibbonDropdown>
         <RibbonButton
           icon={Route}
-          label="경로 그리기"
+          label="꺾은선 경로"
           title="클릭으로 점 추가, 더블클릭·Enter 로 끝내기, Esc 취소"
           disabled={!one}
           active={tool === "motion-path"}
           onClick={() => editor().setTool(tool === "motion-path" ? "select" : "motion-path")}
         />
+        <RibbonButton
+          icon={PenLine}
+          label="자유곡선 경로"
+          title="마우스를 끌어 직접 이동 경로를 그립니다"
+          disabled={!one}
+          active={tool === "motion-path-free"}
+          onClick={() => editor().setTool(tool === "motion-path-free" ? "select" : "motion-path-free")}
+        />
+      </RibbonStack>
+      <RibbonStack>
         <RibbonDropdown icon={Gauge} label="경로 옵션" disabled={!path}>
           {(close) => (
             <>
@@ -219,6 +252,7 @@ export function KeyframeGroup() {
               <MenuSeparator />
               <MenuItem label="반복" checked={!!path?.repeat} onClick={() => { close(); setSelectionFx("motionPath", (el) => { const p = findFx(el, "motionPath"); return p ? { ...p, repeat: !p.repeat } : null; }); }} />
               <MenuItem label="진행 방향으로 회전" checked={!!path?.autoRotate} onClick={() => { close(); setSelectionFx("motionPath", (el) => { const p = findFx(el, "motionPath"); return p ? { ...p, autoRotate: !p.autoRotate } : null; }); }} />
+              <MenuItem label="경로 방향 반전" onClick={() => { close(); setSelectionFx("motionPath", (el) => { const p = findFx(el, "motionPath"); return p ? { ...p, points: reverseMotionPath(p.points) } : null; }); }} />
             </>
           )}
         </RibbonDropdown>

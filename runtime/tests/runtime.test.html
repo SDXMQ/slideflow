@@ -44,11 +44,27 @@
       <div class="sf-el" id="m2" data-anim="zoom-in" data-anim-trigger="with-previous" data-anim-duration="100" data-anim-order="1"></div>
     </section>
     <section class="sf-slide" data-slide-id="t2" data-hidden="true"></section>
-    <section class="sf-slide" data-slide-id="t3" data-transition="wipe" data-transition-direction="from-top" data-advance-click="false"></section>
+    <section class="sf-slide" data-slide-id="t3" data-transition="wipe" data-transition-direction="from-top" data-advance-click="false">
+      <div class="sf-el" id="t3-bm" data-anims='[{"preset":"pulse","trigger":"on-click","delay":0,"duration":100,"easing":"ease-out","order":0,"bm":{"m":"t3-aud","b":"bm1"}}]'></div>
+      <div class="sf-el sf-text" id="t3-rev" data-anims='[{"preset":"fade-in","trigger":"on-click","delay":0,"duration":100,"easing":"ease-out","order":0,"seq":"paragraph","rev":true}]'><div class="sf-text-body"><p id="rev-p1">하나</p><p id="rev-p2">둘</p></div></div>
+      <div class="sf-el" id="t3-aud-wrap" data-el-id="t3-aud"><audio id="t3-aud" data-sf-across="true" data-sf-hide-idle="true" data-sf-bookmarks='[{"id":"bm1","t":2000}]'></audio></div>
+    </section>
   </div>
 </div>
 <div class="host">
-  <div id="deck3" class="sf-deck sf-embedded" data-width="1920" data-height="1080" data-manual data-hash="false">
+  <div id="deck3" class="sf-deck sf-embedded" data-width="1920" data-height="1080" data-manual data-hash="false"
+       data-show-kind="kiosk" data-no-anim="true" data-media-controls="false" data-no-narration="true" data-slide-order="k3,k1">
+    <section class="sf-slide" data-slide-id="k1">
+      <div class="sf-el sf-audio"><audio id="k1-aud" controls></audio></div>
+    </section>
+    <section class="sf-slide" data-slide-id="k2"></section>
+    <section class="sf-slide" data-slide-id="k3">
+      <div class="sf-el" id="k3-anim" data-anim="fade-in"></div>
+    </section>
+  </div>
+</div>
+<div class="host">
+  <div id="deck-adv" class="sf-deck sf-embedded" data-width="1920" data-height="1080" data-manual data-hash="false">
     <section class="sf-slide" data-slide-id="u1">
       <div class="sf-el" id="p1" data-el-id="p1"
            data-anims='[{"preset":"fade-in","trigger":"on-click","delay":0,"duration":100,"easing":"ease-out","order":0,"after":"hide-click"},{"preset":"pulse","trigger":"with-previous","delay":0,"duration":100,"easing":"linear","order":1,"until":"click"}]'></div>
@@ -57,12 +73,8 @@
       <div class="sf-el" id="p3" data-el-id="p3"
            data-anims='[{"preset":"spin","trigger":"on-click","delay":0,"duration":100,"easing":"linear","order":3,"trig":"p4"}]'></div>
       <div class="sf-el" id="p4" data-el-id="p4">button</div>
-      <div class="sf-el" id="p5" data-el-id="p5"><div class="sf-text-body"><p>ab cd</p></div></div>
       <div class="sf-el" id="p6" data-el-id="p6"
-           data-anims='[{"preset":"motion-path","trigger":"on-click","delay":0,"duration":100,"easing":"linear","order":5,"path":[[0,0],[100,0],[100,100]],"repeat":3}]'></div>
-      <div class="sf-el" id="p7" data-el-id="p7"><audio id="p7a" data-noadvance data-sf-trim="1.5,9" data-sf-fade="0.5,1" data-sf-volume="0.4" data-sf-marks="b1:4.25 b2:6"></audio></div>
-      <div class="sf-el" id="p8" data-el-id="p8"
-           data-anims='[{"preset":"spin","trigger":"on-click","delay":0,"duration":100,"easing":"linear","order":6,"trig":"p7","mark":"b1"}]'></div>
+           data-anims='[{"preset":"pulse","trigger":"on-click","delay":0,"duration":100,"easing":"linear","order":5,"repeat":3}]'></div>
     </section>
   </div>
 </div>
@@ -178,6 +190,10 @@
     // ── v0.0.2: 여러 애니메이션, 숨긴 슬라이드, 반복, 새 전환·강조
     eq(SlideFlow.resolvePreset('spin').kind, 'emphasis', 'spin → emphasis');
     eq(SlideFlow.resolvePreset('grow').kind, 'emphasis', 'grow → emphasis');
+    ['line-color', 'object-color', 'complementary-color', 'brush-color', 'bold-reveal'].forEach(function (name) {
+      var def = SlideFlow.resolvePreset(name, document.body);
+      ok(def && def.kind === 'emphasis' && def.hold === true, name + ' → emphasis + hold');
+    });
     var d2root = $('deck2');
     var t1 = SlideFlow.buildSteps(d2root.querySelector('[data-slide-id="t1"]'));
     eq(t1.length, 2, 'data-anims: 클릭 단계 2개');
@@ -190,6 +206,19 @@
     d2.next(); d2.next();                             // 단계 2 (spin)
     d2.next();                                        // 다음 슬라이드 (숨긴 t2 건너뜀)
     eq(d2.state().slideId, 't3', '숨긴 슬라이드 건너뛰고 t3');
+    var t3Steps = SlideFlow.buildSteps(d2root.querySelector('[data-slide-id="t3"]'));
+    eq(t3Steps.length, 2, '역순 단락 2단계만 일반 클릭 단계 (책갈피 제외)');
+    eq(t3Steps[0].items[0].el.id, 'rev-p2', 'rev: true → 마지막 단락(rev-p2)이 첫 단계');
+    d2.next(); d2.next();
+    d2.next(); d2.next();
+    ok($('t3-aud').classList.contains('sf-media-idle'), '대기 중 숨김: 일시정지 오디오에 sf-media-idle');
+    d2root.dispatchEvent(new CustomEvent('sf:mediabookmark', { detail: { mediaId: 't3-aud', bookmarkId: 'bm1', timeMs: 2000 }, bubbles: true }));
+    var bmAnims = $('t3-bm').getAnimations();
+    ok(bmAnims.length > 0, 'sf:mediabookmark 수신 시 책갈피 애니메이션 실행');
+    bmAnims.forEach(function (a) { a.finish(); });
+    near(SlideFlow.mediaGain(250, 0, 5000, 500, 500), 0.5, 'mediaGain: 페이드 인 50%');
+    near(SlideFlow.mediaGain(2500, 0, 5000, 500, 500), 1, 'mediaGain: 본구간 100%');
+    near(SlideFlow.mediaGain(4750, 0, 5000, 500, 500), 0.5, 'mediaGain: 페이드 아웃 50%');
     d2.next();
     eq(d2.state().index, 0, 'data-loop: 마지막 다음은 처음');
     var ended = false;
@@ -197,7 +226,7 @@
     d2.destroy();
     d2 = SlideFlow.init(d2root, { sound: false });
     d2root.addEventListener('sf:end', function () { ended = true; });
-    d2.last(); d2.next();
+    d2.goTo(d2.state().total - 1, { atEnd: true, instant: true }); d2.next();
     ok(ended, '반복 없으면 마지막에서 sf:end');
     var wk = SlideFlow.transitionKeyframes('wipe', 'from-top', false);
     eq(wk.inKf[0].clipPath, 'inset(0 0 100% 0)', 'wipe from-top 시작 clip');
@@ -206,7 +235,7 @@
     eq(SlideFlow.transitionKeyframes('cover', 'from-bottom', false).inKf[0].transform, 'translate(0%,100%)', 'cover from-bottom');
     d2.destroy();
 
-    // ── v0.0.4: 추가 프리셋, 반복·되감기·애니메이션 후·트리거·단어 단위·이동 경로
+    // ── v0.0.4: 추가 프리셋, 반복·되감기·애니메이션 후·트리거·단어 단위
     eq(SlideFlow.resolvePreset('wipe-in-left', document.body).keyframes[0].clipPath, 'inset(0 0 0 100%)', 'wipe-in-left 시작 clip');
     eq(SlideFlow.resolvePreset('wipe-out-up', document.body).kind, 'exit', 'wipe-out-up → exit');
     eq(SlideFlow.resolvePreset('bounce-out', document.body).kind, 'exit', 'bounce-out → exit (bounce-in 거꾸로)');
@@ -215,47 +244,76 @@
     eq(SlideFlow.resolvePreset('appear').kind, 'entrance', 'appear → entrance');
     eq(SlideFlow.resolvePreset('teeter').kind, 'emphasis', 'teeter → emphasis');
     eq(SlideFlow.resolvePreset('darken', document.body).hold, true, 'darken 유지');
-    var d3root = $('deck3');
-    var u1 = SlideFlow.buildSteps(d3root.querySelector('[data-slide-id="u1"]'));
+    var dAdvRoot = $('deck-adv');
+    var u1 = SlideFlow.buildSteps(dAdvRoot.querySelector('[data-slide-id="u1"]'));
     eq(u1.length, 3, 'u1: 트리거 효과는 클릭 단계에서 빠짐 (3단계)');
-    eq(Object.keys(u1.triggers).sort(), ['p4', 'p7@b1'], 'u1: p4 누를 때 + p7 책갈피 b1 트리거');
-    var tl = SlideFlow.mediaTimeline($('p7a'));
-    eq([tl.start, tl.end], [1.5, 9], '미디어 트리밍 구간 읽기');
+    eq(Object.keys(u1.triggers).sort(), ['p4'], 'u1: p4 누를 때 트리거');
     eq(u1[0].items[1].iterations, Infinity, 'until click → 무한 반복');
     eq(u1[2].items[0].iterations, 3, 'repeat 3');
-    eq(u1[2].items[0].def.keyframes.length, 3, '이동 경로 점 3개 → keyframes 3개');
-    eq(u1[2].items[0].def.keyframes[1].offset, 0.5, '이동 경로 offset 은 거리 비율');
-    var d3 = SlideFlow.init(d3root, { sound: false });
-    d3.next();                                        // 단계 1: p1 fade + pulse 반복
+    var dAdv = SlideFlow.init(dAdvRoot, { sound: false });
+    dAdv.next();                                        // 단계 1: p1 fade + pulse 반복
     ok($('p1').getAnimations().some(function (a) { return a.effect.getTiming().iterations === Infinity && a.playState === 'running'; }), '반복 효과 실행 중');
-    d3.next();                                        // fade 건너뛰기 (반복은 막지 않음)
-    eq(d3.state().step, 1, '반복 효과는 건너뛰기를 막지 않음');
-    d3.next();                                        // 단계 2: p2 되감기 → 다음 클릭 시 p1 숨김
+    dAdv.next();                                        // fade 건너뛰기 (반복은 막지 않음)
+    eq(dAdv.state().step, 1, '반복 효과는 건너뛰기를 막지 않음');
+    dAdv.next();                                        // 단계 2: p2 되감기 → 다음 클릭 시 p1 숨김
     ok($('p1').classList.contains('sf-gone'), '다음 클릭 시 숨기기');
     ok(!$('p1').getAnimations().some(function (a) { return a.effect.getTiming().iterations === Infinity; }), '다음 클릭에 반복 멈춤');
-    d3.next();                                        // 건너뛰기 → p2 되감기
+    dAdv.next();                                        // 건너뛰기 → p2 되감기
     ok(pending('p2'), '되감기: 등장 효과가 끝나면 다시 대기');
     ok(!pending('p3'), '트리거 대상 등장 아님 (강조) → 보임');
     var spun = false;
     $('p4').click();
     spun = $('p3').getAnimations().length > 0;
     ok(spun, '트리거 요소 클릭 → p3 재생');
-    eq(d3.state().step, 2, '트리거 클릭은 단계를 넘기지 않음');
+    eq(dAdv.state().step, 2, '트리거 클릭은 단계를 넘기지 않음');
     ok($('p4').classList.contains('sf-trigger'), '트리거 요소 표시');
-    ok(!$('p7').classList.contains('sf-trigger'), '책갈피 트리거는 누르는 요소 표시를 하지 않음');
-    $('p7').click();
-    ok($('p8').getAnimations().length === 0, '미디어를 눌러도 책갈피 트리거는 재생 안 됨');
-    $('p7a').dispatchEvent(new CustomEvent('sf:mediabookmark', { bubbles: true, detail: { id: 'p7', mark: 'b1' } }));
-    ok($('p8').getAnimations().length > 0, '책갈피에 닿으면 p8 재생');
-    eq(d3.state().step, 2, '책갈피 트리거는 단계를 넘기지 않음');
-    d3.prev();
+    dAdv.prev();
     ok(!$('p1').classList.contains('sf-gone'), 'prev: 다음 클릭 숨김 되돌림');
-    d3.destroy();
+    dAdv.destroy();
     eq(SlideFlow.buildSteps((function () {
       var sec = document.createElement('section');
       sec.innerHTML = '<div class="sf-el" data-anims=\'[{"preset":"fade-in","trigger":"on-click","duration":100,"order":0,"seq":"word"}]\'><div class="sf-text-body"><p>one two three</p></div></div>';
       return sec;
     })())[0].items.map(function (i) { return i.el.textContent; }), ['one', 'two', 'three'], '단어 단위: 조각 3개가 한 단계');
+
+    // ── Wave 3B: 키오스크·애니메이션 끄기·미디어 컨트롤·사용자 지정 순서
+    var d3root = $('deck3');
+    var d3 = SlideFlow.init(d3root, { sound: false });
+    eq(d3.state().total, 2, 'data-slide-order: 지정한 2장만 포함');
+    eq(d3.state().slideId, 'k3', 'data-slide-order: 첫 슬라이드는 k3');
+    eq(d3.state().steps, 0, 'data-no-anim: 클릭 애니메이션 단계 0');
+    ok(!$('k3-anim').classList.contains('sf-pending'), 'data-no-anim: 대기 숨김 없이 즉시 표시');
+    ok(!$('k1-aud').hasAttribute('controls'), 'data-media-controls=false: controls 속성 제거');
+    ok($('k1-aud').muted === true, 'data-no-narration=true: 오디오 음소거');
+    d3root.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    eq(d3.state().slideId, 'k3', '키오스크: 클릭으로 다음 이동 무시');
+    d3root.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    eq(d3.state().slideId, 'k3', '키오스크: 화살표 키 넘김 무시');
+    d3.next();
+    eq(d3.state().slideId, 'k1', 'data-slide-order: 두 번째는 k1');
+    d3.next();
+    eq(d3.state().slideId, 'k3', '키오스크: 마지막 다음 자동으로 처음(k3) 반복');
+    d3.destroy();
+
+    // ── Wave 4A: #slide-<id> 해시 이동
+    var prevHash = location.hash;
+    location.hash = '#slide-t3';
+    var d4 = SlideFlow.init(d2root, { sound: false, hash: true });
+    eq(d4.state().slideId, 't3', '#slide-t3 해시로 초기 슬라이드 이동');
+    d4.destroy();
+    if (history && history.replaceState) history.replaceState(null, '', prevHash || '#');
+
+    // ── Wave 5: 카메오 박스 destroy 시 정리 및 속성 확인
+    var cameoDeck = document.createElement('div');
+    cameoDeck.className = 'sf-deck';
+    cameoDeck.setAttribute('data-manual', '');
+    cameoDeck.innerHTML = '<section class="sf-slide" data-slide-id="cm1"><div class="sf-el sf-cameo"><div class="sf-cameo-box" data-sf-cameo="true" data-sf-mirror="true" data-sf-autoplay="true"><video class="sf-cameo-video" autoplay muted></video><div class="sf-cameo-placeholder">카메라</div></div></div></section>';
+    document.body.appendChild(cameoDeck);
+    var d5 = SlideFlow.init(cameoDeck, { sound: false, hash: false, keyboard: false, tools: false });
+    eq(cameoDeck.querySelector('.sf-cameo-box').getAttribute('data-sf-mirror'), 'true', '카메오 data-sf-mirror 속성 유지');
+    d5.destroy();
+    cameoDeck.remove();
   } catch (e) {
     results.push('FAIL 예외: ' + e.message + '\n' + e.stack);
   }
