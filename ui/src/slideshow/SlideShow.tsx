@@ -13,6 +13,7 @@ import { SlideFlow, stepLength, type Deck, type ToolEvent, type ToolInk } from "
 import { resolveShowSlides } from "./showConfig.ts";
 import { NOTES_MAX, NOTES_MIN, useShowPrefs } from "./showPrefs.ts";
 import { RehearsalBar, useRehearse } from "./Rehearsal.tsx";
+import { RecordBar, useShowRecord } from "./ShowRecorder.tsx";
 
 /**
  * 슬라이드 쇼: 코어가 만든 덱 마크업(render_show_deck)을 번들된 MIT 런타임으로 재생한다
@@ -51,6 +52,7 @@ function ShowView({ doc, startIndex, customShowId }: { doc: Presentation; startI
   const isWindow = doc.show.kind === "window";
   const presenter = presenterPref || second;
   const rehearsing = useRehearse((s) => s.active);
+  const recording = useShowRecord((s) => s.active);
 
   const slides = resolveShowSlides(doc, customShowId);
   const { width, height } = doc.meta.size;
@@ -124,7 +126,7 @@ function ShowView({ doc, startIndex, customShowId }: { doc: Presentation; startI
         const deck = SlideFlow.init(root, {
           keyboard: false,
           hash: false,
-          autoAdvance: !useRehearse.getState().active && doc.show.useTimings !== false,
+          autoAdvance: !useRehearse.getState().active && !useShowRecord.getState().active && doc.show.useTimings !== false,
           tools: { speakerView: false },
         });
         deckRef.current = deck;
@@ -226,6 +228,7 @@ function ShowView({ doc, startIndex, customShowId }: { doc: Presentation; startI
       )}
       {error && <div className="ss-end">{error}</div>}
       {rehearsing && <RehearsalBar slideId={slides[index]?.id} ended={ended} onNext={next} />}
+      {recording && <RecordBar slideId={slides[index]?.id} ended={ended} onNext={next} />}
     </div>
   );
 

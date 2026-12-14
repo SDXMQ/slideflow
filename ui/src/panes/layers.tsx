@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Box, Eye, EyeOff, Frame, ChartColumn, Film, Image, Layers, Music, PenLine, Pencil, Shapes, Sigma, Smile, Table, Type, Workflow, ZoomIn } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Camera, Eye, EyeOff, Frame, ChartColumn, Film, Image, Layers, Music, PenLine, Pencil, Shapes, Sigma, Smile, Table, Type, Workflow, ZoomIn } from "lucide-react";
 import { batch } from "../editor/actions.ts";
 import { clipLabel, customElementName } from "../editor/elementName.ts";
 import { editor, useCurrentSlide, useEditor } from "../editor/store.ts";
@@ -27,6 +27,7 @@ const KIND: Record<Element["content"]["type"], [string, typeof Type]> = {
   model3d: ["3D 모델", Box],
   frame: ["프레임", Frame],
   zoom: ["확대/축소", ZoomIn],
+  cameo: ["카메오", Camera],
 };
 
 /** 목록에 보일 이름 (사용자 지정 이름 우선, 없으면 텍스트 첫 줄·그림 대체 텍스트 등) */

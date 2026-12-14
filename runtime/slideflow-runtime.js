@@ -1502,6 +1502,7 @@
     };
     this.destroy = function () {
       if (self.tools) self.tools.destroy();
+      stopCameoStreams(root);
       finishTransition();
       stopRunning();
       cleanups.forEach(function (fn) { fn(); });
@@ -1841,6 +1842,55 @@
       });
     });
   }
+  function stopCameoStreams(root) {
+    if (!root || !root.querySelectorAll) return;
+    toArray(root.querySelectorAll('.sf-cameo-box')).forEach(function (box) {
+      box.classList.remove('sf-cameo-live');
+      var vid = box.querySelector('.sf-cameo-video');
+      if (vid && vid.srcObject) {
+        if (vid.srcObject.getTracks) {
+          vid.srcObject.getTracks().forEach(function (t) { try { t.stop(); } catch (err) {} });
+        }
+        vid.srcObject = null;
+      }
+    });
+    if (root._sfCameoStream && root._sfCameoStream.getTracks) {
+      root._sfCameoStream.getTracks().forEach(function (t) { try { t.stop(); } catch (err) {} });
+    }
+    root._sfCameoStream = null;
+  }
+  function syncCameo(root) {
+    if (!root || !root.querySelectorAll) return;
+    var activeBoxes = toArray(root.querySelectorAll('.sf-slide.sf-current .sf-cameo-box[data-sf-cameo="true"][data-sf-autoplay="true"]'));
+    if (!activeBoxes.length) {
+      stopCameoStreams(root);
+      return;
+    }
+    var md = global.navigator && global.navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return;
+    var attach = function (stream) {
+      if (!root.__slideflow) {
+        if (stream && stream.getTracks) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (err) {} });
+        return;
+      }
+      root._sfCameoStream = stream;
+      activeBoxes.forEach(function (box) {
+        var vid = box.querySelector('.sf-cameo-video');
+        if (!vid) return;
+        vid.srcObject = stream;
+        if (vid.play) {
+          var p = vid.play();
+          if (p && p.catch) p.catch(function () {});
+        }
+        box.classList.add('sf-cameo-live');
+      });
+    };
+    if (root._sfCameoStream) attach(root._sfCameoStream);
+    else md.getUserMedia({ video: true, audio: false }).then(attach).catch(function () {});
+  }
+  function syncCameoOnSlide(e) {
+    syncCameo(e.target);
+  }
   function fillAutoDates() {
     var text = new Date().toLocaleDateString(global.document.documentElement.lang || undefined);
     toArray(global.document.querySelectorAll('[data-sf-date="auto"]')).forEach(function (el) {
@@ -1849,6 +1899,7 @@
   }
   if (global.document) {
     global.document.addEventListener('sf:slidechange', syncMedia);
+    global.document.addEventListener('sf:slidechange', syncCameoOnSlide);
     if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', fillAutoDates);
     else fillAutoDates();
   }

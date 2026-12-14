@@ -31,6 +31,12 @@ struct Meta {
     /// 그림 내보내기: 경로 이름의 폴더를 만들어 그 안에 슬라이드마다 저장
     #[serde(default)]
     folder: bool,
+    /// GIF 내보내기: 프레임 지연 (ms)
+    #[serde(default)]
+    delay_ms: u32,
+    /// GIF 내보내기: 무한 반복 여부
+    #[serde(default)]
+    loop_forever: bool,
 }
 
 /// `%XX` 를 풀어 UTF-8 문자열로 (encodeURIComponent 의 반대)
@@ -197,6 +203,86 @@ pub async fn export_images(state: State<'_, AppState>, request: tauri::ipc::Requ
 #[tauri::command]
 pub fn print_page(webview: tauri::Webview) -> IpcResult<()> {
     webview.print().map_err(|e| e.to_string())
+}
+
+/// Rust 측 저장 대화상자로 GIF 경로를 고르고 `pending_export` 에 기록한다. 선택했으면 true.
+#[tauri::command]
+pub async fn pick_export_gif(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<bool> {
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}.gif"))
+            .add_filter("GIF 애니메이션", &["gif"])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("저장 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(false);
+    };
+    lock(&state.file)?.pending_export = Some(with_ext(p, "gif"));
+    Ok(true)
+}
+
+/// 애니메이션 GIF 내보내기: PNG 프레임 묶음을 받아 GIF 파일로 인코딩·저장한다.
+#[tauri::command]
+pub async fn export_gif(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+    let target = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;
+    let (meta, pages) = read_owned(&request)?;
+    let delay_ms = if meta.delay_ms >= 20 { meta.delay_ms } else { 1500 };
+    let loop_forever = meta.loop_forever;
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+        let refs: Vec<&[u8]> = pages.iter().map(Vec::as_slice).collect();
+        let bytes = slideflow_core::export::gif::encode_gif(&refs, delay_ms, loop_forever).map_err(|e| e.to_string())?;
+        std::fs::write(&target, bytes).map_err(|e| format!("GIF 내보내기 실패: {e}"))?;
+        Ok(target.display().to_string())
+    })
+    .await
+    .map_err(|e| format!("GIF 내보내기 작업 실패: {e}"))?
+}
+
+/// Rust 측 저장 대화상자로 WebM 비디오 경로를 고르고 `pending_export` 에 기록한다. 선택했으면 true.
+#[tauri::command]
+pub async fn pick_export_video(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>) -> IpcResult<bool> {
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}.webm"))
+            .add_filter("WebM 비디오", &["webm"])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("저장 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(false);
+    };
+    lock(&state.file)?.pending_export = Some(with_ext(p, "webm"));
+    Ok(true)
+}
+
+/// WebM 비디오 내보내기: 프런트가 인코딩한 raw WebM 바이트를 파일로 저장한다.
+#[tauri::command]
+pub async fn export_video(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+    let target = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("비디오 본문은 바이트여야 함".into());
+    };
+    if bytes.is_empty() {
+        return Err("빈 비디오 데이터".into());
+    }
+    let bytes = bytes.clone();
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+        std::fs::write(&target, bytes).map_err(|e| format!("비디오 내보내기 실패: {e}"))?;
+        Ok(target.display().to_string())
+    })
+    .await
+    .map_err(|e| format!("비디오 내보내기 작업 실패: {e}"))?
 }
 
 #[cfg(test)]

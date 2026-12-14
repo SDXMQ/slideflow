@@ -247,6 +247,17 @@
     eq(d4.state().slideId, 't3', '#slide-t3 해시로 초기 슬라이드 이동');
     d4.destroy();
     if (history && history.replaceState) history.replaceState(null, '', prevHash || '#');
+
+    // ── Wave 5: 카메오 박스 destroy 시 정리 및 속성 확인
+    var cameoDeck = document.createElement('div');
+    cameoDeck.className = 'sf-deck';
+    cameoDeck.setAttribute('data-manual', '');
+    cameoDeck.innerHTML = '<section class="sf-slide" data-slide-id="cm1"><div class="sf-el sf-cameo"><div class="sf-cameo-box" data-sf-cameo="true" data-sf-mirror="true" data-sf-autoplay="true"><video class="sf-cameo-video" autoplay muted></video><div class="sf-cameo-placeholder">카메라</div></div></div></section>';
+    document.body.appendChild(cameoDeck);
+    var d5 = SlideFlow.init(cameoDeck, { sound: false, hash: false, keyboard: false, tools: false });
+    eq(cameoDeck.querySelector('.sf-cameo-box').getAttribute('data-sf-mirror'), 'true', '카메오 data-sf-mirror 속성 유지');
+    d5.destroy();
+    cameoDeck.remove();
   } catch (e) {
     results.push('FAIL 예외: ' + e.message + '\n' + e.stack);
   }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { FileImage, FileText, Printer } from "lucide-react";
+import { FileImage, FileText, FileVideo, ImagePlay, Printer } from "lucide-react";
+import { exportGif, exportVideo } from "../editor/exportMedia.ts";
 import { exportImages, exportPdf, parseSlideNumbers, type RasterExportResult, type SlideRange } from "../editor/exportRaster.ts";
 import { printSlides, type PrintOptions } from "../editor/print.ts";
 import { useEditor } from "../editor/store.ts";
@@ -72,16 +73,27 @@ function Done({ result, busy }: { result: RasterExportResult | null; busy: strin
 export function RasterExportCards() {
   const pdfRange = useRange();
   const imgRange = useRange();
+  const vidRange = useRange();
+  const gifRange = useRange();
   const [pdfWidth, setPdfWidth] = useState("1920");
   const [pdfHidden, setPdfHidden] = useState(false);
   const [imgKind, setImgKind] = useState<"png" | "jpg">("png");
   const [imgWidth, setImgWidth] = useState("1920");
   const [imgHidden, setImgHidden] = useState(false);
+  const [vidWidth, setVidWidth] = useState("1280");
+  const [vidSec, setVidSec] = useState("4");
+  const [vidHidden, setVidHidden] = useState(false);
+  const [gifWidth, setGifWidth] = useState("960");
+  const [gifDelay, setGifDelay] = useState("1500");
+  const [gifHidden, setGifHidden] = useState(false);
   const [pdfDone, setPdfDone] = useState<RasterExportResult | null>(null);
   const [imgDone, setImgDone] = useState<RasterExportResult | null>(null);
-  const [busy, setBusy] = useState<{ which: "pdf" | "img"; text: string } | null>(null);
+  const [vidDone, setVidDone] = useState<RasterExportResult | null>(null);
+  const [gifDone, setGifDone] = useState<RasterExportResult | null>(null);
+  const [busy, setBusy] = useState<{ which: "pdf" | "img" | "vid" | "gif"; text: string } | null>(null);
 
-  const progress = (which: "pdf" | "img") => (done: number, total: number) => setBusy({ which, text: `슬라이드 그리는 중 ${done}/${total}` });
+  const progress = (which: "pdf" | "img" | "vid" | "gif") => (done: number, total: number) =>
+    setBusy({ which, text: `슬라이드 처리 중 ${done}/${total}` });
 
   return (
     <>
@@ -156,6 +168,86 @@ export function RasterExportCards() {
             그림으로 내보내기
           </button>
           <Done result={imgDone} busy={busy?.which === "img" ? busy.text : null} />
+        </div>
+      </div>
+      <div className="bs-card">
+        <FileVideo size={32} strokeWidth={1.4} />
+        <div>
+          <h2>비디오 (.webm)</h2>
+          <p>슬라이드와 전환 시간을 기준으로 WebM 영상 파일을 만듭니다. 녹화·예행 연습한 시간이 있으면 그 길이대로 진행합니다.</p>
+          <RangeField kind={vidRange.kind} text={vidRange.text} onKind={vidRange.setKind} onText={vidRange.setText} />
+          <label className="bs-field">
+            해상도
+            <select value={vidWidth} onChange={(e) => setVidWidth(e.target.value)}>
+              <option value="1280">HD (1280px)</option>
+              <option value="1920">Full HD (1920px)</option>
+            </select>
+          </label>
+          <label className="bs-field">
+            기본 머무는 시간
+            <input type="number" min={1} max={60} value={vidSec} onChange={(e) => setVidSec(e.target.value)} />
+            <span>초 (시간 미설정 슬라이드)</span>
+          </label>
+          {vidRange.kind === "all" && <HiddenCheck value={vidHidden} onChange={setVidHidden} />}
+          <button
+            type="button"
+            className="bs-primary"
+            disabled={busy !== null}
+            onClick={async () => {
+              setVidDone(null);
+              setBusy({ which: "vid", text: "비디오 녹화 준비 중…" });
+              try {
+                setVidDone(await exportVideo(vidRange.range, Number(vidWidth), Number(vidSec) || 4, vidHidden, progress("vid")));
+              } finally {
+                setBusy(null);
+              }
+            }}
+          >
+            비디오로 내보내기
+          </button>
+          <Done result={vidDone} busy={busy?.which === "vid" ? busy.text : null} />
+        </div>
+      </div>
+      <div className="bs-card">
+        <ImagePlay size={32} strokeWidth={1.4} />
+        <div>
+          <h2>애니메이션 GIF</h2>
+          <p>슬라이드를 일정 간격으로 넘기는 반복 GIF 이미지로 저장합니다.</p>
+          <RangeField kind={gifRange.kind} text={gifRange.text} onKind={gifRange.setKind} onText={gifRange.setText} />
+          <label className="bs-field">
+            크기
+            <select value={gifWidth} onChange={(e) => setGifWidth(e.target.value)}>
+              <option value="640">작게 (640px)</option>
+              <option value="960">표준 (960px)</option>
+              <option value="1280">크게 (1280px)</option>
+            </select>
+          </label>
+          <label className="bs-field">
+            슬라이드 간격
+            <select value={gifDelay} onChange={(e) => setGifDelay(e.target.value)}>
+              <option value="1000">1초</option>
+              <option value="1500">1.5초</option>
+              <option value="2000">2초</option>
+              <option value="3000">3초</option>
+            </select>
+          </label>
+          {gifRange.kind === "all" && <HiddenCheck value={gifHidden} onChange={setGifHidden} />}
+          <button
+            type="button"
+            className="bs-primary"
+            disabled={busy !== null}
+            onClick={async () => {
+              setGifDone(null);
+              try {
+                setGifDone(await exportGif(gifRange.range, Number(gifWidth), Number(gifDelay), gifHidden, true, progress("gif")));
+              } finally {
+                setBusy(null);
+              }
+            }}
+          >
+            GIF로 내보내기
+          </button>
+          <Done result={gifDone} busy={busy?.which === "gif" ? busy.text : null} />
         </div>
       </div>
     </>

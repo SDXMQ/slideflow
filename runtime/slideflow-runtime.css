@@ -445,3 +445,37 @@
   pointer-events: none;
   transition: opacity 150ms ease;
 }
+
+/* 카메오 (발표자 실시간 카메라) */
+.sf-cameo-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #111827;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+}
+.sf-cameo-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+.sf-cameo-box[data-sf-mirror="true"] .sf-cameo-video {
+  transform: scaleX(-1);
+}
+.sf-cameo-box.sf-cameo-live .sf-cameo-video {
+  opacity: 1;
+}
+.sf-cameo-placeholder {
+  color: #cbd5e1;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.sf-cameo-box.sf-cameo-live .sf-cameo-placeholder {
+  display: none;
+}

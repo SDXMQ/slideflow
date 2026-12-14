@@ -1778,3 +1778,45 @@ fn meta_properties_protection_and_html_head_export() {
     assert!(!ed.doc().meta.finalized);
     assert!(ed.doc().meta.author.is_none());
 }
+
+#[test]
+fn cameo_element_roundtrip_and_html_export() {
+    let mut ed = Editor::new(Presentation::new("카메오"));
+    let sid = ed.doc().slides[0].id.clone();
+    let el = Element {
+        id: String::new(),
+        frame: Frame {
+            x: 1400.0,
+            y: 680.0,
+            w: 360.0,
+            h: 360.0,
+            rotation: 0.0,
+        },
+        style: Style::default(),
+        effects: vec![],
+        animations: vec![],
+        content: Content::Cameo(CameoContent::default()),
+        interactions: vec![],
+        start_hidden: false,
+        anchor: None,
+        placeholder: None,
+        lock_aspect: true,
+        locked: false,
+        web: WebProps::default(),
+        name: Some("발표자 카메라".into()),
+        hidden: false,
+    };
+    ed.apply(Command::InsertElement {
+        slide_id: sid,
+        index: None,
+        element: el,
+    })
+    .unwrap();
+    let out = html::render_deck(ed.doc(), &NoAssets, &ExportOptions::default());
+    assert!(out.contains("sf-cameo"));
+    assert!(out.contains("data-sf-cameo=\"true\""));
+    assert!(out.contains("data-sf-mirror=\"true\""));
+    assert!(out.contains("clip-path:path("));
+    let (back, _) = slideflow_core::import::html::import(&out).unwrap();
+    assert_eq!(back, *ed.doc());
+}

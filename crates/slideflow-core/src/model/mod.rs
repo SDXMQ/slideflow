@@ -752,7 +752,7 @@ impl Presentation {
             || self
                 .all_slides()
                 .flat_map(|s| s.elements.iter())
-                .any(|el| matches!(el.content, Content::Frame(_) | Content::Zoom(_)) || el.web.component.is_some());
+                .any(|el| matches!(el.content, Content::Frame(_) | Content::Zoom(_) | Content::Cameo(_)) || el.web.component.is_some());
         if uses_v2 { 2 } else { 1 }
     }
 

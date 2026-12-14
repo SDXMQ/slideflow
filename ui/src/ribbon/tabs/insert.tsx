@@ -2,11 +2,14 @@ import { useState } from "react";
 import {
   Box,
   Calendar,
+  Camera,
   ChartColumn,
+  Disc,
   Hash,
   Image,
   Images,
   Link,
+  Monitor,
   MousePointerClick,
   Music,
   Network,
@@ -27,6 +30,7 @@ import {
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 import { TablePicker } from "../insert/TablePicker.tsx";
+import { captureScreenshot, insertCameo } from "../../editor/capture.ts";
 import { insertModel3d } from "../../editor/model3d.ts";
 import { CHART_KINDS, DIAGRAM_LAYOUTS, EQUATION_PRESETS, insertChart, insertDiagram, insertEquation, insertTable } from "../../editor/objects.ts";
 import { layoutChoices, slideFor } from "../../editor/layouts.ts";
@@ -50,6 +54,7 @@ import { ShapeGallery } from "../insert/shapes.tsx";
 import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
 import { PhotoAlbumDialog } from "../insert/PhotoAlbumDialog.tsx";
+import { ScreenRecordDialog } from "../insert/ScreenRecordDialog.tsx";
 import { ZoomDropdown } from "../insert/ZoomDialog.tsx";
 import { ActionForm } from "../insert/ActionForm.tsx";
 
@@ -133,6 +138,7 @@ function InsertTab() {
   const tool = useEditor((s) => s.tool);
   const [footer, setFooter] = useState<null | { focus?: "date" | "number" }>(null);
   const [albumOpen, setAlbumOpen] = useState(false);
+  const [screenRecOpen, setScreenRecOpen] = useState(false);
 
   const texts = selected.filter((e) => e.content.type === "text");
   const media = selected.filter((e) => e.content.type === "video" || e.content.type === "audio");
@@ -189,6 +195,7 @@ function InsertTab() {
       <RibbonGroup label="이미지">
         <RibbonButton size="large" icon={Image} label="그림" disabled={!hasDoc} title="이 PC의 그림 파일 삽입" onClick={insertPicture} />
         <RibbonButton size="large" icon={Images} label="사진 앨범" disabled={!hasDoc} title="여러 그림으로 새 슬라이드 묶음 만들기" onClick={() => setAlbumOpen(true)} />
+        <RibbonButton size="large" icon={Monitor} label="스크린샷" disabled={!hasDoc} title="화면이나 앱 창을 캡처해 그림으로 삽입" onClick={() => void captureScreenshot()} />
       </RibbonGroup>
 
       <RibbonGroup label="일러스트레이션">
@@ -383,6 +390,8 @@ function InsertTab() {
       <RibbonGroup label="미디어">
         <RibbonButton size="large" icon={Video} label="비디오" disabled={!hasDoc} title="이 PC의 비디오 파일 삽입" onClick={() => insertMedia("video")} />
         <RibbonButton size="large" icon={Music} label="오디오" disabled={!hasDoc} title="이 PC의 오디오 파일 삽입" onClick={() => insertMedia("audio")} />
+        <RibbonButton size="large" icon={Disc} label="화면 녹화" disabled={!hasDoc} title="화면을 녹화해 비디오로 삽입" onClick={() => setScreenRecOpen(true)} />
+        <RibbonButton size="large" icon={Camera} label="카메오" disabled={!hasDoc} title="발표자 카메라 피드 삽입" onClick={() => void insertCameo("ellipse")} />
           <RibbonStack>
             <RibbonButton
               icon={Play}
@@ -404,6 +413,7 @@ function InsertTab() {
 
       {footer && <FooterDialog focus={footer.focus} onClose={() => setFooter(null)} />}
       {albumOpen && <PhotoAlbumDialog onClose={() => setAlbumOpen(false)} />}
+      {screenRecOpen && <ScreenRecordDialog mode="screen" onClose={() => setScreenRecOpen(false)} />}
     </>
   );
 }

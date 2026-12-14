@@ -573,7 +573,16 @@ export type Content =
   /** 프론트엔드 모드 프레임 (div 컨테이너, 오토 레이아웃) */
   | ({ type: "frame" } & FrameContent)
   /** 확대/축소: 다른 슬라이드(구역)의 축소판. 쇼에서 누르면 확대해 가고 다 보면 돌아온다 */
-  | ({ type: "zoom" } & ZoomContent);
+  | ({ type: "zoom" } & ZoomContent)
+  /** 카메오: 발표자 실시간 카메라 피드 */
+  | ({ type: "cameo" } & CameoContent);
+
+/** 발표자 카메라(카메오) 개체 */
+export interface CameoContent {
+  shape?: ShapeKind | null;
+  mirror?: boolean;
+  autoplay?: boolean;
+}
 
 /** 확대/축소 개체 */
 export interface ZoomContent {

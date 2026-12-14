@@ -66,6 +66,41 @@ pub enum Content {
     Frame(FrameContent),
     /// 확대/축소: 다른 슬라이드(또는 구역)의 축소판. 쇼에서 누르면 그 슬라이드로 확대해 넘어간다.
     Zoom(ZoomContent),
+    /// 카메오: 발표자 실시간 카메라 피드.
+    Cameo(CameoContent),
+}
+
+fn default_cameo_shape() -> Option<ShapeKind> {
+    Some(ShapeKind::Ellipse)
+}
+
+fn is_true_ref(v: &bool) -> bool {
+    *v
+}
+
+/// 발표자 카메라(카메오) 개체.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CameoContent {
+    /// 카메라 마스크 도형 (기본 원형).
+    #[serde(default = "default_cameo_shape", skip_serializing_if = "Option::is_none")]
+    pub shape: Option<ShapeKind>,
+    /// 좌우 거울 반전 (기본 true).
+    #[serde(default = "super::default_true", skip_serializing_if = "is_true_ref")]
+    pub mirror: bool,
+    /// 슬라이드 진입 시 자동 카메라 시작 (기본 true).
+    #[serde(default = "super::default_true", skip_serializing_if = "is_true_ref")]
+    pub autoplay: bool,
+}
+
+impl Default for CameoContent {
+    fn default() -> Self {
+        Self {
+            shape: default_cameo_shape(),
+            mirror: true,
+            autoplay: true,
+        }
+    }
 }
 
 /// 확대/축소 개체 (슬라이드 확대·구역 확대·요약 확대).

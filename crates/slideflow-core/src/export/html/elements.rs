@@ -64,6 +64,7 @@ pub(super) fn render_element_in(
         Content::Model3d(_) => "sf-model",
         Content::Frame(_) => "sf-frame",
         Content::Zoom(_) => "sf-zoom",
+        Content::Cameo(_) => "sf-cameo",
     };
     let mut classes = vec!["sf-el", kind_class];
     let mut css = match parent {
@@ -375,6 +376,7 @@ pub(super) fn render_element_in(
         Content::Equation(e) => objects::render_equation(out, e),
         Content::Model3d(m) => objects::render_model3d(out, doc, m, assets),
         Content::Zoom(z) => render_zoom(out, doc, el, z, assets),
+        Content::Cameo(c) => render_cameo(out, el, c),
         Content::Frame(fc) => {
             if let Some(f) = flow
                 && fc.layout.is_active()
@@ -476,6 +478,25 @@ fn render_zoom(out: &mut String, doc: &Presentation, el: &Element, z: &ZoomConte
         num(w),
         num(h),
         num(s)
+    );
+}
+
+/// 카메오(발표자 카메라 피드): 도형 마스크로 자르고 런타임이 카메라 스트림을 연결한다.
+fn render_cameo(out: &mut String, el: &Element, cameo: &CameoContent) {
+    let clip = cameo
+        .shape
+        .map(|k| shapes::clip_path(k, el.frame.w, el.frame.h))
+        .filter(|(d, _)| !d.is_empty());
+    let clip_css = match &clip {
+        Some((d, true)) => format!("clip-path:path(evenodd,'{d}');"),
+        Some((d, false)) => format!("clip-path:path('{d}');"),
+        None => String::new(),
+    };
+    let _ = write!(
+        out,
+        "<div class=\"sf-cameo-box\" data-sf-cameo=\"true\" data-sf-mirror=\"{}\" data-sf-autoplay=\"{}\" style=\"{clip_css}\"><video class=\"sf-cameo-video\" autoplay playsinline muted></video><div class=\"sf-cameo-placeholder\">카메라</div></div>",
+        if cameo.mirror { "true" } else { "false" },
+        if cameo.autoplay { "true" } else { "false" },
     );
 }
 
