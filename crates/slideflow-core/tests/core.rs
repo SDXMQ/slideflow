@@ -1741,3 +1741,40 @@ fn show_settings_custom_shows_kiosk_range_and_export() {
     ed.redo();
     assert_eq!(ed.doc().show, show);
 }
+
+#[test]
+fn meta_properties_protection_and_html_head_export() {
+    let mut ed = Editor::new(Presentation::new("초안"));
+    let props = MetaProperties {
+        title: "분기 보고서".into(),
+        author: Some("홍길동".into()),
+        subject: Some("매출 분석 <요약>".into()),
+        keywords: vec!["실적".into(), "전략".into()],
+        category: Some("경영".into()),
+        finalized: true,
+        read_only: true,
+        password_hash: Some("a".repeat(64)),
+    };
+    ed.apply(Command::SetMetaProperties { props: props.clone() }).unwrap();
+    assert_eq!(ed.doc().meta.title, "분기 보고서");
+    assert_eq!(ed.doc().meta.author.as_deref(), Some("홍길동"));
+    assert!(ed.doc().meta.finalized);
+    assert!(ed.doc().meta.read_only);
+
+    let out = html::render_deck(ed.doc(), &NoAssets, &ExportOptions::default());
+    assert!(out.contains("<meta name=\"author\" content=\"홍길동\">"));
+    assert!(out.contains("<meta name=\"description\" content=\"매출 분석 &lt;요약&gt;\">"));
+    assert!(out.contains("<meta name=\"keywords\" content=\"실적, 전략\">"));
+
+    let (back, _) = slideflow_core::import::html::import(&out).unwrap();
+    assert_eq!(back.meta.author, props.author);
+    assert_eq!(back.meta.subject, props.subject);
+    assert_eq!(back.meta.keywords, props.keywords);
+    assert_eq!(back.meta.finalized, true);
+    assert_eq!(back.meta.read_only, true);
+
+    assert!(ed.undo());
+    assert_eq!(ed.doc().meta.title, "초안");
+    assert!(!ed.doc().meta.finalized);
+    assert!(ed.doc().meta.author.is_none());
+}

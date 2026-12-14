@@ -279,6 +279,10 @@ pub enum Command {
         element_id: Id,
         hidden: bool,
     },
+    /// 문서 메타 속성(제목·작성자·주제·키워드·범주)과 보호 설정 교체.
+    SetMetaProperties {
+        props: crate::model::MetaProperties,
+    },
 }
 
 /// 슬라이드 크기 변경 시 기존 요소 처리.
@@ -840,6 +844,30 @@ impl Command {
                 let el = element_mut(doc, &element_id)?;
                 let old = std::mem::replace(&mut el.hidden, hidden);
                 SetElementHidden { element_id, hidden: old }
+            }
+            SetMetaProperties { mut props } => {
+                props.title = props.title.trim().to_string();
+                props.author = props.author.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.subject = props.subject.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.category = props.category.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.keywords = props
+                    .keywords
+                    .into_iter()
+                    .map(|k| k.trim().to_string())
+                    .filter(|k| !k.is_empty())
+                    .collect();
+                props.password_hash = props.password_hash.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                props.validate().map_err(Error::Invalid)?;
+                let prev = crate::model::MetaProperties::from_meta(&doc.meta);
+                doc.meta.title = props.title;
+                doc.meta.author = props.author;
+                doc.meta.subject = props.subject;
+                doc.meta.keywords = props.keywords;
+                doc.meta.category = props.category;
+                doc.meta.finalized = props.finalized;
+                doc.meta.read_only = props.read_only;
+                doc.meta.password_hash = props.password_hash;
+                SetMetaProperties { props: prev }
             }
         })
     }

@@ -1,6 +1,26 @@
-import { BookOpen, Grid3x3, ListTree, PanelsTopLeft, LayoutGrid, Magnet, Maximize, NotebookPen, PanelRight, RectangleHorizontal, Ruler, ZoomIn } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
+import {
+  AppWindow,
+  BookOpen,
+  FileSpreadsheet,
+  Grid3x3,
+  LayoutGrid,
+  Layers,
+  ListTree,
+  Magnet,
+  Maximize,
+  NotebookPen,
+  NotebookTabs,
+  PanelRight,
+  PanelsTopLeft,
+  RectangleHorizontal,
+  Ruler,
+  StickyNote,
+  ZoomIn,
+} from "lucide-react";
+import { hasBackend } from "../../ipc.ts";
+import { editor, useEditor, type ViewMode } from "../../editor/store.ts";
 import { isVisibleIn } from "../../editor/mode.ts";
-import { useEditor, type ViewMode } from "../../editor/store.ts";
 import { useOutline } from "../../editor/outline.ts";
 import { ModeSwitch } from "../../shell/ModeSwitch.tsx";
 import { panes } from "../../panes/registry.ts";
@@ -64,11 +84,14 @@ function ViewTab() {
           }}
         />
         {viewBtn("sorter", LayoutGrid, "여러 슬라이드")}
+        {viewBtn("notesPage", StickyNote, "노트 페이지")}
         {viewBtn("reading", BookOpen, "읽기용 보기")}
       </RibbonGroup>
 
       <RibbonGroup label="마스터 보기">
         {viewBtn("master", PanelsTopLeft, "슬라이드 마스터")}
+        {viewBtn("handoutMaster", FileSpreadsheet, "유인물 마스터")}
+        {viewBtn("notesMaster", NotebookTabs, "노트 마스터")}
       </RibbonGroup>
 
       <RibbonGroup label="표시">
@@ -113,6 +136,33 @@ function ViewTab() {
             ))}
           </RibbonStack>
         )}
+      </RibbonGroup>
+
+      <RibbonGroup label="창">
+        <RibbonButton
+          size="large"
+          icon={AppWindow}
+          label="새 창"
+          title="같은 프레젠테이션을 다른 창에서 열어 나란히 편집합니다"
+          disabled={!hasBackend}
+          onClick={() => void invoke("open_new_window").catch((e) => editor().setError(String(e)))}
+        />
+        <RibbonStack>
+          <RibbonButton
+            icon={Layers}
+            label="모두 정렬"
+            title="열려 있는 창들을 화면에 나란히 배치합니다"
+            disabled={!hasBackend}
+            onClick={() => void invoke("arrange_windows", { mode: "tile" }).catch((e) => editor().setError(String(e)))}
+          />
+          <RibbonButton
+            icon={PanelsTopLeft}
+            label="계단식"
+            title="열려 있는 창들을 계단식으로 겹쳐 배치합니다"
+            disabled={!hasBackend}
+            onClick={() => void invoke("arrange_windows", { mode: "cascade" }).catch((e) => editor().setError(String(e)))}
+          />
+        </RibbonStack>
       </RibbonGroup>
     </>
   );

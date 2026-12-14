@@ -14,7 +14,7 @@ import { slidesToRender } from "./renderCache.ts";
  * 자세한 사용법: docs/UI-API.md
  */
 
-export type ViewMode = "normal" | "sorter" | "reading" | "master";
+export type ViewMode = "normal" | "sorter" | "reading" | "master" | "notesPage" | "notesMaster" | "handoutMaster";
 
 export interface EditorState {
   doc: Presentation | null;

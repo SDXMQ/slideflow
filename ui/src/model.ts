@@ -140,6 +140,24 @@ export interface Meta {
   minReaderVersion?: number;
   size: { width: number; height: number };
   idCounter: number;
+  author?: string;
+  subject?: string;
+  keywords?: string[];
+  category?: string;
+  finalized?: boolean;
+  readOnly?: boolean;
+  passwordHash?: string;
+}
+
+export interface MetaProperties {
+  title: string;
+  author?: string;
+  subject?: string;
+  keywords?: string[];
+  category?: string;
+  finalized?: boolean;
+  readOnly?: boolean;
+  passwordHash?: string;
 }
 
 export interface Theme {
@@ -836,6 +854,8 @@ export type Command =
   | { type: "setResponsiveFrames"; breakpoint: BreakpointKind; frames: [Id, Frame][] }
   | { type: "setElementName"; elementId: Id; name?: string | null }
   | { type: "setElementHidden"; elementId: Id; hidden: boolean }
+  | { type: "setMetaProperties"; props: MetaProperties }
+  | { type: "restoreSlide"; slide: Slide }
   /** 다른 스레드가 코어에 추가한 커맨드도 보낼 수 있게 열어 둔다 */
   | ({ type: string } & Record<string, unknown>);
 

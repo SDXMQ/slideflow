@@ -145,3 +145,125 @@ pub fn startup_arg() -> Option<PathBuf> {
                 .is_some_and(|e| matches!(e.as_str(), "sflow" | "html" | "htm"))
     })
 }
+
+// ---------- 버전 기록 (스냅샷 저장·목록·복원) ----------
+
+const MAX_VERSIONS: usize = 20;
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionEntry {
+    pub id: String,
+    pub saved_at: u64,
+    pub label: String,
+    pub slide_count: usize,
+}
+
+fn fnv1a_key(s: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("doc-{h:016x}")
+}
+
+fn versions_dir(app: &AppHandle, path: Option<&std::path::Path>, title: &str) -> IpcResult<PathBuf> {
+    let raw = match path {
+        Some(p) => p.to_string_lossy().into_owned(),
+        None => format!("unsaved:{title}"),
+    };
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("versions")
+        .join(fnv1a_key(&raw));
+    std::fs::create_dir_all(&dir).map_err(|e| format!("버전 폴더를 만들 수 없음: {e}"))?;
+    Ok(dir)
+}
+
+fn read_version_index(dir: &std::path::Path) -> Vec<VersionEntry> {
+    std::fs::read(dir.join("index.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// 현재 문서의 스냅샷을 `<app_data>/versions/<key>/` 에 남긴다 (최대 20개 유지).
+pub(crate) fn record_version(
+    app: &AppHandle,
+    doc: &slideflow_core::Presentation,
+    assets: &slideflow_core::MemoryAssets,
+    path: Option<&std::path::Path>,
+    label: &str,
+) -> IpcResult<VersionEntry> {
+    let dir = versions_dir(app, path, &doc.meta.title)?;
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let id = format!("v{ms}");
+    let sflow_path = dir.join(format!("{id}.sflow"));
+    let f = File::create(&sflow_path).map_err(|e| format!("스냅샷 파일을 만들 수 없음: {e}"))?;
+    sflow::save(BufWriter::new(f), doc, assets).map_err(|e| e.to_string())?;
+    let entry = VersionEntry {
+        id: id.clone(),
+        saved_at: ms,
+        label: label.trim().to_string(),
+        slide_count: doc.slides.len(),
+    };
+    let mut list = read_version_index(&dir);
+    list.insert(0, entry.clone());
+    for old in list.iter().skip(MAX_VERSIONS) {
+        let _ = std::fs::remove_file(dir.join(format!("{}.sflow", old.id)));
+    }
+    list.truncate(MAX_VERSIONS);
+    let data = serde_json::to_vec(&list).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("index.json"), data).map_err(|e| e.to_string())?;
+    Ok(entry)
+}
+
+#[tauri::command]
+pub fn list_versions(app: AppHandle, state: State<'_, AppState>) -> IpcResult<Vec<VersionEntry>> {
+    let title = lock(&state.editor)?.doc().meta.title.clone();
+    let path = lock(&state.file)?.path.clone();
+    let dir = versions_dir(&app, path.as_deref(), &title)?;
+    Ok(read_version_index(&dir))
+}
+
+#[tauri::command]
+pub async fn save_version_snapshot(app: AppHandle, state: State<'_, AppState>, label: Option<String>) -> IpcResult<VersionEntry> {
+    let (doc, assets, path) = {
+        let ed = lock(&state.editor)?;
+        let assets = lock(&state.assets)?;
+        let path = lock(&state.file)?.path.clone();
+        (ed.doc().clone(), assets.clone(), path)
+    };
+    let lbl = label.filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "수동 스냅샷".into());
+    tauri::async_runtime::spawn_blocking(move || record_version(&app, &doc, &assets, path.as_deref(), &lbl))
+        .await
+        .map_err(|e| format!("스냅샷 작업 실패: {e}"))?
+}
+
+#[tauri::command]
+pub async fn restore_version(app: AppHandle, state: State<'_, AppState>, id: String) -> IpcResult<FileInfo> {
+    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')) {
+        return Err("올바르지 않은 버전 id".into());
+    }
+    let (title, prev_path, from_html) = {
+        let ed = lock(&state.editor)?;
+        let f = lock(&state.file)?;
+        (ed.doc().meta.title.clone(), f.path.clone(), f.from_html)
+    };
+    let dir = versions_dir(&app, prev_path.as_deref(), &title)?;
+    let target = dir.join(format!("{id}.sflow"));
+    let (doc, assets) = tauri::async_runtime::spawn_blocking(move || -> IpcResult<_> {
+        let f = File::open(&target).map_err(|e| format!("버전 파일을 열 수 없음: {e}"))?;
+        sflow::load(f).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("버전 복원 실패: {e}"))??;
+    crate::file_commands::replace(&state, doc, assets, prev_path, from_html)?;
+    info(&state)
+}

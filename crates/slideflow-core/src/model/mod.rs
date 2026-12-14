@@ -131,6 +131,84 @@ pub struct Meta {
     /// 내부 id 생성용 카운터. `Presentation::next_id` 로만 증가시킨다.
     #[serde(default)]
     pub id_counter: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// 최종본으로 표시 (편집 잠금 안내 배너).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finalized: bool,
+    /// 읽기 전용 권장.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only: bool,
+    /// 편집 잠금 해제용 비밀번호 SHA-256 해시 (hex).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_hash: Option<String>,
+}
+
+/// 문서 속성 및 보호 설정 업데이트용 구조체 (`Command::SetMetaProperties`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaProperties {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finalized: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_hash: Option<String>,
+}
+
+impl MetaProperties {
+    pub fn from_meta(m: &Meta) -> Self {
+        Self {
+            title: m.title.clone(),
+            author: m.author.clone(),
+            subject: m.subject.clone(),
+            keywords: m.keywords.clone(),
+            category: m.category.clone(),
+            finalized: m.finalized,
+            read_only: m.read_only,
+            password_hash: m.password_hash.clone(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.title.trim().is_empty() || self.title.chars().count() > 200 {
+            return Err("문서 제목은 1~200자여야 함".into());
+        }
+        if self.author.as_deref().is_some_and(|s| s.chars().count() > 120) {
+            return Err("작성자는 120자까지".into());
+        }
+        if self.subject.as_deref().is_some_and(|s| s.chars().count() > 300) {
+            return Err("주제/설명은 300자까지".into());
+        }
+        if self.category.as_deref().is_some_and(|s| s.chars().count() > 120) {
+            return Err("범주는 120자까지".into());
+        }
+        if self.keywords.len() > 50 || self.keywords.iter().any(|k| k.chars().count() > 60) {
+            return Err("키워드는 최대 50개, 각 60자까지".into());
+        }
+        if let Some(h) = self.password_hash.as_deref()
+            && !h.is_empty()
+            && (h.len() > 128 || !h.chars().all(|c| c.is_ascii_hexdigit()))
+        {
+            return Err("비밀번호 해시 형식이 올바르지 않음".into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -571,6 +649,13 @@ impl Presentation {
                 min_reader_version: None,
                 size: Size::default(),
                 id_counter: 0,
+                author: None,
+                subject: None,
+                keywords: vec![],
+                category: None,
+                finalized: false,
+                read_only: false,
+                password_hash: None,
             },
             theme: Theme::default(),
             assets: vec![],

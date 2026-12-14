@@ -158,6 +158,16 @@ pub(crate) fn push_head_meta(out: &mut String, doc: &Presentation) {
     out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
     out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
+    if let Some(author) = doc.meta.author.as_deref().filter(|s| !s.is_empty()) {
+        let _ = writeln!(out, "<meta name=\"author\" content=\"{}\">", esc_attr(author));
+    }
+    if let Some(subject) = doc.meta.subject.as_deref().filter(|s| !s.is_empty()) {
+        let _ = writeln!(out, "<meta name=\"description\" content=\"{}\">", esc_attr(subject));
+    }
+    if !doc.meta.keywords.is_empty() {
+        let joined = doc.meta.keywords.join(", ");
+        let _ = writeln!(out, "<meta name=\"keywords\" content=\"{}\">", esc_attr(&joined));
+    }
     let _ = writeln!(out, "<title>{}</title>", esc_text(&doc.meta.title));
     for url in font_css_urls(doc) {
         let _ = writeln!(out, "<link rel=\"stylesheet\" href=\"{}\">", esc_attr(&url));

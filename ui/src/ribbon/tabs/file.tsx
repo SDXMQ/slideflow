@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BookText,
   FileArchive,
   FileCode,
   FilePlus,
@@ -16,10 +17,14 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react";
-import { closeDocument, exportHtml, exportSite, openDocument, saveDocument, saveDocumentAs } from "../../editor/file.ts";
+import { invoke } from "@tauri-apps/api/core";
+import { buildHandoutHtml, type HandoutLayoutKind } from "../../editor/docTools.ts";
+import { closeDocument, exportHtml, exportSite, openDocument, saveDocument, saveDocumentAs, settle } from "../../editor/file.ts";
 import { loadAskMode, saveAskMode } from "../../editor/mode.ts";
 import { editor, useEditor } from "../../editor/store.ts";
+import { hasBackend } from "../../ipc.ts";
 import { setBackstagePage, setShowStartScreen, showStartScreen, useBackstage } from "../../shell/backstage.ts";
+import { BackstageInfo } from "../../shell/BackstageInfo.tsx";
 import { PrintPage, RasterExportCards } from "../../shell/BackstageOutput.tsx";
 import { RecentPanel, TemplateRow } from "../../shell/StartHome.tsx";
 import type { RibbonTabDef } from "../registry.ts";
@@ -36,10 +41,10 @@ function FileTab({ onClose }: { onClose: () => void }) {
   const [askMode, setAskMode] = useState(loadAskMode);
   const [exported, setExported] = useState<string | null>(null);
   const [siteExported, setSiteExported] = useState<string | null>(null);
+  const [handoutLayout, setHandoutLayout] = useState<HandoutLayoutKind>("notesRight");
+  const [handoutExported, setHandoutExported] = useState<string | null>(null);
   const [quality, setQuality] = useState("85");
   const doc = useEditor((s) => s.doc);
-  const fileInfo = useEditor((s) => s.fileInfo);
-  const dirty = useEditor((s) => s.status.dirty);
 
   const run = (fn: () => Promise<unknown>) => async () => {
     const ok = await fn();
@@ -149,26 +154,7 @@ function FileTab({ onClose }: { onClose: () => void }) {
             </div>
           </>
         )}
-        {page === "info" && (
-          <>
-            <h1>정보</h1>
-            <dl className="bs-info">
-              <dt>제목</dt>
-              <dd>{doc?.meta.title ?? "-"}</dd>
-              <dt>위치</dt>
-              <dd>{fileInfo.path ?? "아직 저장되지 않음"}</dd>
-              <dt>슬라이드</dt>
-              <dd>{doc?.slides.length ?? 0}장</dd>
-              <dt>크기</dt>
-              <dd>
-                {doc?.meta.size.width} × {doc?.meta.size.height}
-              </dd>
-              <dt>상태</dt>
-              <dd>{dirty ? "저장되지 않은 변경 사항 있음" : "저장됨"}</dd>
-            </dl>
-            {fileInfo.fromHtml && <p className="bs-note">HTML에서 연 문서입니다. 이미지가 압축본일 수 있으니 .sflow로 저장하세요.</p>}
-          </>
-        )}
+        {page === "info" && <BackstageInfo onClose={onClose} />}
         {page === "print" && <PrintPage />}
         {page === "export" && (
           <>
@@ -218,6 +204,42 @@ function FileTab({ onClose }: { onClose: () => void }) {
                   zip으로 내보내기
                 </button>
                 {siteExported && <p className="bs-note">내보냄: {siteExported}</p>}
+              </div>
+            </div>
+            <div className="bs-card">
+              <BookText size={32} strokeWidth={1.4} />
+              <div>
+                <h2>유인물 만들기</h2>
+                <p>슬라이드 축소판과 발표자 노트 또는 빈 메모 줄을 문서 형식으로 내보내 인쇄·배포할 수 있습니다.</p>
+                <label className="bs-field">
+                  배치
+                  <select value={handoutLayout} onChange={(e) => setHandoutLayout(e.target.value as HandoutLayoutKind)}>
+                    <option value="notesRight">슬라이드 옆에 노트</option>
+                    <option value="notesBelow">슬라이드 아래에 노트</option>
+                    <option value="linesRight">슬라이드 옆에 빈 줄</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="bs-primary"
+                  disabled={!doc || !hasBackend}
+                  onClick={async () => {
+                    if (!doc) return;
+                    await settle();
+                    const st = editor();
+                    if (!st.doc) return;
+                    const html = buildHandoutHtml(st.doc, st.slideHtml, st.runtimeCss, { layout: handoutLayout });
+                    try {
+                      const saved = await invoke<string | null>("export_handout_dialog", { html });
+                      if (saved) setHandoutExported(saved);
+                    } catch (e) {
+                      st.setError(String(e));
+                    }
+                  }}
+                >
+                  유인물로 내보내기
+                </button>
+                {handoutExported && <p className="bs-note">내보냄: {handoutExported}</p>}
               </div>
             </div>
           </>

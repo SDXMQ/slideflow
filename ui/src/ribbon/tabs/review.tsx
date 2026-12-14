@@ -1,8 +1,10 @@
+import { useState } from "react";
 import {
   Accessibility,
   ArrowLeft,
   ArrowRight,
   BookOpenText,
+  GitCompareArrows,
   Languages,
   MessageSquare,
   MessageSquarePlus,
@@ -14,10 +16,11 @@ import { editor, useEditor } from "../../editor/store.ts";
 import { nextSpellTarget, PROOFING_LANGS, useProofing } from "../../editor/proofing.ts";
 import { openLanguagePane } from "../../panes/language.tsx";
 import { jumpMemo, openNewMemo } from "../../panes/memos.tsx";
+import { CompareDialog } from "../../shell/CompareDialog.tsx";
 import { RibbonButton, RibbonGroup, RibbonSelect, RibbonStack } from "../components.tsx";
 import type { RibbonTabDef } from "../registry.ts";
 
-/** 검토 탭: 언어 교정(맞춤법 검사), 접근성 검사, 언어 도구, 메모 */
+/** 검토 탭: 언어 교정(맞춤법 검사), 접근성 검사, 언어 도구, 메모, 비교 */
 
 function ProofingGroup() {
   const spellcheck = useProofing((s) => s.spellcheck);
@@ -127,12 +130,23 @@ function MemoGroup() {
 }
 
 function ReviewTab() {
+  const [compareOpen, setCompareOpen] = useState(false);
   return (
     <>
       <ProofingGroup />
       <LanguageGroup />
       <AccessibilityGroup />
       <MemoGroup />
+      <RibbonGroup label="비교">
+        <RibbonButton
+          size="large"
+          icon={GitCompareArrows}
+          label="비교"
+          title="다른 프레젠테이션 파일과 슬라이드를 비교해 변경 내용을 받아들입니다"
+          onClick={() => setCompareOpen(true)}
+        />
+      </RibbonGroup>
+      {compareOpen && <CompareDialog onClose={() => setCompareOpen(false)} />}
     </>
   );
 }
