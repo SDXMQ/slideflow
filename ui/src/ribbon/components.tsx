@@ -247,8 +247,18 @@ export function RibbonSelect({
   const listId = useRef(`rbsel-${Math.random().toString(36).slice(2)}`).current;
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
+  /** Enter·목록 선택으로 이미 적용했으면 이어지는 blur 에서 또 적용하지 않는다 */
+  const committed = useRef(false);
 
   if (editable) {
+    // 초점을 먼저 놓고 적용한다: 텍스트 편집 중이면 적용 후 초점이 글 상자로 돌아가고,
+    // 칸에 남은 초점 때문에 이어 치는 키(Enter 등)가 선택한 글자를 지우지 않는다.
+    const commit = (input: HTMLInputElement, v: string) => {
+      committed.current = true;
+      input.blur();
+      committed.current = false;
+      onChange(v);
+    };
     return (
       <>
         <input
@@ -260,11 +270,25 @@ export function RibbonSelect({
           disabled={disabled}
           onChange={(e) => {
             setDraft(e.target.value);
-            // 목록에서 고른 경우 바로 적용
-            if (options.some((o) => o.value === e.target.value)) onChange(e.target.value);
+            // 목록에서 고른 경우만 바로 적용 (치는 중에 "12" → "120" 처럼 중간 값이 적용되지 않게)
+            const native = e.nativeEvent as InputEvent;
+            const picked = native.inputType === "insertReplacementText" || native.inputType === undefined;
+            if (picked && options.some((o) => o.value === e.target.value)) commit(e.currentTarget, e.target.value);
           }}
-          onKeyDown={(e) => e.key === "Enter" && onChange(draft)}
-          onBlur={() => draft !== value && onChange(draft)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit(e.currentTarget, draft);
+            } else if (e.key === "Escape") {
+              setDraft(value);
+              committed.current = true;
+              e.currentTarget.blur();
+              committed.current = false;
+            }
+          }}
+          onBlur={() => {
+            if (!committed.current && draft !== value) onChange(draft);
+          }}
         />
         <datalist id={listId}>
           {options.map((o) => (

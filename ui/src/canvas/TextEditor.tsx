@@ -223,11 +223,12 @@ export function TextEditor({ element }: { element: Element }) {
     };
   }, []);
 
-  // 편집 영역·리본·팝업 밖을 누르면 편집 종료
+  // 편집 영역·리본·팝업·미니 도구 모음·글꼴 목록 밖을 누르면 편집 종료
+  // (미니 도구 모음에서 글꼴·크기를 바꿔도 편집이 이어지고 고른 글자에만 적용된다)
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
-      if (!t || rootRef.current?.contains(t) || t.closest(".ribbon, .popover, .tabbar")) return;
+      if (!t || rootRef.current?.contains(t) || t.closest(".ribbon, .popover, .tabbar, .mini-toolbar, .fp-list")) return;
       editor().setEditingText(null);
     };
     document.addEventListener("pointerdown", onDown, true);

@@ -7,12 +7,11 @@ import type { Run, TextAlign } from "../../model.ts";
 import { ColorDropdown, RibbonButton, RibbonSelect } from "../../ribbon/components.tsx";
 import { FontPicker } from "../../ribbon/tabs/home/fontPicker.tsx";
 import { toggleFormatPainter } from "../../ribbon/tabs/home.tsx";
+import { FONT_SIZES_PT, formatPt, parsePtInput, stepSizePx } from "../../editor/fontUnits.ts";
 import { boundsOf } from "../geometry.ts";
 import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
 import "./minitoolbar.css";
 
-const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
-const DEFAULT_SIZE = 32;
 const NO_COLORS: string[] = [];
 /** 툴바 높이(화면 px), 선택 상자와 띄울 거리 (회전 손잡이를 가리지 않게) */
 const BAR_H = 40;
@@ -29,6 +28,7 @@ function MiniToolbarLayer({ scale }: CanvasLayerProps) {
   const tool = useEditor((s) => s.tool);
   const theme = useEditor((s) => s.doc?.theme.colors ?? NO_COLORS);
   const bodyFont = useEditor((s) => s.doc?.theme.fonts.body.family);
+  const stageH = useEditor((s) => s.doc?.meta.size.height);
   const [dragging, setDragging] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [, rerender] = useReducer((x: number) => x + 1, 0);
@@ -59,12 +59,12 @@ function MiniToolbarLayer({ scale }: CanvasLayerProps) {
   const run: Run | undefined = texts[0].content.type === "text" ? texts[0].content.paragraphs[0]?.runs[0] : undefined;
   const para = texts[0].content.type === "text" ? texts[0].content.paragraphs[0] : undefined;
   const allRuns = (pred: (r: Run) => boolean) => texts.every((t) => t.content.type === "text" && t.content.paragraphs.every((p) => p.runs.every(pred)));
-  const setSize = (v: number) => Number.isFinite(v) && v > 0 && updateSelectedRuns((r) => (r.size = Math.min(800, v)));
-  const stepSize = (dir: 1 | -1) =>
-    updateSelectedRuns((r) => {
-      const cur = r.size ?? DEFAULT_SIZE;
-      r.size = dir > 0 ? (SIZES.find((s) => s > cur) ?? cur + 12) : ([...SIZES].reverse().find((s) => s < cur) ?? Math.max(1, cur - 2));
-    });
+  // 크기 칸은 pt, 문서는 px (editor/fontUnits.ts)
+  const setSize = (pt: string) => {
+    const px = parsePtInput(pt, stageH);
+    if (px !== null) void updateSelectedRuns((r) => (r.size = px));
+  };
+  const stepSize = (dir: 1 | -1) => updateSelectedRuns((r) => (r.size = stepSizePx(r.size, dir, stageH)));
   const setAlign = (align: TextAlign) => updateSelectedText((t) => t.paragraphs.forEach((p) => (p.align = align)));
 
   const box = boundsOf(sel.map((e) => e.frame));
@@ -90,7 +90,7 @@ function MiniToolbarLayer({ scale }: CanvasLayerProps) {
       >
         <div className="mini-row">
           <FontPicker width={130} value={run?.font ?? bodyFont ?? "Pretendard"} onPick={(name) => void registerFont(name).then(() => updateSelectedRuns((r) => (r.font = name)))} />
-          <RibbonSelect width={52} title="글꼴 크기" editable value={String(run?.size ?? DEFAULT_SIZE)} options={SIZES.map((s) => ({ value: String(s) }))} onChange={(v) => setSize(Number(v))} />
+          <RibbonSelect width={52} title="글꼴 크기" editable value={formatPt(run?.size, stageH)} options={FONT_SIZES_PT.map((s) => ({ value: String(s) }))} onChange={setSize} />
           <RibbonButton size="icon" icon={AArrowUp} label="글꼴 크기 크게" onClick={() => stepSize(1)} />
           <RibbonButton size="icon" icon={AArrowDown} label="글꼴 크기 작게" onClick={() => stepSize(-1)} />
           <span className="mini-sep" />

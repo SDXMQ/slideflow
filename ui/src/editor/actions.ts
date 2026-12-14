@@ -178,6 +178,9 @@ export async function applyToSelection(fn: (el: Element) => Command | null) {
 /** 선택된 텍스트 요소의 모든 런/문단을 수정 (홈 탭 글꼴·단락 서식) */
 export async function updateSelectedText(edit: (t: TextContent) => void) {
   if (updateActiveText(edit)) return;
+  // 앞서 보낸 명령(방금 끝낸 텍스트 편집의 커밋, 글꼴 적용 등)이 반영된 문서에서 고친다.
+  // 바로 읽으면 반영 전 내용을 복사해 덮어써서 방금 바꾼 글꼴이 되돌아간다.
+  await editor().whenIdle();
   await applyToSelection((el) => {
     if (el.content.type !== "text") return null;
     const { type: _t, ...rest } = el.content;

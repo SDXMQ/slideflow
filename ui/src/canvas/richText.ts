@@ -269,8 +269,18 @@ export function updateActiveRuns(fn: (r: Run) => void): boolean {
     }
   });
   editor.view.dispatch(tr);
-  editor.commands.focus();
+  refocus(editor);
   return true;
+}
+
+/**
+ * 적용한 뒤 글 상자로 초점을 돌려준다. 단, 사용자가 리본·미니 도구 모음의 입력 칸에서
+ * 아직 치고 있으면 빼앗지 않는다 (빼앗으면 이어 친 글자·Enter 가 선택한 글을 덮어쓴다).
+ */
+function refocus(editor: Editor) {
+  const el = typeof document !== "undefined" ? document.activeElement : null;
+  if (el instanceof HTMLElement && el.matches("input, textarea, select") && !editor.view.dom.contains(el)) return;
+  editor.commands.focus();
 }
 
 /** 편집 중이면 내용 전체(문단 서식·세로 맞춤)에 edit 를 적용하고 true */

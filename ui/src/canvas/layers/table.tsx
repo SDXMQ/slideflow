@@ -42,7 +42,7 @@ function TableEditLayer({ scale, toStage }: CanvasLayerProps) {
     if (!elementId) return;
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
-      if (!t || rootRef.current?.contains(t) || t.closest(".ribbon, .popover, .tabbar, .right-pane")) return;
+      if (!t || rootRef.current?.contains(t) || t.closest(".ribbon, .popover, .tabbar, .right-pane, .fp-list")) return;
       void useTableEdit.getState().stop();
     };
     document.addEventListener("pointerdown", onDown, true);

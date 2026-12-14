@@ -90,9 +90,8 @@ import { FontPicker } from "./home/fontPicker.tsx";
 import { SectionMenu } from "./home/sections.tsx";
 import { BulletMenu, NumberMenu, ParagraphDialog, setListStyle, stepIndent } from "./home/paragraph.tsx";
 import { FrontendOnly } from "../../editor/mode.ts";
+import { DEFAULT_SIZE_PX, FONT_SIZES_PT, formatPt, parsePtInput, stepSizePx } from "../../editor/fontUnits.ts";
 
-const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 88, 96, 120, 144];
-const DEFAULT_SIZE = 32;
 const WEIGHTS: [number, string][] = [
   [100, "아주 가늘게"],
   [300, "가늘게"],
@@ -257,6 +256,7 @@ function HomeTab() {
   const clipboard = useEditor((s) => s.clipboard);
   const theme = useEditor((s) => s.doc?.theme.colors ?? NO_COLORS);
   const bodyFont = useEditor((s) => s.doc?.theme.fonts.body.family);
+  const stageH = useEditor((s) => s.doc?.meta.size.height);
   useEditor((s) => s.doc?.fonts); // 글꼴 목록이 바뀌면 다시 그린다
   const has = sel.length > 0;
   const texts = textElements(sel);
@@ -275,13 +275,12 @@ function HomeTab() {
   useEffect(() => () => stopFormatPainter(), []);
 
   const toggleMark = toggleRunMark;
-  const setSize = (v: number) => Number.isFinite(v) && v > 0 && updateSelectedRuns((r) => (r.size = Math.min(800, v)));
-  const stepSize = (dir: 1 | -1) =>
-    updateSelectedRuns((r) => {
-      const cur = r.size ?? DEFAULT_SIZE;
-      const next = dir > 0 ? SIZES.find((s) => s > cur) ?? cur + 12 : [...SIZES].reverse().find((s) => s < cur) ?? Math.max(1, cur - 2);
-      r.size = next;
-    });
+  // 크기 칸은 pt, 문서는 px (editor/fontUnits.ts)
+  const setSize = (pt: string) => {
+    const px = parsePtInput(pt, stageH);
+    if (px !== null) void updateSelectedRuns((r) => (r.size = px));
+  };
+  const stepSize = (dir: 1 | -1) => updateSelectedRuns((r) => (r.size = stepSizePx(r.size, dir, stageH)));
   const setAlign = (align: TextAlign) => updateSelectedText((t) => t.paragraphs.forEach((p) => (p.align = align)));
   const setList = (kind: "bullet" | "ordered") => setListStyle(kind, undefined, para?.list !== kind);
   const setScript = (v: "super" | "sub") => {
@@ -295,7 +294,7 @@ function HomeTab() {
 
   /** 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기, 다시 누르면 취소) */
   const insertShape = (shape: "rect" | "ellipse") => editor().setTool(tool === shapeTool(shape) ? "select" : shapeTool(shape));
-  const insertTextBox = () => insertElement(newElement({ type: "text", ...textContent("텍스트를 입력하세요", { size: DEFAULT_SIZE }) }, { x: 560, y: 470, w: 800, h: 140 }));
+  const insertTextBox = () => insertElement(newElement({ type: "text", ...textContent("텍스트를 입력하세요", { size: DEFAULT_SIZE_PX }) }, { x: 560, y: 470, w: 800, h: 140 }));
 
   const fillColor = sel[0]?.style.fill.type === "solid" ? sel[0].style.fill.color : theme[1] ?? "#2563eb";
   const lineColor = sel[0]?.style.border?.color ?? "#111827";
@@ -382,9 +381,9 @@ function HomeTab() {
               title="글꼴 크기"
               editable
               disabled={!hasText}
-              value={String(run?.size ?? DEFAULT_SIZE)}
-              options={SIZES.map((s) => ({ value: String(s) }))}
-              onChange={(v) => setSize(Number(v))}
+              value={formatPt(run?.size, stageH)}
+              options={FONT_SIZES_PT.map((s) => ({ value: String(s) }))}
+              onChange={setSize}
             />
             <RibbonButton size="icon" icon={AArrowUp} label="글꼴 크기 크게" disabled={!hasText} onClick={() => stepSize(1)} />
             <RibbonButton size="icon" icon={AArrowDown} label="글꼴 크기 작게" disabled={!hasText} onClick={() => stepSize(-1)} />
