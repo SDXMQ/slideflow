@@ -41,6 +41,8 @@ import {
   Highlighter,
   IndentDecrease,
   IndentIncrease,
+  Mic,
+  MicOff,
   Pilcrow,
   Strikethrough,
   Subscript,
@@ -63,6 +65,7 @@ import {
 } from "../../editor/actions.ts";
 import { registerFont } from "../../design/fonts.ts";
 import { applyLayout, layoutChoices, slideFor, type LayoutPreset } from "../../editor/layouts.ts";
+import { DICTATION_LANGS, useDictation } from "../../editor/dictation.ts";
 import { shapeTool } from "../../editor/insert.ts";
 import { convertTextToDiagram, DIAGRAM_LAYOUTS } from "../../editor/objects.ts";
 import { editor, useEditor, useSelectedElements } from "../../editor/store.ts";
@@ -247,6 +250,10 @@ const QUICK_STYLES: { name: string; style: Partial<Style>; color: string }[] = [
 function HomeTab() {
   const sel = useSelectedElements();
   const tool = useEditor((s) => s.tool);
+  const rightPane = useEditor((s) => s.rightPane);
+  const listening = useDictation((s) => s.listening);
+  const dictLang = useDictation((s) => s.lang);
+  const interim = useDictation((s) => s.interim);
   const clipboard = useEditor((s) => s.clipboard);
   const theme = useEditor((s) => s.doc?.theme.colors ?? NO_COLORS);
   const bodyFont = useEditor((s) => s.doc?.theme.fonts.body.family);
@@ -749,6 +756,46 @@ function HomeTab() {
           <FindReplace mode="replace" icon={Replace} />
           <RibbonButton icon={SquareDashedMousePointer} label="모두 선택" onClick={selectAll} title="모두 선택 (Ctrl+A)" />
         </RibbonStack>
+      </RibbonGroup>
+
+      <RibbonGroup label="음성">
+        <RibbonDropdown
+          size="large"
+          split
+          icon={listening ? MicOff : Mic}
+          label={listening ? "듣는 중…" : "받아쓰기"}
+          active={listening}
+          title={interim ? `인식 중: ${interim}` : "마이크 음성을 텍스트로 받아씁니다"}
+          onClick={() => useDictation.getState().toggle()}
+        >
+          {(close) => (
+            <>
+              <MenuHeader>인식 언어</MenuHeader>
+              {DICTATION_LANGS.map(([code, name]) => (
+                <MenuItem
+                  key={code}
+                  label={name}
+                  checked={dictLang === code}
+                  onClick={() => {
+                    useDictation.getState().setLang(code);
+                    close();
+                  }}
+                />
+              ))}
+            </>
+          )}
+        </RibbonDropdown>
+      </RibbonGroup>
+
+      <RibbonGroup label="디자이너">
+        <RibbonButton
+          size="large"
+          icon={Sparkles}
+          label="디자인 제안"
+          active={rightPane === "designer"}
+          title="현재 슬라이드에 어울리는 레이아웃과 배경을 제안합니다"
+          onClick={() => editor().toggleRightPane("designer")}
+        />
       </RibbonGroup>
     </>
   );

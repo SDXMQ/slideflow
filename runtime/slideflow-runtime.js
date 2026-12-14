@@ -1590,7 +1590,7 @@
 
     if (opts.hash) {
       listen(global, 'hashchange', function () {
-        var n = parseHash();
+        var n = parseHash(slides);
         if (n !== null && n !== index) self.goTo(n);
       });
     }
@@ -1614,7 +1614,7 @@
 
     /* ── 시작 ── */
     layout();
-    var startAt = opts.hash ? parseHash() : null;
+    var startAt = opts.hash ? parseHash(slides) : null;
     self.goTo(startAt === null ? 0 : startAt, { instant: true });
     if (opts.debug) checkOverflow(root);
     // 발표 중 도구 (slideflow-tools.js 가 함께 실렸을 때). 덱의 data-tools="false" 나 tools:false 면 끈다.
@@ -1624,9 +1624,17 @@
     root.__slideflow = self;
   }
 
-  function parseHash() {
-    var m = /^#\/(\d+)/.exec(global.location ? global.location.hash : '');
-    return m ? parseInt(m[1], 10) - 1 : null;
+  function parseHash(slides) {
+    var hash = global.location ? global.location.hash : '';
+    var m = /^#\/(\d+)/.exec(hash);
+    if (m) return parseInt(m[1], 10) - 1;
+    var s = /^#slide-([A-Za-z0-9_-]+)/.exec(hash);
+    if (s && slides) {
+      for (var k = 0; k < slides.length; k++) {
+        if (slides[k].getAttribute('data-slide-id') === s[1]) return k;
+      }
+    }
+    return null;
   }
 
   function warn(msg, el) {

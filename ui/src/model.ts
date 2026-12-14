@@ -190,12 +190,23 @@ export interface Slide {
   name?: string;
 }
 
+export interface MemoReply {
+  id: Id;
+  text: string;
+  author?: string;
+  /** ISO 8601 */
+  createdAt?: string;
+}
+
 export interface Memo {
   id: Id;
   text: string;
   author?: string;
   /** ISO 8601 */
   createdAt?: string;
+  resolved?: boolean;
+  replies?: MemoReply[];
+  elementId?: Id;
 }
 
 export interface GradientStop {

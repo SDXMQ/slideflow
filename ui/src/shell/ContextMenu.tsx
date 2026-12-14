@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, Search, type LucideIcon } from "lucide-react";
 import { MenuItem, MenuSeparator } from "../ribbon/components.tsx";
 
 export interface ContextMenuItem {
@@ -28,6 +28,25 @@ function keepInView(el: HTMLElement | null) {
   const r = el.getBoundingClientRect();
   if (r.right > window.innerWidth - 4) el.style.left = `${Math.max(4, r.left - (r.right - window.innerWidth + 4))}px`;
   if (r.bottom > window.innerHeight - 4) el.style.top = `${Math.max(4, r.top - (r.bottom - window.innerHeight + 4))}px`;
+}
+
+/** 검색어로 재귀 평탄화 필터링 */
+function filterMenuItems(items: ContextMenuItem[], q: string, prefix = ""): ContextMenuItem[] {
+  const out: ContextMenuItem[] = [];
+  for (const it of items) {
+    if (it.separator) continue;
+    const match = it.label.toLowerCase().includes(q);
+    if (it.children?.length) {
+      const subPrefix = prefix ? `${prefix} › ${it.label}` : it.label;
+      out.push(...filterMenuItems(it.children, q, subPrefix));
+    } else if (match) {
+      out.push({
+        ...it,
+        hint: prefix ? (it.hint ? `${prefix} (${it.hint})` : prefix) : it.hint,
+      });
+    }
+  }
+  return out;
 }
 
 function Items({ items, onClose, menuRef }: { items: ContextMenuItem[]; onClose: () => void; menuRef: React.RefObject<HTMLDivElement | null> }) {
@@ -125,6 +144,10 @@ function SubMenu({
 /** 오른쪽 클릭 메뉴 */
 export function ContextMenu({ x, y, items, onClose }: ContextMenuState & { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const norm = query.trim().toLowerCase();
+  const visibleItems = useMemo(() => (norm ? filterMenuItems(items, norm) : items), [items, norm]);
+
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
@@ -139,10 +162,35 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuState & { onClo
       window.removeEventListener("keydown", key);
     };
   }, [onClose]);
-  useLayoutEffect(() => keepInView(ref.current), [x, y, items]);
+  useLayoutEffect(() => keepInView(ref.current), [x, y, visibleItems]);
   return createPortal(
     <div ref={ref} className="popover context-menu" style={{ left: x, top: y }} onContextMenu={(e) => e.preventDefault()}>
-      <Items items={items} onClose={onClose} menuRef={ref} />
+      <div className="cm-search" onPointerDown={(e) => e.stopPropagation()}>
+        <Search size={13} strokeWidth={1.8} />
+        <input
+          type="text"
+          value={query}
+          placeholder="메뉴 검색…"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") return;
+            e.stopPropagation();
+            if (e.key === "Enter" && norm) {
+              const first = visibleItems.find((it) => !it.disabled && it.onClick);
+              if (first?.onClick) {
+                e.preventDefault();
+                onClose();
+                first.onClick();
+              }
+            }
+          }}
+        />
+      </div>
+      {norm && visibleItems.length === 0 ? (
+        <div className="cm-empty">일치하는 메뉴가 없습니다</div>
+      ) : (
+        <Items items={visibleItems} onClose={onClose} menuRef={ref} />
+      )}
     </div>,
     document.body,
   );

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, EyeOff, Plus, SquareSplitVertical, Trash2 } from "lucide-react";
+import { Copy, EyeOff, Link2, Plus, SquareSplitVertical, Trash2 } from "lucide-react";
 import { addSlide, deleteSlides, duplicateSlide, moveSlide } from "../editor/actions.ts";
 import { addSection, isHiddenByCollapse, sectionRanges, useSections } from "../editor/sections.ts";
 import { editor, useEditor } from "../editor/store.ts";
@@ -9,6 +9,22 @@ import { SlideThumb } from "./SlideThumb.tsx";
 import { MemoBadge } from "../panes/memos.tsx";
 
 const THUMB_W = 168;
+
+async function copySlideLink(slideId: string) {
+  const hash = `#slide-${slideId}`;
+  try {
+    await navigator.clipboard.writeText(hash);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = hash;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+}
 
 /** 왼쪽 슬라이드 썸네일 목록: 선택, 드래그로 순서 변경, 추가/복제/삭제 */
 export function SlidePanel() {
@@ -91,6 +107,13 @@ export function SlidePanel() {
                   label: s.hidden ? "슬라이드 숨기기 해제" : "슬라이드 숨기기",
                   icon: EyeOff,
                   onClick: () => editor().apply({ type: "setSlideHidden", slideId: s.id, hidden: !s.hidden }),
+                },
+                { separator: true, label: "" },
+                {
+                  label: "이 슬라이드에 연결",
+                  icon: Link2,
+                  hint: `#slide-${s.id}`,
+                  onClick: () => void copySlideLink(s.id),
                 },
               ],
             });

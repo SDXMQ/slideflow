@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { EyeOff, Layers, Maximize2, Minimize2, PaintBucket, Paintbrush, Palette, RectangleHorizontal, Type } from "lucide-react";
+import { EyeOff, Layers, Maximize2, Minimize2, PaintBucket, Paintbrush, Palette, RectangleHorizontal, Sparkles, Type } from "lucide-react";
 import { batch } from "../../editor/actions.ts";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
 import type { Background, Command, Presentation, Theme } from "../../model.ts";
@@ -240,6 +240,17 @@ function DesignTab() {
       </RibbonGroup>
       <AmbientBackgroundGroup />
       <ThreeDGroup />
+      <RibbonGroup label="디자이너">
+        <RibbonButton
+          size="large"
+          icon={Sparkles}
+          label="디자인 제안"
+          active={pane === "designer"}
+          disabled={!doc}
+          title="현재 슬라이드에 어울리는 레이아웃과 배경을 제안합니다"
+          onClick={() => editor().toggleRightPane("designer")}
+        />
+      </RibbonGroup>
     </>
   );
 }

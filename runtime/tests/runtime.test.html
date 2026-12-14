@@ -239,6 +239,14 @@
     d3.next();
     eq(d3.state().slideId, 'k3', '키오스크: 마지막 다음 자동으로 처음(k3) 반복');
     d3.destroy();
+
+    // ── Wave 4A: #slide-<id> 해시 이동
+    var prevHash = location.hash;
+    location.hash = '#slide-t3';
+    var d4 = SlideFlow.init(d2root, { sound: false, hash: true });
+    eq(d4.state().slideId, 't3', '#slide-t3 해시로 초기 슬라이드 이동');
+    d4.destroy();
+    if (history && history.replaceState) history.replaceState(null, '', prevHash || '#');
   } catch (e) {
     results.push('FAIL 예외: ' + e.message + '\n' + e.stack);
   }

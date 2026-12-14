@@ -654,7 +654,24 @@ pub(super) fn render_memos(out: &mut String, memos: &[Memo]) {
         if let Some(t) = m.created_at.as_deref().filter(|t| !t.is_empty()) {
             let _ = write!(head, " | {t}");
         }
-        let _ = writeln!(out, "<!-- {}\n{} -->", comment_safe(&head), comment_safe(&m.text));
+        if let Some(eid) = m.element_id.as_deref().filter(|eid| !eid.is_empty()) {
+            let _ = write!(head, " | el:{eid}");
+        }
+        if m.resolved {
+            head.push_str(" | [해결됨]");
+        }
+        let mut body = m.text.clone();
+        for r in &m.replies {
+            let who = r.author.as_deref().filter(|a| !a.is_empty()).unwrap_or("익명");
+            let when = r
+                .created_at
+                .as_deref()
+                .filter(|t| !t.is_empty())
+                .map(|t| format!(" ({t})"))
+                .unwrap_or_default();
+            let _ = write!(body, "\n> {who}{when}: {}", r.text);
+        }
+        let _ = writeln!(out, "<!-- {}\n{} -->", comment_safe(&head), comment_safe(&body));
     }
 }
 

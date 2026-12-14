@@ -277,6 +277,19 @@ pub struct Slide {
     pub name: Option<String>,
 }
 
+/// 메모 답글 하나.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoReply {
+    pub id: Id,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// ISO 8601 문자열.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+}
+
 /// 슬라이드 메모 (검토용 코멘트).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -288,6 +301,15 @@ pub struct Memo {
     /// ISO 8601 문자열 (프런트가 채움).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
+    /// 해결됨 표시.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resolved: bool,
+    /// 답글 스레드.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<MemoReply>,
+    /// 연결된 요소 id (없으면 슬라이드 전체 메모).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element_id: Option<Id>,
 }
 
 fn is_true(b: &bool) -> bool {
@@ -679,7 +701,10 @@ impl Presentation {
         for s in self.slides.iter().chain(self.layouts.iter()) {
             see(&s.id);
             s.elements.iter().for_each(|e| see(&e.id));
-            s.memos.iter().for_each(|m| see(&m.id));
+            s.memos.iter().for_each(|m| {
+                see(&m.id);
+                m.replies.iter().for_each(|r| see(&r.id));
+            });
         }
         self.meta.id_counter = max;
 
