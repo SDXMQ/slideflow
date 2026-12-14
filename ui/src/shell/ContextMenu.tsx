@@ -30,7 +30,7 @@ function keepInView(el: HTMLElement | null) {
   if (r.bottom > window.innerHeight - 4) el.style.top = `${Math.max(4, r.top - (r.bottom - window.innerHeight + 4))}px`;
 }
 
-function Items({ items, onClose, menuRef }: { items: ContextMenuItem[]; onClose: () => void; menuRef: React.RefObject<HTMLDivElement | null> }) {
+function Items({ items, onClose }: { items: ContextMenuItem[]; onClose: () => void }) {
   const [open, setOpen] = useState<{ i: number; rect: DOMRect } | null>(null);
   return (
     <>
@@ -41,13 +41,9 @@ function Items({ items, onClose, menuRef }: { items: ContextMenuItem[]; onClose:
           <div
             key={i}
             className={`cm-sub${open?.i === i ? " is-open" : ""}`}
+            // 닫기는 같은 메뉴의 다른 항목에 올라갈 때만 한다 (그 항목의 pointerenter).
+            // 떠날 때 닫으면 포인터가 건너뛰듯 움직일 때(relatedTarget 없음) 하위 메뉴로 못 들어간다.
             onPointerEnter={(e) => setOpen({ i, rect: e.currentTarget.getBoundingClientRect() })}
-            onPointerLeave={(e) => {
-              // 하위 메뉴로 옮겨 가는 중이면 닫지 않는다
-              const to = e.relatedTarget as Node | null;
-              if (to && (to as HTMLElement).closest?.(".cm-sub-menu")) return;
-              setOpen((o) => (o?.i === i ? null : o));
-            }}
           >
             <button
               type="button"
@@ -60,7 +56,7 @@ function Items({ items, onClose, menuRef }: { items: ContextMenuItem[]; onClose:
               <ChevronRight className="menu-hint" size={14} />
             </button>
             {open?.i === i && !it.disabled && it.children.length > 0 && (
-              <SubMenu items={it.children} anchor={open.rect} onClose={onClose} onLeave={() => setOpen(null)} parentRef={menuRef} />
+              <SubMenu items={it.children} anchor={open.rect} onClose={onClose} />
             )}
           </div>
         ) : (
@@ -87,14 +83,10 @@ function SubMenu({
   items,
   anchor,
   onClose,
-  onLeave,
-  parentRef,
 }: {
   items: ContextMenuItem[];
   anchor: DOMRect;
   onClose: () => void;
-  onLeave: () => void;
-  parentRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -110,13 +102,8 @@ function SubMenu({
       ref={ref}
       className="popover context-menu cm-sub-menu"
       style={{ left: anchor.right - 2, top: anchor.top - 4 }}
-      onPointerLeave={(e) => {
-        const to = e.relatedTarget as Node | null;
-        if (to && parentRef.current?.contains(to)) return;
-        onLeave();
-      }}
     >
-      <Items items={items} onClose={onClose} menuRef={ref} />
+      <Items items={items} onClose={onClose} />
     </div>,
     document.body,
   );
@@ -140,9 +127,25 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuState & { onClo
     };
   }, [onClose]);
   useLayoutEffect(() => keepInView(ref.current), [x, y, items]);
+  // 포털이어도 React 이벤트는 메뉴를 연 컴포넌트(캔버스 등)로 거슬러 올라간다.
+  // 캔버스의 빈 곳 누르기 처리(선택 해제·포인터 캡처)가 메뉴 클릭을 가로채지 않게 여기서 끊는다.
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return createPortal(
-    <div ref={ref} className="popover context-menu" style={{ left: x, top: y }} onContextMenu={(e) => e.preventDefault()}>
-      <Items items={items} onClose={onClose} menuRef={ref} />
+    <div
+      ref={ref}
+      className="popover context-menu"
+      style={{ left: x, top: y }}
+      onPointerDown={stop}
+      onPointerMove={stop}
+      onPointerUp={stop}
+      onClick={stop}
+      onDoubleClick={stop}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <Items items={items} onClose={onClose} />
     </div>,
     document.body,
   );

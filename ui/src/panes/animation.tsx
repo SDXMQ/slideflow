@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Circle, Clock, Copy, LayoutGrid, List, MousePointerClick, Play, ScanEye, Trash2, Link2 } from "lucide-react";
+import { Circle, Clock, Copy, LayoutGrid, List, MousePointerClick, Play, Plus, ScanEye, Trash2, Link2, Zap } from "lucide-react";
+import { addAnimItem, AFTERS, animMenu, REPEATS, repeatIndex } from "../animation/menu.ts";
+import { ContextMenu, type ContextMenuItem, type ContextMenuState } from "../shell/ContextMenu.tsx";
 import { useAnimRec } from "../animation/record.ts";
 import { StackTable } from "../animation/StackTable.tsx";
 import { duplicateSlide } from "../editor/actions.ts";
@@ -7,17 +9,22 @@ import { autoMatchMorph } from "../effects/actions.ts";
 import {
   deleteAnim,
   elementLabel,
+  paragraphCount,
   KIND_ICON,
   presetInfo,
   reorder,
   slideSequence,
   TRIGGERS,
+  triggerChoices,
+  triggerKey,
+  triggerLabel,
+  triggerPatch,
   updateAnim,
   useAnimSel,
   type SeqItem,
 } from "../animation/sequence.ts";
 import { editor, useCurrentSlide, useEditor } from "../editor/store.ts";
-import type { AnimTrigger } from "../model.ts";
+import type { AnimSequence, AnimTrigger } from "../model.ts";
 import { RibbonNumber, RibbonSelect } from "../ribbon/components.tsx";
 import { previewAnimations } from "../slideshow/preview.ts";
 import type { PaneDef } from "./registry.ts";
@@ -40,6 +47,8 @@ function AnimationPane() {
   const cur = seq.find(isSel);
   const selection = useEditor((s) => s.selection);
   const selHasAnim = seq.some((it) => selection.includes(it.elementId));
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const openMenu = (x: number, y: number, items: ContextMenuItem[]) => items.length && setMenu({ x, y, items });
 
   const choose = (it: SeqItem) => {
     useAnimSel.getState().setSel({ elementId: it.elementId, index: it.index });
@@ -80,6 +89,18 @@ function AnimationPane() {
         >
           <Copy size={13} /> 전후 상태
         </button>
+        <button
+          type="button"
+          className="anim-play"
+          title="선택한 개체에 효과를 하나 더 붙입니다 (기존 효과는 그대로 두고 겹치기)"
+          disabled={!selection.length}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            openMenu(r.left, r.bottom, addAnimItem().children!);
+          }}
+        >
+          <Plus size={13} /> 효과 추가
+        </button>
         <span className="anim-view">
           <button type="button" className={view === "table" ? "is-on" : ""} title="요소 × 클릭 표" onClick={() => setView("table")}>
             <LayoutGrid size={14} />
@@ -89,21 +110,28 @@ function AnimationPane() {
           </button>
         </span>
       </div>
-      {view === "table" && <StackTable />}
+      {view === "table" && <StackTable onMenu={openMenu} />}
       {view === "list" && seq.length === 0 && (
         <p className="anim-empty">이 슬라이드에는 애니메이션이 없습니다. 요소를 선택하고 애니메이션 탭에서 효과를 고르세요.</p>
       )}
       {view === "list" && (
         <ol className="anim-list" onDragLeave={() => setDrop(null)}>
           {seq.map((it, i) => {
-            const info = presetInfo(it.anim.preset);
+            const info = presetInfo(it.anim.preset, it.anim);
             const Kind = KIND_ICON[info.kind];
-            const Trig = TRIGGER_ICON[it.anim.trigger];
-            const newStep = it.anim.trigger === "on-click";
+            const trig = it.step < 0;
+            const Trig = trig ? Zap : TRIGGER_ICON[it.anim.trigger];
+            const newStep = it.anim.trigger === "on-click" && !trig;
+            const header = trig && (!seq[i - 1] || triggerKey(seq[i - 1].anim) !== triggerKey(it.anim));
             return (
               <li
                 key={`${it.elementId}:${it.index}`}
-                className={`anim-row${isSel(it) ? " is-selected" : ""}${drop === i ? " drop-before" : ""}${drop === i + 1 && i === seq.length - 1 ? " drop-after" : ""}`}
+                data-trigger-head={header ? `트리거: ${triggerLabel(slide, it.anim)}` : undefined}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openMenu(e.clientX, e.clientY, animMenu(it));
+                }}
+                className={`anim-row${isSel(it) ? " is-selected" : ""}${header ? " has-trig-head" : ""}${drop === i ? " drop-before" : ""}${drop === i + 1 && i === seq.length - 1 ? " drop-after" : ""}`}
                 draggable
                 onDragStart={(e) => {
                   setDrag(i);
@@ -156,6 +184,56 @@ function AnimationPane() {
             <span>시작</span>
             <RibbonSelect value={cur.anim.trigger} width={150} options={TRIGGERS} onChange={(v) => updateAnim({ trigger: v as AnimTrigger }, cur)} />
           </label>
+          <label>
+            <span>트리거</span>
+            <RibbonSelect
+              value={triggerKey(cur.anim)}
+              width={150}
+              options={[
+                { value: "", label: "클릭 순서대로" },
+                ...triggerChoices(slide, cur.elementId).map((c) => ({ value: c.value, label: c.mark ? `${c.label}에 닿을 때` : c.label })),
+              ]}
+              onChange={(v) => updateAnim(triggerPatch(v), cur)}
+            />
+          </label>
+          <label>
+            <span>반복</span>
+            <RibbonSelect
+              value={String(repeatIndex(cur.anim))}
+              width={150}
+              options={REPEATS.map((r, i) => ({ value: String(i), label: r.label }))}
+              onChange={(v) => updateAnim(REPEATS[Number(v)].patch, cur)}
+            />
+          </label>
+          <label>
+            <span>애니메이션 후</span>
+            <RibbonSelect
+              value={cur.anim.after ?? ""}
+              width={150}
+              options={AFTERS.map((x) => ({ value: x.value ?? "", label: x.label }))}
+              onChange={(v) => updateAnim({ after: (v || undefined) as typeof cur.anim.after }, cur)}
+            />
+          </label>
+          {cur.element.content.type === "text" && (
+            <label>
+              <span>텍스트</span>
+              <RibbonSelect
+                value={cur.anim.sequence ?? "as-one"}
+                width={150}
+                options={[
+                  { value: "as-one", label: "한 번에" },
+                  ...(paragraphCount(cur.element) > 1 ? [{ value: "by-paragraph", label: "단락별로" }] : []),
+                  { value: "by-word", label: "단어 단위로" },
+                  { value: "by-letter", label: "글자 단위로" },
+                ]}
+                onChange={(v) => updateAnim({ sequence: v === "as-one" ? undefined : (v as AnimSequence) }, cur)}
+              />
+            </label>
+          )}
+          <label className="anim-check">
+            <input type="checkbox" checked={!!cur.anim.rewind} onChange={(e) => updateAnim({ rewind: e.target.checked || undefined }, cur)} />
+            <span>재생 후 되감기</span>
+          </label>
           <RibbonNumber
             label="재생 시간"
             value={cur.anim.durationMs / 1000}
@@ -187,6 +265,7 @@ function AnimationPane() {
           />
         </div>
       )}
+      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }

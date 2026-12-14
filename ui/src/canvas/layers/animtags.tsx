@@ -2,6 +2,8 @@ import { useAnimRec } from "../../animation/record.ts";
 import { KIND_LABEL, presetInfo, slideSequence, TRIGGERS, useAnimSel, type SeqItem } from "../../animation/sequence.ts";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
 import type { CanvasLayerDef, CanvasLayerProps } from "../registry.ts";
+import { animMenu } from "../../animation/menu.ts";
+import { useCanvasMenu } from "../contextMenus.tsx";
 
 const DEFAULT_WIDTH = 1920;
 const triggerLabel = (t: string) => TRIGGERS.find((x) => x.value === t)?.label ?? t;
@@ -49,21 +51,27 @@ function AnimTagsLayer({ scale }: CanvasLayerProps) {
             onPointerLeave={() => hover(null)}
           >
             {items.map((it) => {
-              const info = presetInfo(it.anim.preset);
+              const info = presetInfo(it.anim.preset, it.anim);
+              const trig = it.step < 0;
               const active = sel?.elementId === it.elementId && sel.index === it.index;
               return (
                 <button
                   key={it.index}
                   type="button"
                   className={`at-tag is-${info.kind}${active ? " is-active" : ""}`}
-                  title={`${it.step === 0 ? "자동" : `${it.step}번째 클릭`} · ${KIND_LABEL[info.kind]} ${info.label} · ${triggerLabel(it.anim.trigger)}`}
+                  title={`${trig ? "트리거" : it.step === 0 ? "자동" : `${it.step}번째 클릭`} · ${KIND_LABEL[info.kind]} ${info.label} · ${triggerLabel(it.anim.trigger)} (우클릭: 옵션)`}
                   onPointerDown={(e) => e.stopPropagation()}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    useCanvasMenu.getState().open({ x: e.clientX, y: e.clientY, items: animMenu(it) });
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     choose(it);
                   }}
                 >
-                  {it.step === 0 ? "▶" : it.step}
+                  {trig ? "⚡" : it.step === 0 ? "▶" : it.step}
                 </button>
               );
             })}

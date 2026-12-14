@@ -4,6 +4,7 @@ import { hasBackend } from "../ipc.ts";
 import type { Command, Content, Element } from "../model.ts";
 import { RibbonNumber } from "../ribbon/components.tsx";
 import { ShapeGallery } from "../ribbon/insert/shapes.tsx";
+import { canEditPoints, canMerge, MERGE_OPS, mergeSelection, usePointEdit } from "../editor/pointEdit.ts";
 import { CSS_SHAPES, angleIndexes, shapeGeom, shapeName, valueRange, type ShapeGeom } from "./catalog.ts";
 
 type ShapeContent = Extract<Content, { type: "shape" }>;
@@ -38,7 +39,9 @@ export function ShapeSection({ els }: { els: Element[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (!shapes.length) return null;
+  const editable = els.length === 1 && canEditPoints(els[0]) ? els[0] : undefined;
+  const mergeable = canMerge(els);
+  if (!shapes.length && !editable && !mergeable) return null;
   const angles = geom ? angleIndexes(geom) : new Set<number>();
   const setValue = (i: number, x: number) => {
     if (!geom || !c) return;
@@ -49,18 +52,35 @@ export function ShapeSection({ els }: { els: Element[] }) {
 
   return (
     <fieldset className="bg-kinds">
-      <legend>도형{c ? `: ${shapeName(c.shape)}` : ""}</legend>
-      <div className="bg-row">
-        <button type="button" className="fmt-btn" onClick={() => setPicking((p) => !p)} aria-expanded={picking}>
-          도형 모양 변경
-        </button>
-        <button type="button" className="fmt-btn" title="좌우 뒤집기" onClick={() => void setShapes((s) => ({ ...s, flipH: !s.flipH }))}>
-          ↔ 좌우 뒤집기
-        </button>
-        <button type="button" className="fmt-btn" title="상하 뒤집기" onClick={() => void setShapes((s) => ({ ...s, flipV: !s.flipV }))}>
-          ↕ 상하 뒤집기
-        </button>
-      </div>
+      <legend>도형{c ? `: ${shapeName(c.shape)}` : editable?.content.type === "path" ? ": 자유형" : ""}</legend>
+      {(editable || mergeable) && (
+        <div className="bg-row">
+          {editable && (
+            <button type="button" className="fmt-btn" title="꼭짓점·곡선 핸들을 직접 끌어 모양 고치기" onClick={() => void usePointEdit.getState().start(editable.id)}>
+              점 편집
+            </button>
+          )}
+          {mergeable &&
+            MERGE_OPS.map(([op, name]) => (
+              <button key={op} type="button" className="fmt-btn" title={`도형 병합: ${name} (첫 번째로 고른 도형의 서식을 따른다)`} onClick={() => void mergeSelection(op)}>
+                {name}
+              </button>
+            ))}
+        </div>
+      )}
+      {shapes.length > 0 && (
+        <div className="bg-row">
+          <button type="button" className="fmt-btn" onClick={() => setPicking((p) => !p)} aria-expanded={picking}>
+            도형 모양 변경
+          </button>
+          <button type="button" className="fmt-btn" title="좌우 뒤집기" onClick={() => void setShapes((s) => ({ ...s, flipH: !s.flipH }))}>
+            ↔ 좌우 뒤집기
+          </button>
+          <button type="button" className="fmt-btn" title="상하 뒤집기" onClick={() => void setShapes((s) => ({ ...s, flipV: !s.flipV }))}>
+            ↕ 상하 뒤집기
+          </button>
+        </div>
+      )}
       {picking && (
         <ShapeGallery
           current={c?.shape}

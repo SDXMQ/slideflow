@@ -17,6 +17,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 webp = { version = "0.3", default-features = false }
 fontcull = { version = "2.0.1", default-features = false }
 ttf2woff2 = "0.14.1"
+# 도형 병합(불리언 연산)과 도형 → 경로 변환
+kurbo = "0.12"
+i_overlay = "9.3"
 
 [dev-dependencies]
 pretty_assertions = "1"

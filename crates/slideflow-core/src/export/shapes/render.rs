@@ -4,7 +4,7 @@ use std::f32::consts::PI;
 use std::fmt::Write as _;
 
 use crate::export::html::{color, esc_attr, num};
-use crate::model::{BorderStyle, Content, Element, Fill, GradientShape, ImageFit, ShapeKind};
+use crate::model::{BorderStyle, Content, Element, Fill, GradientShape, ImageFit, PathContent, ShapeKind};
 
 use super::geom::{defaults, geom};
 use super::{Geom, Handle, Part, PartKind};
@@ -104,6 +104,29 @@ pub fn current(kind: ShapeKind, adjust: &[f32]) -> Vec<f32> {
     v
 }
 
+/// 사용자 경로 도형의 기하: 닫힌 하위 경로는 채우기, 열린 하위 경로는 선.
+pub fn path_geom(p: &PathContent, w: f32, h: f32) -> Geom {
+    let (closed, open) = p.svg_d(w, h);
+    let mut parts = vec![];
+    if !closed.is_empty() {
+        parts.push(Part {
+            d: closed,
+            kind: PartKind::Fill,
+            evenodd: p.evenodd,
+            tip: None,
+        });
+    }
+    if !open.is_empty() {
+        parts.push(Part {
+            d: open,
+            kind: PartKind::Stroke,
+            evenodd: false,
+            tip: None,
+        });
+    }
+    Geom { parts, handles: vec![] }
+}
+
 /// 도형 바깥 모양 경로 (그림을 도형 모양으로 오릴 때). 채우는 부분만 합친다.
 /// (경로, evenodd 여부). 경로 글자는 숫자·공백·명령 글자뿐이라 CSS `path('…')` 에 그대로 넣어도 된다.
 pub fn clip_path(kind: ShapeKind, w: f32, h: f32) -> (String, bool) {
@@ -119,17 +142,17 @@ pub fn clip_path(kind: ShapeKind, w: f32, h: f32) -> (String, bool) {
 
 /// 도형 SVG. el_id 는 그라디언트·패턴 id 에 쓴다. image 는 그림 채우기 (주소, 맞춤)
 pub fn render_svg(out: &mut String, el: &Element, image: Option<(&str, ImageFit)>) {
-    let Content::Shape {
-        shape: kind,
-        adjust,
-        flip_h,
-        flip_v,
-    } = &el.content
-    else {
-        return;
+    let (st, f, el_id) = (&el.style, &el.frame, el.id.as_str());
+    let (g, flip_h, flip_v) = match &el.content {
+        Content::Shape {
+            shape: kind,
+            adjust,
+            flip_h,
+            flip_v,
+        } => (geom(*kind, f.w, f.h, adjust), *flip_h, *flip_v),
+        Content::Path(p) => (path_geom(p, f.w, f.h), false, false),
+        _ => return,
     };
-    let (kind, flip_h, flip_v, st, f, el_id) = (*kind, *flip_h, *flip_v, &el.style, &el.frame, el.id.as_str());
-    let g = geom(kind, f.w, f.h, adjust);
     let s = f.w.min(f.h);
     let gid: String = el_id
         .chars()

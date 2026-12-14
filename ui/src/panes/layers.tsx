@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Box, Frame, ChartColumn, Film, Image, Layers, Music, PenLine, Shapes, Sigma, Smile, Table, Type, Workflow, ZoomIn } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Frame, ChartColumn, Film, Image, Layers, Music, PenLine, Shapes, Sigma, Smile, Spline, Table, Type, Workflow, ZoomIn } from "lucide-react";
 import { batch } from "../editor/actions.ts";
 import { editor, useCurrentSlide, useEditor } from "../editor/store.ts";
 import type { Command, Element, Id } from "../model.ts";
@@ -14,6 +14,7 @@ import type { PaneDef } from "./registry.ts";
 const KIND: Record<Element["content"]["type"], [string, typeof Type]> = {
   text: ["텍스트", Type],
   shape: ["도형", Shapes],
+  path: ["자유형", Spline],
   image: ["그림", Image],
   ink: ["잉크", PenLine],
   icon: ["아이콘", Smile],

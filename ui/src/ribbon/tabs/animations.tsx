@@ -11,7 +11,9 @@ import {
   PanelTop,
   ChevronsUp,
   Eye,
+  Layers,
   ListOrdered,
+  Zap,
   ScanEye,
   SlidersHorizontal,
   Sparkle,
@@ -19,24 +21,29 @@ import {
 } from "lucide-react";
 import {
   addAnimation,
+  ALL_PRESETS,
+  infoKey,
   KIND_ICON,
   KIND_LABEL,
   moveTarget,
   paragraphCount,
   pickPreset,
-  PRESETS,
   presetInfo,
   targetAnim,
   TRIGGERS,
   toggleAnimPainter,
+  triggerChoices,
+  triggerKey,
+  triggerPatch,
   updateAnim,
   useAnimPainter,
+  useAnimPrefs,
   useAnimSel,
   type AnimKind,
   type PresetInfo,
 } from "../../animation/sequence.ts";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
-import type { AnimPreset, AnimTrigger, Easing } from "../../model.ts";
+import type { AnimPreset, AnimSequence, AnimTrigger, Easing } from "../../model.ts";
 import { previewAnimations } from "../../slideshow/preview.ts";
 import { MenuHeader, MenuItem, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonRow, RibbonSelect, RibbonStack } from "../components.tsx";
 import { ElementMotionGroup, KeyframeGroup, TextEffectGroup } from "../../effects/groups.tsx";
@@ -65,6 +72,16 @@ const DIRS: { suffix: string; in: string; out: string; inIcon: LucideIcon; outIc
   { suffix: "left", in: "왼쪽에서", out: "왼쪽으로", inIcon: ArrowRight, outIcon: ArrowLeft },
   { suffix: "right", in: "오른쪽에서", out: "오른쪽으로", inIcon: ArrowLeft, outIcon: ArrowRight },
 ];
+
+/** 닦아내기 방향 (wipe-in-up = 아래에서) */
+const WIPE_DIRS: { suffix: string; in: string; out: string }[] = [
+  { suffix: "up", in: "아래에서", out: "위로" },
+  { suffix: "down", in: "위에서", out: "아래로" },
+  { suffix: "left", in: "오른쪽에서", out: "왼쪽으로" },
+  { suffix: "right", in: "왼쪽에서", out: "오른쪽으로" },
+];
+/** 크게/작게 배율 */
+const SIZES = [0.5, 0.75, 1.25, 1.5, 2];
 
 const EASINGS: { value: Easing; label: string }[] = [
   { value: "ease-out", label: "부드럽게 끝내기" },
@@ -95,20 +112,28 @@ function cell(it: GalleryItem) {
 }
 
 /** 애니메이션 추가 메뉴 (종류별 목록) */
-function PresetMenu({ onPick }: { onPick: (p: AnimPreset) => void }) {
+function PresetMenu({ onPick }: { onPick: (p: PresetInfo) => void }) {
   return (
     <>
-      {(["entrance", "emphasis", "exit"] as AnimKind[]).map((kind) => (
+      {(["entrance", "emphasis", "exit", "path"] as AnimKind[]).map((kind) => (
         <div key={kind}>
           <MenuHeader>{KIND_LABEL[kind]}</MenuHeader>
-          {PRESETS.filter((p) => p.kind === kind).map((p) => (
-            <MenuItem key={p.preset} icon={KIND_ICON[kind]} label={p.label} onClick={() => onPick(p.preset)} />
+          {ALL_PRESETS.filter((p) => p.kind === kind).map((p) => (
+            <MenuItem key={infoKey(p)} icon={KIND_ICON[kind]} label={p.label} onClick={() => onPick(p)} />
           ))}
         </div>
       ))}
     </>
   );
 }
+
+/** 텍스트 재생 단위 (효과 옵션 › 시퀀스·텍스트 애니메이션) */
+const SEQS: { value: AnimSequence; label: string; para?: boolean }[] = [
+  { value: "as-one", label: "하나의 개체로" },
+  { value: "by-paragraph", label: "단락별로", para: true },
+  { value: "by-word", label: "단어 단위로" },
+  { value: "by-letter", label: "글자 단위로" },
+];
 
 function AnimationsTab() {
   const slide = useCurrentSlide();
@@ -117,15 +142,18 @@ function AnimationsTab() {
   const pane = useEditor((s) => s.rightPane);
   const target = targetAnim(slide, selection, sel);
   const a = target?.anim;
-  const info = a ? presetInfo(a.preset) : null;
+  const info = a ? presetInfo(a.preset, a) : null;
+  const stack = useAnimPrefs((p) => p.stack);
   const hasSel = selection.length > 0;
   const anyAnim = !!slide?.elements.some((e) => e.animations.length);
   const selAnim = !!slide?.elements.some((e) => selection.includes(e.id) && e.animations.length);
 
-  const items: GalleryItem[] = [null, ...PRESETS];
+  const items: GalleryItem[] = [null, ...ALL_PRESETS];
   const family = info?.family;
   const targetEl = target?.element;
   const multiPara = !!targetEl && paragraphCount(targetEl) > 1;
+  const isText = targetEl?.content.type === "text";
+  const triggers = triggerChoices(slide, targetEl?.id ?? "");
   const painting = useAnimPainter((s) => !!s.anims);
   const srcHasAnim = !!slide?.elements.some((e) => e.id === selection[0] && e.animations.length);
 
@@ -147,9 +175,17 @@ function AnimationsTab() {
           items={items}
           itemWidth={62}
           itemHeight={62}
-          selected={(it) => (it ? it.preset === a?.preset : hasSel && !a)}
-          onPick={(it) => pickPreset(it ? it.preset : null)}
+          selected={(it) => (it ? !!info && infoKey(it) === infoKey(info) : hasSel && !a)}
+          onPick={(it) => pickPreset(it)}
           render={cell}
+        />
+        <RibbonButton
+          size="large"
+          icon={Layers}
+          label="효과 겹치기"
+          title="켜면 갤러리에서 고른 효과가 기존 효과를 바꾸지 않고 하나 더 붙습니다 (한 요소에 나타내기 + 강조 + 이동 경로 + 끝내기를 겹쳐 쓰기)"
+          active={stack}
+          onClick={() => useAnimPrefs.getState().setStack(!stack)}
         />
         <RibbonDropdown size="large" icon={SlidersHorizontal} label="효과 옵션" disabled={!a}>
             {(close) => (
@@ -186,28 +222,80 @@ function AnimationsTab() {
                     ))}
                   </>
                 )}
-                {multiPara && (
+                {info?.option === "size" && (
                   <>
-                    <MenuHeader>시퀀스</MenuHeader>
+                    <MenuHeader>크기</MenuHeader>
+                    {SIZES.map((v) => (
+                      <MenuItem
+                        key={v}
+                        label={`${Math.round(v * 100)}%`}
+                        checked={(a?.amount ?? 1.5) === v}
+                        onClick={() => {
+                          updateAnim({ amount: v });
+                          close();
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+                {isText && (
+                  <>
+                    <MenuHeader>텍스트 애니메이션</MenuHeader>
+                    {SEQS.filter((q) => !q.para || multiPara).map((q) => (
+                      <MenuItem
+                        key={q.value}
+                        label={q.label}
+                        checked={(a?.sequence ?? "as-one") === q.value}
+                        onClick={() => {
+                          updateAnim({ sequence: q.value === "as-one" ? undefined : q.value });
+                          close();
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+                {info?.kind === "path" && a?.path && (
+                  <>
+                    <MenuHeader>경로</MenuHeader>
                     <MenuItem
-                      label="하나의 개체로"
-                      checked={(a?.sequence ?? "as-one") === "as-one"}
+                      label="경로 방향 바꾸기"
                       onClick={() => {
-                        updateAnim({ sequence: undefined });
+                        const pts = a.path!;
+                        const [ex, ey] = pts[pts.length - 1];
+                        updateAnim({ path: pts.slice().reverse().map(([x, y]) => [x - ex, y - ey] as [number, number]) });
                         close();
                       }}
                     />
                     <MenuItem
-                      label="단락별로"
-                      checked={a?.sequence === "by-paragraph"}
+                      label="진행 방향으로 회전"
+                      checked={!!a.autoRotate}
                       onClick={() => {
-                        updateAnim({ sequence: "by-paragraph" });
+                        updateAnim({ autoRotate: a.autoRotate ? undefined : true });
                         close();
                       }}
                     />
                   </>
                 )}
-                {family && (
+                {(family === "wipe-in" || family === "wipe-out") && (
+                  <>
+                    <MenuHeader>방향</MenuHeader>
+                    {WIPE_DIRS.map((d) => {
+                      const preset = `${family}-${d.suffix}` as AnimPreset;
+                      return (
+                        <MenuItem
+                          key={d.suffix}
+                          label={family === "wipe-in" ? d.in : d.out}
+                          checked={a?.preset === preset}
+                          onClick={() => {
+                            updateAnim({ preset });
+                            close();
+                          }}
+                        />
+                      );
+                    })}
+                  </>
+                )}
+                {(family === "slide-in" || family === "slide-out") && (
                   <>
                     <MenuHeader>방향</MenuHeader>
                     {DIRS.map((d) => {
@@ -257,10 +345,52 @@ function AnimationsTab() {
           {(close) => (
             <PresetMenu
               onPick={(p) => {
-                addAnimation(p);
+                void addAnimation(p);
                 close();
               }}
             />
+          )}
+        </RibbonDropdown>
+        <RibbonDropdown size="large" icon={Zap} label="트리거" disabled={!a}>
+          {(close) => (
+            <>
+              <MenuItem
+                label="클릭 순서대로"
+                checked={!a?.triggerEl}
+                onClick={() => {
+                  updateAnim(triggerPatch(""));
+                  close();
+                }}
+              />
+              {triggers.some((c) => !c.mark) && <MenuHeader>다음 개체를 누를 때</MenuHeader>}
+              {triggers
+                .filter((c) => !c.mark)
+                .map((c) => (
+                  <MenuItem
+                    key={c.value}
+                    label={c.label.replace(/ 누를 때$/, "")}
+                    checked={!!a && triggerKey(a) === c.value}
+                    onClick={() => {
+                      updateAnim(triggerPatch(c.value));
+                      close();
+                    }}
+                  />
+                ))}
+              {triggers.some((c) => c.mark) && <MenuHeader>책갈피에 닿을 때</MenuHeader>}
+              {triggers
+                .filter((c) => c.mark)
+                .map((c) => (
+                  <MenuItem
+                    key={c.value}
+                    label={c.label}
+                    checked={!!a && triggerKey(a) === c.value}
+                    onClick={() => {
+                      updateAnim(triggerPatch(c.value));
+                      close();
+                    }}
+                  />
+                ))}
+            </>
           )}
         </RibbonDropdown>
         <RibbonButton

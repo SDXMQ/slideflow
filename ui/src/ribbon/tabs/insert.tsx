@@ -6,6 +6,8 @@ import {
   Hash,
   Image,
   Link,
+  Mic,
+  MonitorPlay,
   MousePointerClick,
   Music,
   Network,
@@ -37,6 +39,8 @@ import {
   insertMedia,
   insertPicture,
   shapeOfTool,
+  pathOfTool,
+  pathTool,
   shapeTool,
   insertSymbol,
   insertTextBox,
@@ -50,6 +54,7 @@ import { IconPicker } from "../insert/IconPicker.tsx";
 import { FooterDialog } from "../insert/FooterDialog.tsx";
 import { ZoomDropdown } from "../insert/ZoomDialog.tsx";
 import { ActionForm } from "../insert/ActionForm.tsx";
+import { startRecording, useRecorder } from "../../media/recorder.ts";
 
 
 const SYMBOLS: { label: string; chars: string }[] = [
@@ -128,6 +133,7 @@ export function LinkForm({ initial, onDone }: { initial: string; onDone: () => v
 function InsertTab() {
   const selected = useSelectedElements();
   const hasDoc = useEditor((s) => s.doc !== null);
+  const recording = useRecorder((s) => s.kind !== null);
   const tool = useEditor((s) => s.tool);
   const [footer, setFooter] = useState<null | { focus?: "date" | "number" }>(null);
 
@@ -196,6 +202,11 @@ function InsertTab() {
                 close();
                 // 고른 뒤 슬라이드에서 끌어서 그린다 (클릭하면 기본 크기)
                 editor().setTool(shapeTool(kind));
+              }}
+              currentPath={pathOfTool(tool)}
+              onPickPath={(kind) => {
+                close();
+                editor().setTool(pathTool(kind));
               }}
             />
           )}
@@ -379,6 +390,22 @@ function InsertTab() {
       <RibbonGroup label="미디어">
         <RibbonButton size="large" icon={Video} label="비디오" disabled={!hasDoc} title="이 PC의 비디오 파일 삽입" onClick={() => insertMedia("video")} />
         <RibbonButton size="large" icon={Music} label="오디오" disabled={!hasDoc} title="이 PC의 오디오 파일 삽입" onClick={() => insertMedia("audio")} />
+        <RibbonButton
+          size="large"
+          icon={MonitorPlay}
+          label="화면 녹화"
+          disabled={!hasDoc || recording}
+          title="화면·창·탭을 녹화해 슬라이드에 비디오로 넣습니다 (마이크를 쓸 수 있으면 함께 녹음)"
+          onClick={() => void startRecording("screen")}
+        />
+        <RibbonButton
+          size="large"
+          icon={Mic}
+          label="오디오 녹음"
+          disabled={!hasDoc || recording}
+          title="마이크로 녹음해 슬라이드에 오디오로 넣습니다"
+          onClick={() => void startRecording("audio")}
+        />
           <RibbonStack>
             <RibbonButton
               icon={Play}

@@ -10,6 +10,7 @@ import {
   Group,
   LayoutTemplate,
   Link,
+  ListOrdered,
   Lock,
   LockOpen,
   PaintBucket,
@@ -25,6 +26,8 @@ import {
   Trash2,
   Type,
   Ungroup,
+  Combine,
+  Spline,
 } from "lucide-react";
 import {
   addSlide,
@@ -41,10 +44,12 @@ import {
 import { applyLayout, layoutChoices } from "../editor/layouts.ts";
 import { currentRange, editTable, useTableEdit } from "../editor/objects.ts";
 import { setPictureMask, useCrop } from "../editor/picture.ts";
+import { canEditPoints, canMerge, MERGE_OPS, mergeSelection, usePointEdit } from "../editor/pointEdit.ts";
 import { editor, selectedElements } from "../editor/store.ts";
 import { anchorsIn, mergeCells, splitCell } from "../editor/tableSpans.ts";
 import type { Element, Id } from "../model.ts";
 import { reorder } from "../ribbon/tabs/home/arrange.tsx";
+import { addAnimItem } from "../animation/menu.ts";
 import type { ContextMenuItem, ContextMenuState } from "../shell/ContextMenu.tsx";
 
 /** 우클릭 메뉴에서 여는 대화 상자 */
@@ -167,6 +172,17 @@ export function objectMenu(el: Element): ContextMenuItem[] {
       },
     );
   }
+  if ((kind === "shape" || kind === "path") && canEditPoints(el)) {
+    items.push(sep, { label: "점 편집", icon: Spline, onClick: () => void usePointEdit.getState().start(el.id) });
+  }
+  if (n >= 2 && sel.every((e) => e.content.type === "shape" || e.content.type === "path")) {
+    items.push(sep, {
+      label: "도형 병합",
+      icon: Combine,
+      disabled: !canMerge(sel),
+      children: MERGE_OPS.map(([op, name]): ContextMenuItem => ({ label: name, onClick: () => void mergeSelection(op) })),
+    });
+  }
   if (kind === "table") {
     items.push(sep, { label: "표 서식", icon: SlidersHorizontal, onClick: () => editor().setActiveTab("table") });
   }
@@ -178,6 +194,10 @@ export function objectMenu(el: Element): ContextMenuItem[] {
     { label: "맨 뒤로 보내기", icon: ArrowDownToLine, onClick: () => reorder("back") },
     sep,
     { label: allLocked ? "잠금 해제" : "잠금", icon: allLocked ? LockOpen : Lock, onClick: () => void toggleLock(sel) },
+    sep,
+    addAnimItem(sel.map((e) => e.id)),
+    { label: "애니메이션 창", icon: ListOrdered, onClick: () => editor().rightPane !== "animation" && editor().toggleRightPane("animation") },
+    sep,
     { label: "개체 서식", icon: SlidersHorizontal, onClick: () => editor().rightPane !== "format" && editor().toggleRightPane("format") },
   );
   return items;

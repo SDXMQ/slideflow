@@ -47,6 +47,15 @@
  *   .sf-el:    data-ax="left|center|right|stretch" data-ay="top|middle|bottom|stretch"
  *              채우기 때의 위치 기준. 없으면 center/middle (가운데 영역 안의 절대 위치).
  *              stretch 는 --sf-ew/--sf-eh(원래 너비·높이 px)에 늘어난 만큼을 더한다.
+ *
+ * 계약 확장 (v0.0.4, data-anims 항목, 모두 생략 가능):
+ *   repeat: n                반복 횟수          until: "click"|"end"   다음 클릭까지·슬라이드 끝까지 반복
+ *   rewind: true             끝나면 처음 상태로 after: "hide"|"hide-click"|"dim" (+ dim: 색)
+ *   trig: "요소 id"           그 요소를 누를 때 따로 재생 (클릭 순서에서 빠짐)
+ *   seq: "word"|"letter"     단어·글자 단위 (stagger: 재생 시간 대비 간격, 기본 0.1)
+ *   preset "motion-path" + path: [[x,y],…] (원래 자리 기준 px), rot: true 진행 방향으로 회전
+ *   추가 프리셋: appear, wipe-in-*, split-in, wheel-in, grow-turn-in, swivel-in, bounce-in, float-in, rise-up
+ *   (와 짝인 끝내기), teeter, color-pulse, bold-flash, darken, lighten, desaturate, grow-shrink
  */
 (function (global) {
   'use strict';
@@ -100,6 +109,15 @@
         easing: 'ease-out'
       };
     },
+    // 닦아내기: 방향 쪽 가장자리부터 드러남 (wipe-in-up = 아래에서 위로)
+    wipe: function (el, dir) {
+      var from = { up: 'inset(100% 0 0 0)', down: 'inset(0 0 100% 0)', left: 'inset(0 0 0 100%)', right: 'inset(0 100% 0 0)' };
+      return {
+        keyframes: [{ clipPath: from[dir || 'up'] || from.up }, { clipPath: 'inset(0 0 0 0)' }],
+        duration: 600,
+        easing: 'ease-out'
+      };
+    },
     typewriter: function (el) {
       var n = Math.max(1, (el.textContent || '').trim().length);
       return {
@@ -113,7 +131,153 @@
     }
   };
 
+  // 방향 접미사(-left/-right/-up/-down)를 받는 등장 계열
+  var DIRECTIONAL = { slide: true, wipe: true };
+
+  // 이름 그대로 쓰는 추가 등장 효과. 같은 효과의 끝내기는 EXIT_OF 로 거꾸로 재생한다.
+  var MORE_ENTRANCES = {
+    appear: function () {
+      return { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 1, easing: 'steps(1, end)' };
+    },
+    'split-in': function () {
+      return { keyframes: [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }], duration: 600, easing: 'ease-out' };
+    },
+    'wheel-in': function () {
+      return {
+        keyframes: [{ opacity: 0, transform: 'rotate(-360deg) scale(.2)' }, { opacity: 1, transform: 'none' }],
+        duration: 900,
+        easing: 'cubic-bezier(.2,.8,.2,1)'
+      };
+    },
+    'grow-turn-in': function () {
+      return {
+        keyframes: [{ opacity: 0, transform: 'rotate(-90deg) scale(0)' }, { opacity: 1, transform: 'none' }],
+        duration: 700,
+        easing: 'cubic-bezier(.2,.8,.2,1)'
+      };
+    },
+    'swivel-in': function () {
+      return {
+        keyframes: [
+          { opacity: 0, transform: 'perspective(1200px) rotateY(90deg)' },
+          { opacity: 1, transform: 'perspective(1200px) rotateY(-25deg)', offset: 0.5 },
+          { transform: 'perspective(1200px) rotateY(12deg)', offset: 0.75 },
+          { opacity: 1, transform: 'perspective(1200px) rotateY(0deg)' }
+        ],
+        duration: 1000,
+        easing: 'ease-out'
+      };
+    },
+    'bounce-in': function (el) {
+      var d = num(el.getAttribute('data-anim-distance'), 160);
+      return {
+        keyframes: [
+          { opacity: 0, transform: 'translateY(' + -d + 'px)' },
+          { opacity: 1, transform: 'translateY(0)', offset: 0.45 },
+          { transform: 'translateY(' + -d * 0.3 + 'px)', offset: 0.65 },
+          { transform: 'translateY(0)', offset: 0.8 },
+          { transform: 'translateY(' + -d * 0.08 + 'px)', offset: 0.9 },
+          { opacity: 1, transform: 'none' }
+        ],
+        duration: 1000,
+        easing: 'ease-out'
+      };
+    },
+    'float-in': function () {
+      return { keyframes: [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], duration: 800, easing: 'ease-out' };
+    },
+    'rise-up': function () {
+      return {
+        keyframes: [
+          { opacity: 0, transform: 'translateY(90px)' },
+          { opacity: 1, transform: 'translateY(-10px)', offset: 0.75 },
+          { opacity: 1, transform: 'none' }
+        ],
+        duration: 900,
+        easing: 'ease-out'
+      };
+    }
+  };
+  var EXIT_OF = {
+    disappear: 'appear', 'split-out': 'split-in', 'wheel-out': 'wheel-in', 'shrink-turn-out': 'grow-turn-in',
+    'swivel-out': 'swivel-in', 'bounce-out': 'bounce-in', 'float-out': 'float-in', 'sink-down': 'rise-up'
+  };
+
+  /** 필터 강조 (어둡게·밝게·흑백): 끝 상태 유지 */
+  function filterHold(f) {
+    return function (el) {
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () {
+          var cur = getComputedStyle(el).filter;
+          var base = cur && cur !== 'none' ? cur + ' ' : '';
+          return [{ el: el, keyframes: [{ filter: base || 'none' }, { filter: base + f }] }];
+        }
+      };
+    };
+  }
+
   var EMPHASES = {
+    teeter: function () {
+      return {
+        keyframes: [
+          { transform: 'none' },
+          { transform: 'rotate(-6deg)', offset: 0.2 },
+          { transform: 'rotate(6deg)', offset: 0.4 },
+          { transform: 'rotate(-4deg)', offset: 0.6 },
+          { transform: 'rotate(3deg)', offset: 0.8 },
+          { transform: 'none' }
+        ],
+        duration: 1000,
+        easing: 'ease-in-out'
+      };
+    },
+    'color-pulse': function (el, en) {
+      var c = safeColor(en && en.color) || DEFAULT_EMPHASIS_COLOR;
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        parts: function () {
+          return fillColorParts(el, c).map(function (pt) {
+            return { el: pt.el, keyframes: [pt.keyframes[0], pt.keyframes[1], pt.keyframes[0]] };
+          });
+        }
+      };
+    },
+    'bold-flash': function (el) {
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'linear',
+        parts: function () {
+          return textBlocks(el).map(function (b) {
+            var w = getComputedStyle(b).fontWeight;
+            return { el: b, keyframes: [{ fontWeight: w }, { fontWeight: '800', offset: 0.15 }, { fontWeight: '800', offset: 0.85 }, { fontWeight: w }] };
+          });
+        }
+      };
+    },
+    darken: filterHold('brightness(.55)'),
+    lighten: filterHold('brightness(1.45)'),
+    desaturate: filterHold('grayscale(1)'),
+    'grow-shrink': function (el, en) {
+      var k = Math.max(0.05, Math.min(4, num(en && en.amount, 1.5)));
+      return {
+        keyframes: [],
+        duration: 800,
+        easing: 'ease-in-out',
+        hold: true,
+        parts: function () {
+          var t = getComputedStyle(el).transform;
+          var b = t && t !== 'none' ? t + ' ' : '';
+          return [{ el: el, keyframes: [{ transform: b || 'none' }, { transform: b + 'scale(' + k + ')' }] }];
+        }
+      };
+    },
     pulse: function () {
       return {
         keyframes: [{ transform: 'none' }, { transform: 'scale(1.08)' }, { transform: 'none' }],
@@ -233,11 +397,11 @@
     return /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]+\)|[a-z]+)$/i.test(c) ? c : null;
   }
 
-  /** 텍스트 상자의 단락 블록 (p, li). 텍스트가 아니면 요소 자신 */
+  /** 텍스트 상자의 단락 블록 (p, h1~h3, li). 텍스트가 아니면 요소 자신 */
   function textBlocks(el) {
     var body = el.classList && el.classList.contains('sf-el') ? el.querySelector('.sf-text-body') : null;
     if (!body) return [el];
-    var list = toArray(body.querySelectorAll('p, li'));
+    var list = toArray(body.querySelectorAll('p, h1, h2, h3, li'));
     return list.length ? list : [body];
   }
 
@@ -292,8 +456,19 @@
   function resolvePreset(name, el, en) {
     name = name || '';
     if (ENTRANCES[name]) return assign(ENTRANCES[name](el), { kind: 'entrance' });
+    if (MORE_ENTRANCES[name]) return assign(MORE_ENTRANCES[name](el), { kind: 'entrance' });
+    if (EXIT_OF[name]) {
+      var ex = MORE_ENTRANCES[EXIT_OF[name]](el);
+      ex.keyframes = ex.keyframes.slice().reverse().map(function (k, i, arr) {
+        var c = assign({}, k);
+        if (typeof k.offset === 'number') c.offset = 1 - k.offset;
+        return c;
+      });
+      ex.easing = ex.easing === 'ease-out' ? 'ease-in' : ex.easing === 'steps(1, end)' ? 'steps(1, start)' : ex.easing;
+      return assign(ex, { kind: 'exit' });
+    }
     var m = /^([a-z]+)-(in|out)(?:-(left|right|up|down))?$/.exec(name);
-    if (m && ENTRANCES[m[1]] && (m[1] === 'slide') === !!m[3]) {
+    if (m && ENTRANCES[m[1]] && !!DIRECTIONAL[m[1]] === !!m[3]) {
       var def = ENTRANCES[m[1]](el, m[3]);
       if (m[2] === 'out') {
         def.keyframes = def.keyframes.slice().reverse();
@@ -348,8 +523,28 @@
           if (!a || typeof a !== 'object') return;
           var base = {
             el: el, host: el, i: i, j: j, k: 0, order: num(a.order, Infinity), name: a.preset, trigger: a.trigger,
-            delay: a.delay, duration: a.duration, easing: a.easing, to: a.to, color: a.color, amount: a.amount
+            delay: a.delay, duration: a.duration, easing: a.easing, to: a.to, color: a.color, amount: a.amount,
+            repeat: a.repeat, until: a.until, rewind: !!a.rewind, after: a.after, dim: a.dim,
+            // 미디어 책갈피 트리거는 '요소id@책갈피id' 를 키로 쓴다 (누를 때 트리거와 따로)
+            trig: typeof a.trig === 'string' ? a.trig + (typeof a.mark === 'string' && a.mark ? '@' + a.mark : '') : null,
+            path: a.path, rot: !!a.rot
           };
+          // 단어·글자 단위: 한 번의 재생 안에서 조각이 stagger 간격으로 차례로 (첫 조각만 원래 트리거)
+          var bits = a.seq === 'word' || a.seq === 'letter' ? splitText(el, a.seq) : [];
+          if (bits.length) {
+            var gap = num(a.duration, 500) * Math.max(0, Math.min(1, num(a.stagger, 0.1)));
+            bits.forEach(function (b, k) {
+              var en = assign({}, base);
+              en.el = b;
+              en.k = k;
+              if (k > 0) {
+                en.trigger = 'with-previous';
+                en.delay = gap;
+              }
+              entries.push(en);
+            });
+            return;
+          }
           var paras = a.seq === 'paragraph' ? paragraphs(el) : [];
           if (!paras.length) return entries.push(base);
           // 단락별로: 첫 단락은 원래 트리거, 다음 단락은 클릭이면 클릭마다, 아니면 앞 단락 다음에
@@ -381,11 +576,40 @@
     });
   }
 
-  /** 단락별 애니메이션 대상: 텍스트 상자의 p·li 중 글자가 있는 것 (안쪽 목록 글자는 빼고 센다) */
+  /**
+   * 단어·글자 단위 애니메이션: 텍스트 상자 글자를 inline-block 조각(span.sf-split)으로 한 번 감싼다.
+   * 이미 감쌌으면 그 조각을 그대로 쓴다. 공백은 감싸지 않는다.
+   */
+  function splitText(el, unit) {
+    var body = el.querySelector('.sf-text-body');
+    if (!body) return [];
+    if (!body.hasAttribute('data-sf-split')) {
+      body.setAttribute('data-sf-split', unit);
+      var walker = global.document.createTreeWalker(body, 4, null);
+      var texts = [];
+      while (walker.nextNode()) texts.push(walker.currentNode);
+      texts.forEach(function (t) {
+        var parts = unit === 'letter' ? Array.from(t.nodeValue) : t.nodeValue.split(/(\s+)/);
+        var frag = global.document.createDocumentFragment();
+        parts.forEach(function (part) {
+          if (!part) return;
+          if (/^\s+$/.test(part)) return frag.appendChild(global.document.createTextNode(part));
+          var sp = global.document.createElement('span');
+          sp.className = 'sf-split';
+          sp.textContent = part;
+          frag.appendChild(sp);
+        });
+        t.parentNode.replaceChild(frag, t);
+      });
+    }
+    return toArray(body.querySelectorAll('.sf-split'));
+  }
+
+  /** 단락별 애니메이션 대상: 텍스트 상자의 p·h1~h3·li 중 글자가 있는 것 (안쪽 목록 글자는 빼고 센다) */
   function paragraphs(el) {
     var body = el.querySelector('.sf-text-body');
     if (!body) return [];
-    return toArray(body.querySelectorAll('p, li')).filter(function (n) {
+    return toArray(body.querySelectorAll('p, h1, h2, h3, li')).filter(function (n) {
       return ownText(n).trim() !== '';
     });
   }
@@ -398,47 +622,110 @@
     return t;
   }
 
+  /**
+   * 슬라이드의 클릭 단계 목록. steps.triggers = { 요소 id: 단계 } 는 그 요소를 누를 때 따로 재생되는
+   * 트리거 애니메이션이다 (클릭 순서에 들어가지 않음).
+   */
   function buildSteps(slide) {
     var steps = [];
+    var triggers = {};
     var cur = null;
     var prevStart = 0;
     var prevEnd = 0;
+    var tcur = {}; // 트리거별 { step, prevStart, prevEnd }
 
-    var moved = []; // move-to: 요소별 마지막 도착 상태 [{ el, st }]
+    var moved = []; // move-to·이동 경로: 요소별 마지막 도착 상태 [{ el, st }]
 
     animEntries(slide).forEach(function (en) {
       var el = en.el;
       var name = en.name;
       if (!name || name === 'none') return;
-      var def = name === 'move-to' ? moveDef(el, en.to, moved) : resolvePreset(name, el, en);
+      var def = name === 'move-to' ? moveDef(el, en.to, moved) : name === 'motion-path' ? pathDef(el, en, moved) : resolvePreset(name, el, en);
       if (!def) {
         warn('알 수 없는 애니메이션 프리셋: ' + name, el);
         return;
       }
       var trigger = en.trigger || 'on-click';
+      var duration = num(en.duration, def.duration);
+      var delay = num(en.delay, 0);
+      var iterations = num((en.host || el).getAttribute('data-anim-iterations'), 1);
+      if (en.until === 'click' || en.until === 'end') iterations = Infinity;
+      else if (num(en.repeat, 0) > 1) iterations = Math.min(1000, num(en.repeat, 1));
+      var item = {
+        el: el,
+        def: def,
+        duration: duration,
+        iterations: iterations,
+        easing: en.easing || def.easing,
+        until: iterations === Infinity ? (en.until === 'click' ? 'click' : 'end') : null,
+        rewind: en.rewind,
+        after: en.after,
+        dim: en.dim
+      };
+      var len = duration * (iterations === Infinity ? 1 : iterations);
+      if (en.trig) {
+        // 트리거 순서 안에서는 클릭할 때도 앞 효과 다음에 이어 붙인다
+        var t = tcur[en.trig] || (tcur[en.trig] = { step: { items: [], auto: false }, s: 0, e: 0 });
+        if (!t.step.items.length) triggers[en.trig] = t.step;
+        var tb = trigger === 'with-previous' ? t.s : t.e;
+        item.start = tb + delay;
+        t.step.items.push(item);
+        t.s = item.start;
+        t.e = item.start + len;
+        return;
+      }
       if (trigger === 'on-click' || !cur) {
         cur = { items: [], auto: trigger !== 'on-click' };
         steps.push(cur);
         prevStart = 0;
         prevEnd = 0;
       }
-      var duration = num(en.duration, def.duration);
-      var delay = num(en.delay, 0);
-      var iterations = num((en.host || el).getAttribute('data-anim-iterations'), 1);
       var base = trigger === 'after-previous' ? prevEnd : trigger === 'with-previous' ? prevStart : 0;
-      var start = base + delay;
-      cur.items.push({
-        el: el,
-        def: def,
-        start: start,
-        duration: duration,
-        iterations: iterations,
-        easing: en.easing || def.easing
-      });
-      prevStart = start;
-      prevEnd = start + duration * (iterations === Infinity ? 1 : iterations);
+      item.start = base + delay;
+      cur.items.push(item);
+      prevStart = item.start;
+      prevEnd = item.start + len;
     });
+    steps.triggers = triggers;
     return steps;
+  }
+
+  /* 이동 경로: path 점 [[x, y], …] (원래 자리 기준 px) 를 따라 간다. 앞 움직임이 끝난 곳에서 시작하고 끝 위치를 유지한다. */
+  function pathDef(el, en, moved) {
+    var pts = Array.isArray(en.path) ? en.path.filter(function (p) {
+      return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]);
+    }) : [];
+    if (pts.length < 2) return null;
+    var rec = null;
+    for (var i = 0; i < moved.length; i++) if (moved[i].el === el) rec = moved[i];
+    var from = rec ? rec.st : { x: 0, y: 0, sx: 1, sy: 1, r: 0, o: 1 };
+    var rot0 = baseRotation(el);
+    var x0 = from.x - pts[0][0];
+    var y0 = from.y - pts[0][1];
+    var total = 0;
+    var seg = [0];
+    for (var k = 1; k < pts.length; k++) {
+      total += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+      seg.push(total);
+    }
+    var kf = pts.map(function (p, j) {
+      var ang = 0;
+      if (en.rot) {
+        var a = pts[Math.max(0, j - 1)];
+        var b = pts[Math.min(pts.length - 1, j === 0 ? 1 : j)];
+        ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+      }
+      return {
+        offset: total ? seg[j] / total : j / (pts.length - 1),
+        transform: 'translate(' + (x0 + p[0]) + 'px,' + (y0 + p[1]) + 'px) rotate(' + (rot0 + from.r + ang) + 'deg) scale(' + from.sx + ',' + from.sy + ')',
+        opacity: from.o
+      };
+    });
+    var last = pts[pts.length - 1];
+    var st = { x: x0 + last[0], y: y0 + last[1], sx: from.sx, sy: from.sy, r: from.r, o: from.o };
+    if (rec) rec.st = st;
+    else moved.push({ el: el, st: st });
+    return { kind: 'move', keyframes: kf, duration: 2000, easing: 'ease-in-out' };
   }
 
   /* 요소 자체 회전(도). 단일 HTML 은 style 속성에, zip 내보내기는 css/style.css 에 있다. */
@@ -846,6 +1133,8 @@
     var index = -1;
     var stepsDone = 0;
     var running = [];       // 현재 단계의 Animation 객체
+    var loops = [];         // 끝없이 반복하는 효과 { anim, until: 'click'|'end' } (클릭 넘김을 막지 않게 running 과 따로 둔다)
+    var hideNext = [];      // '다음 클릭 시 숨기기' 요소
     var transitionAnims = [];
     var autoTimer = 0;
     // 전환이 끝나면 재생할 자동 단계. 그 전에 넘기면 즉시 끝 상태로 보낸다.
@@ -949,9 +1238,17 @@
     }
 
     /* ── 요소 상태 ── */
+    /** 슬라이드 i 의 클릭 단계 + 트리거 단계 (대기 상태·초기화 대상) */
+    function allSteps(i) {
+      var t = steps[i].triggers || {};
+      return steps[i].concat(Object.keys(t).map(function (k) { return t[k]; }));
+    }
+
     function resetSlide(i) {
       var seen = [];
-      steps[i].forEach(function (step) {
+      loops = [];
+      hideNext = [];
+      allSteps(i).forEach(function (step) {
         step.items.forEach(function (it) {
           // 요소의 첫 애니메이션이 대기 상태를 정한다 (등장이면 숨겨 둠)
           if (seen.indexOf(it.el) >= 0) return;
@@ -975,8 +1272,21 @@
 
     /** 애니메이션을 끝 상태로 즉시 보내고, 퇴장이면 sf-gone 도 동기적으로 붙인다. */
     function finishNow(a) {
-      if (a.playState === 'running' || a.playState === 'paused' || a.playState === 'idle') a.finish();
-      if (a.sfExitEl) a.sfExitEl.classList.add('sf-gone');
+      if (a.playState === 'running' || a.playState === 'paused' || a.playState === 'idle') {
+        // 끝없는 반복은 finish() 가 예외를 던지므로 한 번으로 줄여 끝낸다
+        if (a.effect && a.effect.getTiming().iterations === Infinity) a.effect.updateTiming({ iterations: 1 });
+        a.finish();
+      }
+      if (a.sfDone) a.sfDone();
+    }
+
+    /** 반복 효과 멈추기 (until 이 맞는 것만) */
+    function stopLoops(until) {
+      loops = loops.filter(function (l) {
+        if (until && l.until !== until) return true;
+        finishNow(l.anim);
+        return false;
+      });
     }
 
     function stopRunning() {
@@ -1002,8 +1312,14 @@
       }, Math.max(0, wait) + num(after, 0));
     }
 
-    function playStep(step, instant) {
+    function playStep(step, instant, trigger) {
       var motion = !instant && !reducedMotion();
+      if (!trigger) {
+        // 새 클릭 단계: '다음 클릭할 때까지' 반복을 멈추고, '다음 클릭 시 숨기기' 요소를 숨긴다
+        stopLoops('click');
+        hideNext.forEach(function (el) { el.classList.add('sf-gone'); });
+        hideNext = [];
+      }
       step.items.forEach(function (it) {
         var el = it.el;
         el.classList.remove('sf-pending', 'sf-gone');
@@ -1015,25 +1331,43 @@
           // 등장/퇴장은 끝 상태 유지, 강조는 원래 상태로 돌아감 (색·투명·밑줄은 끝 상태 유지)
           fill: it.def.kind === 'emphasis' ? (it.def.hold ? 'forwards' : 'none') : 'both'
         };
-        var anim = el.animate(it.def.keyframes, timing);
-        anim.sfRuntime = true;
+        var group = [el.animate(it.def.keyframes, timing)];
         if (it.def.parts) {
           it.def.parts().forEach(function (pt) {
-            var pa = pt.el.animate(pt.keyframes, timing);
-            pa.sfRuntime = true;
-            if (!motion) finishNow(pa);
-            else running.push(pa);
+            group.push(pt.el.animate(pt.keyframes, timing));
           });
         }
-        if (it.def.kind === 'exit') {
-          anim.sfExitEl = el;
-          // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 무시
-          anim.addEventListener('finish', function () {
-            if (el.getAnimations().indexOf(anim) >= 0) el.classList.add('sf-gone');
-          });
+        var anim = group[0];
+        group.forEach(function (a) { a.sfRuntime = true; });
+        // 끝났을 때 처리 (되감기·퇴장·애니메이션 후). 즉시 끝낼 때는 finishNow 가 동기로 부른다.
+        var settled = false;
+        anim.sfDone = function () {
+          if (settled) return;
+          settled = true;
+          if (el.getAnimations().indexOf(anim) < 0) return; // 그 사이 초기화로 취소됨
+          if (it.rewind) {
+            group.forEach(function (a) { a.cancel(); });
+            if (it.def.kind === 'entrance') el.classList.add('sf-pending');
+            return;
+          }
+          if (it.def.kind === 'exit' || it.after === 'hide') el.classList.add('sf-gone');
+          else if (it.after === 'hide-click') hideNext.push(el);
+          else if (it.after === 'dim') {
+            fontColorParts(el, safeColor(it.dim) || '#9e9e9e').forEach(function (pt) {
+              var d = pt.el.animate(pt.keyframes, { duration: 0, fill: 'forwards' });
+              d.sfRuntime = true;
+            });
+          }
+        };
+        // finish 이벤트는 비동기다: 그 사이 reset으로 취소됐으면 sfDone 이 무시한다
+        anim.addEventListener('finish', function () { anim.sfDone(); });
+        if (!motion) {
+          group.forEach(finishNow);
+        } else if (it.iterations === Infinity) {
+          group.forEach(function (a) { loops.push({ anim: a, until: it.until }); });
+        } else {
+          group.forEach(function (a) { running.push(a); });
         }
-        if (!motion) finishNow(anim);
-        else running.push(anim);
       });
     }
 
@@ -1351,6 +1685,32 @@
       });
     }
 
+    // 트리거: 요소를 누르면 그 요소에 걸린 애니메이션 순서를 따로 재생 (클릭 넘김보다 먼저, 캡처 단계)
+    listen(root, 'click', function (e) {
+      if (e.button !== 0 || index < 0 || !steps[index]) return;
+      var t = steps[index].triggers || {};
+      var hit = e.target && e.target.closest ? e.target.closest('[data-el-id]') : null;
+      var id = hit && slides[index].contains(hit) ? hit.getAttribute('data-el-id') : null;
+      if (!id || !t[id]) return;
+      e.stopPropagation();
+      e.preventDefault();
+      playStep(t[id], false, true);
+    }, true);
+    // 미디어 책갈피 트리거: 재생이 책갈피에 닿으면(sf:mediabookmark) 그 순서를 재생
+    listen(root, 'sf:mediabookmark', function (e) {
+      if (index < 0 || !steps[index] || !e.detail) return;
+      var t = steps[index].triggers || {};
+      var step = t[e.detail.id + '@' + e.detail.mark];
+      if (step && slides[index].contains(e.target)) playStep(step, false, true);
+    });
+    steps.forEach(function (list, i) {
+      Object.keys(list.triggers || {}).forEach(function (id) {
+        if (id.indexOf('@') >= 0) return;
+        var el = slides[i].querySelector('[data-el-id="' + id.replace(/[^\w-]/g, '') + '"]');
+        if (el) el.classList.add('sf-trigger');
+      });
+    });
+
     if (opts.clickToAdvance) {
       listen(root, 'click', function (e) {
         if (e.button !== 0) return;
@@ -1521,6 +1881,8 @@
     playSound: playSound,
     /** 넘치는 텍스트(data-autofit="shrink")를 상자에 맞게 줄인다 */
     fitText: fitText,
+    /** 미디어 트리밍·페이드·책갈피를 붙인다 (자동: 문서 로드·슬라이드 진입) */
+    mediaTimeline: mediaTimeline,
     presets: { entrances: ENTRANCES, emphases: EMPHASES }
   };
   global.SlideFlow = api;
@@ -1528,17 +1890,104 @@
   /* ── 삽입 탭: 미디어 재생 / 자동 날짜 ───────────────────────────
    * 슬라이드가 바뀌면 다른 슬라이드의 비디오·오디오를 멈추고,
    * 현재 슬라이드의 data-sf-autoplay 미디어를 처음부터 재생한다. */
+  /**
+   * 미디어 타임라인 (data-sf-trim="시작,끝" · data-sf-fade="인,아웃" · data-sf-volume · data-sf-marks="id:초 …", 단위 초).
+   * 트리밍 구간 밖으로 못 가게 하고, 끝에 닿으면 멈추거나(반복이면 처음으로) 페이드로 소리를 키우고 줄인다.
+   * 재생이 책갈피를 지나면 요소에서 sf:mediabookmark { id: 요소 id, mark } 를 올린다.
+   */
+  function mediaTimeline(m) {
+    if (m.sfTimeline) return m.sfTimeline;
+    var pair = function (name) {
+      var v = (m.getAttribute(name) || '').split(',');
+      return [parseFloat(v[0]) || 0, parseFloat(v[1]) || 0];
+    };
+    var trim = pair('data-sf-trim');
+    var fade = pair('data-sf-fade');
+    var vol = m.hasAttribute('data-sf-volume') ? Math.max(0, Math.min(1, num(m.getAttribute('data-sf-volume'), 1))) : 1;
+    var marks = (m.getAttribute('data-sf-marks') || '').split(/\s+/).map(function (s) {
+      var k = s.lastIndexOf(':');
+      return k > 0 ? { id: s.slice(0, k), t: parseFloat(s.slice(k + 1)) } : null;
+    }).filter(function (b) { return b && isFinite(b.t); });
+    var tl = { start: trim[0], end: trim[1] };
+    var host = m.closest ? m.closest('[data-el-id]') : null;
+    var last = null;
+    var raf = 0;
+    var endAt = function () {
+      var d = isFinite(m.duration) ? m.duration : Infinity;
+      return tl.end > tl.start ? Math.min(tl.end, d) : d;
+    };
+    var apply = function () {
+      var t = m.currentTime;
+      var end = endAt();
+      if (t < tl.start - 0.05) {
+        try { m.currentTime = tl.start; } catch (err) { /* 메타데이터 전 */ }
+        t = tl.start;
+      }
+      if (t >= end - 0.01 && isFinite(end)) {
+        if (m.loop) {
+          m.currentTime = tl.start;
+          t = tl.start;
+          last = null;
+        } else if (!m.paused) {
+          m.pause();
+          m.currentTime = end;
+        }
+      }
+      var g = 1;
+      if (fade[0] > 0) g = Math.min(g, (t - tl.start) / fade[0]);
+      if (fade[1] > 0 && isFinite(end)) g = Math.min(g, (end - t) / fade[1]);
+      m.volume = Math.max(0, Math.min(1, g)) * vol;
+      if (!m.paused && last !== null && host) {
+        marks.forEach(function (b) {
+          if (b.t > last && b.t <= t) {
+            m.dispatchEvent(new CustomEvent('sf:mediabookmark', { bubbles: true, detail: { id: host.getAttribute('data-el-id'), mark: b.id, time: b.t } }));
+          }
+        });
+      }
+      last = m.paused ? null : t;
+    };
+    var tick = function () {
+      raf = 0;
+      apply();
+      if (!m.paused) raf = global.requestAnimationFrame(tick);
+    };
+    m.addEventListener('loadedmetadata', apply);
+    m.addEventListener('seeked', function () { last = null; apply(); });
+    m.addEventListener('play', function () {
+      if (m.currentTime >= endAt() - 0.05 || m.currentTime < tl.start) m.currentTime = tl.start;
+      last = null;
+      if (!raf) raf = global.requestAnimationFrame(tick);
+    });
+    m.addEventListener('pause', apply);
+    m.addEventListener('ended', function () {
+      if (m.loop) return;
+      last = null;
+    });
+    m.volume = fade[0] > 0 ? 0 : vol;
+    tl.restart = function () {
+      last = null;
+      try { m.currentTime = tl.start; } catch (err) { /* 메타데이터 전 */ }
+    };
+    m.sfTimeline = tl;
+    return tl;
+  }
+  function initMediaTimelines(root) {
+    toArray((root || global.document).querySelectorAll('video[data-sf-trim], audio[data-sf-trim], video[data-sf-fade], audio[data-sf-fade], video[data-sf-volume], audio[data-sf-volume], video[data-sf-marks], audio[data-sf-marks]')).forEach(mediaTimeline);
+  }
+
   function syncMedia(e) {
     var root = e.target;
     if (!root || !root.querySelectorAll || !e.detail) return;
     // detail.index 는 숨긴 슬라이드를 뺀 번호라 전체 목록과 다르다. 현재 표시(sf-current)로 찾는다.
     toArray(root.querySelectorAll('.sf-slide')).forEach(function (slide) {
       var current = slide.classList.contains('sf-current');
+      if (current) initMediaTimelines(slide);
       toArray(slide.querySelectorAll('video, audio')).forEach(function (m) {
         if (!current) {
           if (!m.paused) m.pause();
         } else if (m.hasAttribute('data-sf-autoplay') && m.paused) {
-          try { m.currentTime = 0; } catch (err) { /* 메타데이터 전 */ }
+          var tl = mediaTimeline(m);
+          tl.restart();
           var p = m.play();
           if (p && p.catch) p.catch(function () { /* 자동 재생 차단 */ });
         }
@@ -1553,8 +2002,12 @@
   }
   if (global.document) {
     global.document.addEventListener('sf:slidechange', syncMedia);
-    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', fillAutoDates);
-    else fillAutoDates();
+    var onReady = function () {
+      fillAutoDates();
+      initMediaTimelines();
+    };
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', onReady);
+    else onReady();
   }
 
   // data-manual 이 없는 .sf-deck 은 자동 초기화 (에디터 미리보기는 manual로 두고 직접 init)

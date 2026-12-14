@@ -215,6 +215,13 @@ pub enum Command {
     SetStylesheet {
         stylesheet: String,
     },
+    /// 문서 메타데이터 (제목·문서 언어 코드) 변경. `lang` 에 빈 문자열을 주면 언어 설정을 지운다.
+    SetDocMeta {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lang: Option<String>,
+    },
     /// 프론트엔드 모드: 사용자 스크립트(JS) 교체. 내보낸 웹의 js/app.js 가 된다.
     SetScript {
         script: String,
@@ -507,6 +514,9 @@ impl Command {
                 SetEffects { element_id, effects: old }
             }
             SetAnimations { element_id, animations } => {
+                if animations.len() > 200 || animations.iter().any(|a| !a.is_valid()) {
+                    return Err(Error::Invalid("애니메이션 값이 올바르지 않습니다".into()));
+                }
                 let el = element_mut(doc, &element_id)?;
                 let old = std::mem::replace(&mut el.animations, animations);
                 SetAnimations {
@@ -635,7 +645,11 @@ impl Command {
                     crate::tokens::sanitize_layout(doc, &mut fc.layout.tokens);
                 }
                 let el = element_mut(doc, &element_id)?;
-                if std::mem::discriminant(&el.content) != std::mem::discriminant(&content) {
+                // 도형 ↔ 경로 도형은 서로 바꿀 수 있다 (점 편집·원래 도형으로)
+                let shape_like = |c: &Content| matches!(c, Content::Shape { .. } | Content::Path(_));
+                if std::mem::discriminant(&el.content) != std::mem::discriminant(&content)
+                    && !(shape_like(&el.content) && shape_like(&content))
+                {
                     return Err(Error::Invalid(format!("요소 종류를 바꿀 수 없음: {element_id}")));
                 }
                 let old = std::mem::replace(&mut el.content, content);
@@ -794,6 +808,31 @@ impl Command {
                 let old = std::mem::replace(&mut doc.stylesheet, stylesheet);
                 SetStylesheet { stylesheet: old }
             }
+            SetDocMeta { title, lang } => {
+                if let Some(ref t) = title
+                    && t.chars().count() > 500
+                {
+                    return Err(Error::Invalid("문서 제목이 너무 깁니다".into()));
+                }
+                if let Some(ref l) = lang {
+                    let trimmed = l.trim();
+                    if !trimmed.is_empty() && !crate::model::is_valid_lang(trimmed) {
+                        return Err(Error::Invalid("언어 코드가 올바르지 않음 (예: ko, en, en-US)".into()));
+                    }
+                }
+                let prev_title = title.map(|t| std::mem::replace(&mut doc.meta.title, t));
+                let prev_lang = lang.map(|l| {
+                    let next = {
+                        let s = l.trim();
+                        if s.is_empty() { None } else { Some(s.to_string()) }
+                    };
+                    std::mem::replace(&mut doc.meta.lang, next).unwrap_or_default()
+                });
+                SetDocMeta {
+                    title: prev_title,
+                    lang: prev_lang,
+                }
+            }
             SetScript { script } => {
                 if script.len() > crate::model::SCRIPT_MAX {
                     return Err(Error::Invalid("스크립트가 너무 깁니다".into()));
@@ -899,6 +938,8 @@ pub(crate) fn validate_content(content: &Content) -> Result<()> {
         Content::Model3d(m) => m.validate().map_err(Error::Invalid),
         Content::Frame(f) => f.validate().map_err(Error::Invalid),
         Content::Zoom(z) => z.validate().map_err(Error::Invalid),
+        Content::Path(p) => p.validate().map_err(Error::Invalid),
+        Content::Video { media, .. } | Content::Audio { media, .. } => media.validate().map_err(Error::Invalid),
         _ => Ok(()),
     }
 }
@@ -935,6 +976,9 @@ fn assign_element_ids(doc: &mut Presentation, slide: &mut Slide) {
         for el in &mut slide.elements {
             for it in &mut el.interactions {
                 it.action.targets_mut().into_iter().for_each(map);
+            }
+            for a in &mut el.animations {
+                a.more.trigger_el.iter_mut().for_each(map);
             }
             if let Content::Frame(fc) = &mut el.content {
                 fc.children.iter_mut().for_each(map);

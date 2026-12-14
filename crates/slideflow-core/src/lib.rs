@@ -16,6 +16,7 @@ pub mod model;
 pub mod objects;
 pub mod responsive;
 pub mod sample;
+pub mod shape_ops;
 pub mod states;
 pub mod tokens;
 

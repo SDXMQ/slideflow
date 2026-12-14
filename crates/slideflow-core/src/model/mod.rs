@@ -54,11 +54,13 @@ pub struct Presentation {
 }
 
 mod animation;
+mod path;
 mod style;
 mod text;
 mod web;
 
 pub use animation::*;
+pub use path::*;
 pub use style::*;
 pub use text::*;
 pub use web::*;
@@ -131,6 +133,24 @@ pub struct Meta {
     /// 내부 id 생성용 카운터. `Presentation::next_id` 로만 증가시킨다.
     #[serde(default)]
     pub id_counter: u64,
+    /// 문서 언어 코드 (BCP-47, 예: `"ko"`, `"en-US"`). 없으면 `"ko"` 로 간주.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+}
+
+/// BCP-47 형식의 간단한 언어 코드 검사 (`ko`, `en`, `en-US`, `zh-Hans` 등).
+pub fn is_valid_lang(tag: &str) -> bool {
+    if tag.is_empty() || tag.len() > 32 {
+        return false;
+    }
+    let mut parts = tag.split('-');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    if !(2..=3).contains(&first.len()) || !first.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return false;
+    }
+    parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -446,6 +466,7 @@ impl Presentation {
                 min_reader_version: None,
                 size: Size::default(),
                 id_counter: 0,
+                lang: None,
             },
             theme: Theme::default(),
             assets: vec![],

@@ -114,6 +114,7 @@ export interface Meta {
   minReaderVersion?: number;
   size: { width: number; height: number };
   idCounter: number;
+  lang?: string;
 }
 
 export interface Theme {
@@ -444,7 +445,39 @@ export type AnimPreset =
   | "transparency"
   | "underline"
   | "wave"
-  | "move-to";
+  | "move-to"
+  | "appear"
+  | "wipe-in-left"
+  | "wipe-in-right"
+  | "wipe-in-up"
+  | "wipe-in-down"
+  | "split-in"
+  | "wheel-in"
+  | "grow-turn-in"
+  | "swivel-in"
+  | "bounce-in"
+  | "float-in"
+  | "rise-up"
+  | "disappear"
+  | "wipe-out-left"
+  | "wipe-out-right"
+  | "wipe-out-up"
+  | "wipe-out-down"
+  | "split-out"
+  | "wheel-out"
+  | "shrink-turn-out"
+  | "swivel-out"
+  | "bounce-out"
+  | "float-out"
+  | "sink-down"
+  | "teeter"
+  | "color-pulse"
+  | "bold-flash"
+  | "darken"
+  | "lighten"
+  | "desaturate"
+  | "grow-shrink"
+  | "motion-path";
 export type AnimTrigger = "on-click" | "with-previous" | "after-previous";
 
 export interface Animation {
@@ -461,11 +494,33 @@ export interface Animation {
   color?: Color;
   /** 투명 강조의 정도 (0~1) */
   amount?: number;
-  /** 텍스트 재생 단위: 하나의 개체로(기본) / 단락별로 */
+  /** 텍스트 재생 단위: 하나의 개체로(기본) / 단락별로 / 단어 단위 / 글자 단위 */
   sequence?: AnimSequence;
+  /** 반복 횟수 (2 이상) */
+  repeat?: number;
+  /** 다음 클릭할 때까지 / 슬라이드 끝까지 반복 (repeat 보다 우선) */
+  repeatUntil?: RepeatUntil;
+  /** 재생 후 되감기 */
+  rewind?: boolean;
+  /** 애니메이션 후: 숨기기 / 다음 클릭 시 숨기기 / 색 흐리게 */
+  after?: AfterAnim;
+  /** after = dim 일 때 색 */
+  dimColor?: Color;
+  /** 트리거: 이 요소를 누를 때 재생 (클릭 순서에서 빠짐) */
+  triggerEl?: Id;
+  /** 트리거: triggerEl 미디어의 이 책갈피에 닿을 때 재생 (없으면 누를 때) */
+  triggerMark?: string;
+  /** 이동 경로 점 [x, y] (원래 자리 기준 px) */
+  path?: [number, number][];
+  /** 이동 경로: 진행 방향으로 회전 */
+  autoRotate?: boolean;
+  /** 단어·글자 단위 간격 (재생 시간 대비 0~1, 기본 0.1) */
+  stagger?: number;
 }
 
-export type AnimSequence = "as-one" | "by-paragraph";
+export type AnimSequence = "as-one" | "by-paragraph" | "by-word" | "by-letter";
+export type RepeatUntil = "next-click" | "end-of-slide";
+export type AfterAnim = "hide" | "hide-on-click" | "dim";
 
 /** 움직임 도착 상태. 원래 자리·크기·각도 기준 (x/y: 중심 이동량 px, scale: 배율, rotate: 더 돌릴 각도) */
 export interface MoveTarget {
@@ -484,7 +539,9 @@ export type Content =
   | ({ type: "text" } & TextContent)
   /** adjust: 도형별 조절값 (곡률·화살촉 등, 비면 기본값) */
   | { type: "shape"; shape: ShapeKind; adjust?: number[]; flipH?: boolean; flipV?: boolean }
-  | { type: "image"; assetId: Id; alt: string; crop?: ImageCrop; mask?: ShapeKind }
+  /** 사용자 경로 도형 (자유형·점 편집·도형 병합). 좌표는 frame 기준 비율 0~1 */
+  | ({ type: "path" } & PathContent)
+  | { type: "image"; assetId: Id; alt: string; crop?: ImageCrop; mask?: ShapeKind; decorative?: boolean }
   | { type: "ink"; viewWidth: number; viewHeight: number; strokes: Stroke[] }
   /** 선 아이콘 (24x24 viewBox, 허용된 SVG 도형만) */
   | { type: "icon"; name: string; nodes: SvgNode[]; color: Color; strokeWidth: number }
@@ -499,6 +556,27 @@ export type Content =
   | ({ type: "frame" } & FrameContent)
   /** 확대/축소: 다른 슬라이드(구역)의 축소판. 쇼에서 누르면 확대해 가고 다 보면 돌아온다 */
   | ({ type: "zoom" } & ZoomContent);
+
+/** 경로 꼭짓점 (frame 기준 비율). cin·cout: 들어오는·나가는 곡선 핸들 (없으면 직선) */
+export interface PathNode {
+  x: number;
+  y: number;
+  cin?: [number, number];
+  cout?: [number, number];
+  /** 부드러운 점: 한쪽 핸들을 끌면 반대쪽도 일직선 */
+  smooth?: boolean;
+}
+
+export interface SubPath {
+  nodes: PathNode[];
+  closed: boolean;
+}
+
+export interface PathContent {
+  subpaths: SubPath[];
+  /** 짝홀 채우기 (겹친 부분을 구멍으로) */
+  evenodd?: boolean;
+}
 
 /** 확대/축소 개체 */
 export interface ZoomContent {
@@ -614,6 +692,24 @@ export interface MediaOptions {
   /** 슬라이드가 나타나면 자동 재생 */
   autoplay: boolean;
   loop: boolean;
+  /** 트리밍 시작 (ms) */
+  trimStartMs?: number;
+  /** 트리밍 끝 (ms). 없으면 파일 끝까지 */
+  trimEndMs?: number;
+  /** 페이드 인·아웃 길이 (ms) */
+  fadeInMs?: number;
+  fadeOutMs?: number;
+  /** 볼륨 0~100 (없으면 100, 0 이면 음소거) */
+  volume?: number;
+  /** 책갈피: 재생이 닿으면 트리거 애니메이션을 시작할 수 있다 */
+  bookmarks?: MediaBookmark[];
+}
+
+export interface MediaBookmark {
+  /** 요소 안에서 고유 (영숫자·-·_) */
+  id: string;
+  name: string;
+  timeMs: number;
 }
 
 export interface Footer {
@@ -739,6 +835,7 @@ export type Command =
   | { type: "setWebProps"; elementId: Id; web: WebProps }
   | { type: "setStylesheet"; stylesheet: string }
   | { type: "setScript"; script: string }
+  | { type: "setDocMeta"; title?: string; lang?: string }
   | { type: "setSections"; sections: Section[] }
   | { type: "setComponent"; elementId: Id; component: ComponentRef | null }
   | { type: "insertInstance"; slideId: Id; mainId: Id; x: number; y: number }

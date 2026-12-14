@@ -1,4 +1,4 @@
-//! 그림 내보내기 (PDF·PNG·JPG)와 인쇄.
+//! 그림 내보내기 (PDF·PNG·JPG), 비디오·GIF 저장과 인쇄.
 //!
 //! 슬라이드 그림은 UI 가 화면과 같은 렌더러로 만들어 raw 본문으로 보낸다 (그림 바이트를 이어 붙임).
 //! 경로처럼 한글이 들어갈 수 있는 값은 `x-sf-meta` 헤더에 퍼센트 인코딩한 JSON 으로 받는다.
@@ -191,6 +191,51 @@ pub async fn export_images(state: State<'_, AppState>, request: tauri::ipc::Requ
     })
     .await
     .map_err(|e| format!("그림 내보내기 작업 실패: {e}"))?
+}
+
+/// Rust 측 저장 대화상자로 비디오(MP4·WebM)나 GIF 경로를 고르고 `pending_export` 에 기록한다. 선택했으면 true.
+#[tauri::command]
+pub async fn pick_export_video(app: tauri::AppHandle, window: tauri::Window, state: State<'_, AppState>, kind: String) -> IpcResult<bool> {
+    let (ext_name, filter) = match kind.as_str() {
+        "mp4" => ("mp4", "MPEG-4 비디오"),
+        "webm" => ("webm", "WebM 비디오"),
+        "gif" => ("gif", "GIF 애니메이션"),
+        other => return Err(format!("지원하지 않는 비디오 형식: {other}")),
+    };
+    let title = sanitize_filename(&lock(&state.editor)?.doc().meta.title);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(format!("{title}.{ext_name}"))
+            .add_filter(filter, &[ext_name])
+            .blocking_save_file()
+            .and_then(|fp| fp.into_path().ok())
+    })
+    .await
+    .map_err(|e| format!("저장 대화상자 실패: {e}"))?;
+    let Some(p) = picked else {
+        return Ok(false);
+    };
+    lock(&state.file)?.pending_export = Some(with_ext(p, ext_name));
+    Ok(true)
+}
+
+/// 비디오·GIF 내보내기: UI 가 인코딩한 파일 바이트 하나를 고른 경로에 저장하고 경로를 돌려준다.
+#[tauri::command]
+pub async fn export_video(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> IpcResult<String> {
+    let target = lock(&state.file)?.pending_export.take().ok_or("저장 경로가 선택되지 않았습니다")?;
+    let (_meta, mut parts) = read_owned(&request)?;
+    if parts.len() != 1 {
+        return Err("파일 하나만 저장할 수 있음".into());
+    }
+    let bytes = parts.pop().unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || -> IpcResult<String> {
+        std::fs::write(&target, bytes).map_err(|e| format!("내보내기 실패: {e}"))?;
+        Ok(target.display().to_string())
+    })
+    .await
+    .map_err(|e| format!("비디오 내보내기 작업 실패: {e}"))?
 }
 
 /// 지금 창을 인쇄한다 (OS 인쇄 대화 상자). 무엇을 찍을지는 UI 가 인쇄용 CSS 로 정한다.

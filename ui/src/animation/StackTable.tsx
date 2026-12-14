@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { addAnimItem, animMenu } from "./menu.ts";
 import { useAnimRec } from "./record.ts";
-import { commitTimeline, elementLabel, presetInfo, slideSequence, timeline, useAnimSel, type TimedItem } from "./sequence.ts";
+import { commitTimeline, elementLabel, presetInfo, slideSequence, timeline, triggerLabel, useAnimSel, type TimedItem } from "./sequence.ts";
+import type { ContextMenuItem } from "../shell/ContextMenu.tsx";
 import { editor, useCurrentSlide } from "../editor/store.ts";
 import { previewAnimations } from "../slideshow/preview.ts";
 
@@ -23,10 +26,13 @@ const keyOf = (it: { elementId: string; index: number }) => `${it.elementId}:${i
  * - 칩 오른쪽 끝을 끌면 재생 시간
  * - 행에 마우스를 올리면 캔버스에 그 요소가 표시되고, 열 머리를 누르면 그 클릭을 미리 본다
  */
-export function StackTable() {
+export function StackTable({ onMenu }: { onMenu: (x: number, y: number, items: ContextMenuItem[]) => void }) {
   const slide = useCurrentSlide();
   const sel = useAnimSel((s) => s.sel);
-  const items = timeline(slideSequence(slide));
+  const all = timeline(slideSequence(slide));
+  // 트리거 효과(요소를 누를 때)는 클릭 열이 없으므로 표 아래에 따로 보인다
+  const items = all.filter((it) => it.step >= 0);
+  const trig = all.filter((it) => it.step < 0);
   const gridRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState<Record<string, { step: number; start: number; dur: number }>>({});
   const drag = useRef<{
@@ -104,7 +110,7 @@ export function StackTable() {
       editor().setSelection([it.elementId]);
       return;
     }
-    await commitTimeline(slide, view);
+    await commitTimeline(slide, [...view, ...trig]);
     setOver({});
   };
 
@@ -130,15 +136,38 @@ export function StackTable() {
           const mine = view.filter((it) => it.elementId === el.id);
           return (
             <div key={el.id} className="st-row">
-              <div className="st-label" title={elementLabel(el)} onClick={() => editor().setSelection([el.id])} {...hov(el.id)}>
-                {elementLabel(el)}
+              <div
+                className="st-label"
+                title={`${elementLabel(el)} (우클릭: 효과 추가)`}
+                onClick={() => editor().setSelection([el.id])}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  editor().setSelection([el.id]);
+                  onMenu(e.clientX, e.clientY, addAnimItem([el.id]).children!);
+                }}
+                {...hov(el.id)}
+              >
+                <span>{elementLabel(el)}</span>
+                <button
+                  type="button"
+                  className="st-add"
+                  title="이 요소에 효과 하나 더 추가 (겹치기)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    editor().setSelection([el.id]);
+                    const r = e.currentTarget.getBoundingClientRect();
+                    onMenu(r.left, r.bottom, addAnimItem([el.id]).children!);
+                  }}
+                >
+                  <Plus size={11} />
+                </button>
               </div>
               {Array.from({ length: cols }, (_, s) => {
                 const chips = mine.filter((it) => it.step === s);
                 return (
                   <div key={s} className="st-cell" style={{ height: Math.max(1, chips.length) * ROW + 6 }} {...hov(el.id)}>
                     {chips.map((it, k) => {
-                      const info = presetInfo(it.anim.preset);
+                      const info = presetInfo(it.anim.preset, it.anim);
                       const active = sel?.elementId === it.elementId && sel.index === it.index;
                       return (
                         <div
@@ -153,6 +182,11 @@ export function StackTable() {
                           onPointerDown={(e) => down(e, it, "move")}
                           onPointerMove={(e) => move(e, it)}
                           onPointerUp={() => void up(it)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onMenu(e.clientX, e.clientY, animMenu(it));
+                          }}
                         >
                           <span>{info.label}</span>
                           <i className="st-end" onPointerDown={(e) => down(e, it, "dur")} onPointerMove={(e) => move(e, it)} onPointerUp={() => void up(it)} />
@@ -166,7 +200,33 @@ export function StackTable() {
           );
         })}
       </div>
-      {rows.length === 0 && (
+      {trig.length > 0 && (
+        <div className="st-trig">
+          {trig.map((it) => {
+            const info = presetInfo(it.anim.preset, it.anim);
+            const active = sel?.elementId === it.elementId && sel.index === it.index;
+            return (
+              <button
+                key={keyOf(it)}
+                type="button"
+                className={`st-trig-row${active ? " is-active" : ""}`}
+                onClick={() => {
+                  useAnimSel.getState().setSel({ elementId: it.elementId, index: it.index });
+                  editor().setSelection([it.elementId]);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  onMenu(e.clientX, e.clientY, animMenu(it));
+                }}
+              >
+                <span className={`st-chip-dot is-${info.kind}`} />
+                <b>{triggerLabel(slide, it.anim)}</b> → {elementLabel(it.element)} {info.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {rows.length === 0 && trig.length === 0 && (
         <p className="anim-empty">
           이 슬라이드에는 애니메이션이 없습니다. 요소를 고르고 애니메이션 탭에서 효과를 넣거나, 움직임 녹화를 켜고 요소를 끌어 보세요.
         </p>

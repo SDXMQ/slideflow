@@ -6,6 +6,7 @@ import { ContextMenu } from "../shell/ContextMenu.tsx";
 import { objectMenu, slideMenu, useCanvasMenu } from "./contextMenus.tsx";
 import { CanvasDialogs } from "./CanvasDialogs.tsx";
 import { useCrop } from "../editor/picture.ts";
+import { usePointEdit } from "../editor/pointEdit.ts";
 import { insertDroppedFiles } from "../editor/insert.ts";
 import { editor, useEditor } from "../editor/store.ts";
 import { findSlide, type Frame, type Id } from "../model.ts";
@@ -82,6 +83,7 @@ export function Canvas() {
   const openMenu = useCanvasMenu((m) => m.open);
   const closeMenu = useCanvasMenu((m) => m.close);
   const cropId = useCrop((c) => c.elementId);
+  const pointEditId = usePointEdit((p) => p.elementId);
   const rafRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -515,7 +517,7 @@ export function Canvas() {
                       <Lock size={12} />
                     </div>
                   )}
-                  {single === el.id && editingTextId !== el.id && !el.locked && cropId !== el.id && (
+                  {single === el.id && editingTextId !== el.id && !el.locked && cropId !== el.id && pointEditId !== el.id && (
                     <>
                       {HANDLES.map((h) => (
                         <div

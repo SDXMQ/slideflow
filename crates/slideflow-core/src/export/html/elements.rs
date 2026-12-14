@@ -14,6 +14,84 @@ use super::{AssetResolver, render_slide};
 
 /// 요소별 애니메이션의 슬라이드 안 재생 순번. `결과[요소 인덱스][애니메이션 인덱스]` = 순번.
 /// 정렬 키: (`Animation::order`, 요소 z 순서, 요소 안 인덱스).
+/// `data-anims` 항목의 고급 옵션 (반복·되감기·애니메이션 후·트리거·경로). 생략된 값은 쓰지 않는다.
+fn push_anim_options(out: &mut String, o: &AnimOptions) {
+    if !o.is_valid() {
+        return;
+    }
+    match o.repeat_until {
+        Some(RepeatUntil::NextClick) => out.push_str(",\"until\":\"click\""),
+        Some(RepeatUntil::EndOfSlide) => out.push_str(",\"until\":\"end\""),
+        None => {
+            if let Some(n) = o.repeat.filter(|n| *n > 1) {
+                let _ = write!(out, ",\"repeat\":{n}");
+            }
+        }
+    }
+    if o.rewind {
+        out.push_str(",\"rewind\":true");
+    }
+    match o.after {
+        Some(AfterAnim::Hide) => out.push_str(",\"after\":\"hide\""),
+        Some(AfterAnim::HideOnClick) => out.push_str(",\"after\":\"hide-click\""),
+        Some(AfterAnim::Dim) => {
+            out.push_str(",\"after\":\"dim\"");
+            if let Some(c) = &o.dim_color {
+                let _ = write!(out, ",\"dim\":\"{}\"", color(c).replace(['"', '\\'], ""));
+            }
+        }
+        None => {}
+    }
+    if let Some(id) = &o.trigger_el {
+        let _ = write!(
+            out,
+            ",\"trig\":\"{}\"",
+            id.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), "")
+        );
+    }
+    if let (Some(_), Some(m)) = (&o.trigger_el, &o.trigger_mark) {
+        let _ = write!(
+            out,
+            ",\"mark\":\"{}\"",
+            m.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), "")
+        );
+    }
+    if !o.path.is_empty() {
+        let pts: Vec<String> = o.path.iter().map(|p| format!("[{},{}]", num(p[0]), num(p[1]))).collect();
+        let _ = write!(out, ",\"path\":[{}]", pts.join(","));
+    }
+    if o.auto_rotate {
+        out.push_str(",\"rot\":true");
+    }
+    if let Some(v) = o.stagger {
+        let _ = write!(out, ",\"stagger\":{}", num(v.clamp(0.0, 1.0)));
+    }
+}
+
+/// 미디어 트리밍·페이드·볼륨·책갈피 → 런타임이 읽는 data 속성 (초 단위).
+fn media_attrs(m: &crate::model::MediaOptions) -> String {
+    let sec = |ms: u32| num(ms as f32 / 1000.0);
+    let mut a = String::new();
+    if m.trim_start_ms > 0 || m.trim_end_ms.is_some() {
+        let _ = write!(a, " data-sf-trim=\"{},{}\"", sec(m.trim_start_ms), m.trim_end_ms.map(sec).unwrap_or_default());
+    }
+    if m.fade_in_ms > 0 || m.fade_out_ms > 0 {
+        let _ = write!(a, " data-sf-fade=\"{},{}\"", sec(m.fade_in_ms), sec(m.fade_out_ms));
+    }
+    if let Some(v) = m.volume.filter(|v| *v < 100) {
+        let _ = write!(a, " data-sf-volume=\"{}\"", num(v as f32 / 100.0));
+    }
+    if !m.bookmarks.is_empty() {
+        let marks: Vec<String> = m
+            .bookmarks
+            .iter()
+            .map(|b| format!("{}:{}", b.id.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), ""), sec(b.time_ms)))
+            .collect();
+        let _ = write!(a, " data-sf-marks=\"{}\"", marks.join(" "));
+    }
+    a
+}
+
 pub fn anim_sequence(slide: &Slide) -> Vec<Vec<u32>> {
     let mut keys: Vec<(u32, usize, usize)> = slide
         .elements
@@ -51,7 +129,7 @@ pub(super) fn render_element_in(
 ) {
     let kind_class = match &el.content {
         Content::Text(_) => "sf-text",
-        Content::Shape { .. } => "sf-shape",
+        Content::Shape { .. } | Content::Path(_) => "sf-shape",
         Content::Image { .. } => "sf-image",
         Content::Ink { .. } => "sf-ink",
         Content::Icon { .. } => "sf-icon",
@@ -184,7 +262,9 @@ pub(super) fn render_element_in(
             seq[ai]
         );
     }
-    let extended = |a: &Animation| a.to.is_some() || a.color.is_some() || a.amount.is_some() || !a.sequence.is_as_one();
+    let extended = |a: &Animation| {
+        a.to.is_some() || a.color.is_some() || a.amount.is_some() || !a.sequence.is_as_one() || a.more != AnimOptions::default()
+    };
     if el.animations.len() > 1 || el.animations.iter().any(extended) {
         let list: Vec<String> = el
             .animations
@@ -209,11 +289,15 @@ pub(super) fn render_element_in(
                     let _ = write!(more, ",\"color\":\"{}\"", color(c).replace(['"', '\\'], ""));
                 }
                 if let Some(v) = a.amount.filter(|v| v.is_finite()) {
-                    let _ = write!(more, ",\"amount\":{}", num(v.clamp(0.0, 1.0)));
+                    let _ = write!(more, ",\"amount\":{}", num(v.clamp(0.0, 4.0)));
                 }
-                if a.sequence == AnimSequence::ByParagraph {
-                    more.push_str(",\"seq\":\"paragraph\"");
+                match a.sequence {
+                    AnimSequence::AsOne => {}
+                    AnimSequence::ByParagraph => more.push_str(",\"seq\":\"paragraph\""),
+                    AnimSequence::ByWord => more.push_str(",\"seq\":\"word\""),
+                    AnimSequence::ByLetter => more.push_str(",\"seq\":\"letter\""),
                 }
+                push_anim_options(&mut more, &a.more);
                 format!(
                     "{{\"preset\":\"{}\",\"trigger\":\"{}\",\"delay\":{},\"duration\":{},\"easing\":\"{}\",\"order\":{}{to}{more}}}",
                     anim_name(a.preset),
@@ -230,19 +314,23 @@ pub(super) fn render_element_in(
     out.push('>');
     render_fill_image(out, doc, el, assets);
     match &el.content {
-        Content::Text(t) => render_text(out, t),
+        Content::Text(t) => render_text(out, t, el.placeholder.as_ref().map(|p| p.kind)),
         Content::Shape { shape, adjust, .. } => {
             if !shapes::css_drawn(*shape, adjust) {
                 let img = fill_image(doc, el, assets).map(|(_, url, fit)| (url, fit));
                 shapes::render_svg(out, el, img.as_ref().map(|(u, f)| (u.as_str(), *f)));
             }
         }
+        Content::Path(_) => {
+            let img = fill_image(doc, el, assets).map(|(_, url, fit)| (url, fit));
+            shapes::render_svg(out, el, img.as_ref().map(|(u, f)| (u.as_str(), *f)));
+        }
         Content::Icon {
+            name,
             nodes,
             color: c,
             stroke_width,
-            ..
-        } => render_icon(out, nodes, c, *stroke_width),
+        } => render_icon(out, nodes, c, *stroke_width, name, !el.interactions.is_empty()),
         Content::Video { asset_id, media } | Content::Audio { asset_id, media } => {
             let tag = if matches!(el.content, Content::Video { .. }) {
                 "video"
@@ -258,11 +346,12 @@ pub(super) fn render_element_in(
                     };
                     let _ = write!(
                         out,
-                        "<{tag} data-asset-id=\"{}\" src=\"{}\" controls playsinline preload=\"metadata\" data-noadvance{}{} style=\"{style}\"></{tag}>",
+                        "<{tag} data-asset-id=\"{}\" src=\"{}\" controls playsinline preload=\"metadata\" data-noadvance{}{}{} style=\"{style}\"></{tag}>",
                         esc_attr(&asset.id),
                         esc_attr(&url),
                         if media.autoplay { " data-sf-autoplay" } else { "" },
                         if media.looping { " loop" } else { "" },
+                        media_attrs(media),
                     );
                 }
                 None => {
@@ -274,9 +363,15 @@ pub(super) fn render_element_in(
                 }
             }
         }
-        Content::Image { asset_id, alt, crop, mask } => {
+        Content::Image {
+            asset_id,
+            alt,
+            crop,
+            mask,
+            decorative,
+        } => {
             if let Some((asset, url)) = doc.asset(asset_id).and_then(|a| assets.url(a).map(|u| (a, u))) {
-                render_image(out, el, asset, &url, alt, crop, *mask);
+                render_image(out, el, asset, &url, alt, crop, *mask, *decorative);
             }
         }
         Content::Ink {
@@ -395,7 +490,17 @@ fn render_zoom(out: &mut String, doc: &Presentation, el: &Element, z: &ZoomConte
 }
 
 /// 그림: 자르기(원본 대비 비율)와 도형 모양 오리기.
-fn render_image(out: &mut String, el: &Element, asset: &Asset, url: &str, alt: &str, crop: &ImageCrop, mask: Option<ShapeKind>) {
+#[allow(clippy::too_many_arguments)]
+fn render_image(
+    out: &mut String,
+    el: &Element,
+    asset: &Asset,
+    url: &str,
+    alt: &str,
+    crop: &ImageCrop,
+    mask: Option<ShapeKind>,
+    decorative: bool,
+) {
     let f = &el.frame;
     let clip = mask.map(|k| shapes::clip_path(k, f.w, f.h)).filter(|(d, _)| !d.is_empty());
     let clip_css = match &clip {
@@ -405,13 +510,22 @@ fn render_image(out: &mut String, el: &Element, asset: &Asset, url: &str, alt: &
     };
     let filter_css = picture_filter_css(&el.effects);
     let img = |out: &mut String, style: &str| {
-        let _ = write!(
-            out,
-            "<img alt=\"{}\" data-asset-id=\"{}\" src=\"{}\" style=\"{style}{filter_css}\">",
-            esc_attr(alt),
-            esc_attr(&asset.id),
-            esc_attr(url)
-        );
+        if decorative {
+            let _ = write!(
+                out,
+                "<img alt=\"\" aria-hidden=\"true\" data-asset-id=\"{}\" src=\"{}\" style=\"{style}{filter_css}\">",
+                esc_attr(&asset.id),
+                esc_attr(url)
+            );
+        } else {
+            let _ = write!(
+                out,
+                "<img alt=\"{}\" data-asset-id=\"{}\" src=\"{}\" style=\"{style}{filter_css}\">",
+                esc_attr(alt),
+                esc_attr(&asset.id),
+                esc_attr(url)
+            );
+        }
     };
     match crop.visible() {
         Some((l, t, vw, vh)) => {
@@ -463,10 +577,15 @@ const ICON_ATTRS: [&str; 15] = [
     "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "points",
 ];
 
-fn render_icon(out: &mut String, nodes: &[SvgNode], c: &str, stroke_width: f32) {
+fn render_icon(out: &mut String, nodes: &[SvgNode], c: &str, stroke_width: f32, name: &str, interactive: bool) {
+    let a11y = if interactive && !name.trim().is_empty() {
+        format!(" role=\"img\" aria-label=\"{}\"", esc_attr(name.trim()))
+    } else {
+        " aria-hidden=\"true\"".into()
+    };
     let _ = write!(
         out,
-        "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block;width:100%;height:100%\">",
+        "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block;width:100%;height:100%\"{a11y}>",
         color(c),
         num(stroke_width.clamp(0.25, 6.0))
     );
@@ -498,7 +617,7 @@ pub(super) fn render_footer(out: &mut String, doc: &Presentation, slide: &Slide)
     if (f.hide_on_first && index == 0) || !(f.show_date || f.show_footer || f.show_slide_number) {
         return;
     }
-    out.push_str("<div class=\"sf-footer\">");
+    out.push_str("<footer class=\"sf-footer\">");
     if f.show_date {
         let _ = write!(
             out,
@@ -513,7 +632,7 @@ pub(super) fn render_footer(out: &mut String, doc: &Presentation, slide: &Slide)
     if f.show_slide_number {
         let _ = write!(out, "<span class=\"sf-footer-num\">{}</span>", index + 1);
     }
-    out.push_str("</div>\n");
+    out.push_str("</footer>\n");
 }
 
 /// 그림 채우기: 텍스트 상자·CSS 도형 뒤에 깔리는 `<img>`. 둥근 모서리는 `border-radius:inherit` 로 같이
@@ -548,7 +667,41 @@ pub(super) fn push_interactions(out: &mut String, el: &Element) {
     let _ = write!(out, " data-int=\"{}\" data-noadvance tabindex=\"0\"", esc_attr(&json));
     if list.iter().any(|i| i.trigger == InteractionTrigger::Click) {
         out.push_str(" role=\"button\"");
+        if let Some(label) = interaction_label(el, &list) {
+            let _ = write!(out, " aria-label=\"{}\"", esc_attr(&label));
+        }
     }
+}
+
+fn interaction_label(el: &Element, list: &[&Interaction]) -> Option<String> {
+    if let Content::Text(t) = &el.content
+        && t.paragraphs.iter().any(|p| p.runs.iter().any(|r| !r.text.trim().is_empty()))
+    {
+        return None;
+    }
+    if let Content::Image {
+        alt, decorative: false, ..
+    } = &el.content
+        && !alt.trim().is_empty()
+    {
+        return Some(alt.trim().to_string());
+    }
+    if let Content::Icon { name, .. } = &el.content
+        && !name.trim().is_empty()
+    {
+        return Some(name.trim().to_string());
+    }
+    let click = list.iter().find(|i| i.trigger == InteractionTrigger::Click)?;
+    let desc = match &click.action {
+        InteractionAction::NextSlide => "다음 슬라이드",
+        InteractionAction::PrevSlide => "이전 슬라이드",
+        InteractionAction::GoToSlide { .. } => "슬라이드 이동",
+        InteractionAction::OpenLink { .. } => "링크 열기",
+        InteractionAction::Show { .. } | InteractionAction::Hide { .. } | InteractionAction::Toggle { .. } => "표시 전환",
+        InteractionAction::Play { .. } => "애니메이션 재생",
+        InteractionAction::Script { name } => name.as_str(),
+    };
+    Some(desc.to_string())
 }
 
 // ---------- 메모 ----------

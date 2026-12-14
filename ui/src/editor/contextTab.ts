@@ -1,13 +1,14 @@
 import type { Content, Element } from "../model.ts";
 
 /** 특정 개체가 하나 선택됐을 때만 나타나는 상황별 리본 탭 */
-export const CONTEXT_TABS = new Set(["picture", "table", "zoom"]);
+export const CONTEXT_TABS = new Set(["picture", "table", "zoom", "playback"]);
 
 /** 개체 종류에 대응하는 상황별 탭 id (없으면 null) */
 export function contextTabForType(type: Content["type"] | undefined): string | null {
   if (type === "image") return "picture";
   if (type === "table") return "table";
   if (type === "zoom") return "zoom";
+  if (type === "video" || type === "audio") return "playback";
   return null;
 }
 

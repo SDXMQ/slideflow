@@ -315,6 +315,80 @@ pub struct Animation {
     /// 효과 옵션 › 시퀀스: 텍스트를 단락별로 하나씩.
     #[serde(default, skip_serializing_if = "AnimSequence::is_as_one")]
     pub sequence: AnimSequence,
+    /// 반복·되감기·애니메이션 후·트리거·이동 경로 등 고급 옵션 (모두 생략 가능).
+    #[serde(flatten)]
+    pub more: AnimOptions,
+}
+
+impl Animation {
+    pub fn is_valid(&self) -> bool {
+        self.duration_ms <= 600_000 && self.delay_ms <= 600_000 && self.to.is_none_or(|t| t.is_valid()) && self.more.is_valid()
+    }
+}
+
+/// 애니메이션 고급 옵션 (효과 옵션·타이밍 설정).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnimOptions {
+    /// 반복 횟수 (2 이상). 없으면 1번.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<u32>,
+    /// 반복: 다음 클릭할 때까지 / 슬라이드 끝까지 (있으면 `repeat` 보다 우선).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat_until: Option<RepeatUntil>,
+    /// 재생 후 되감기: 끝나면 처음 상태로 돌아간다 (등장이면 다시 숨는다).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rewind: bool,
+    /// 애니메이션 후: 숨기기 / 다음 클릭 시 숨기기 / 색 흐리게.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<AfterAnim>,
+    /// `after = Dim` 일 때 바꿀 글자·채우기 색 (없으면 회색).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dim_color: Option<Color>,
+    /// 트리거: 이 요소(같은 슬라이드)를 누르면 재생. 있으면 클릭 순서에서 빠져 따로 재생된다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_el: Option<Id>,
+    /// 트리거: `trigger_el` 미디어의 이 책갈피(id)에 닿으면 재생 (없으면 그 요소를 누를 때).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_mark: Option<String>,
+    /// 이동 경로(`MotionPath`): 원래 자리 기준 점들 [x, y] (px). 첫 점은 보통 [0, 0].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<[f32; 2]>,
+    /// 이동 경로: 진행 방향으로 회전.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_rotate: bool,
+    /// 글자·단어 단위일 때 다음 글자까지 간격 (재생 시간 대비 비율, 0..1). 없으면 0.1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stagger: Option<f32>,
+}
+
+impl AnimOptions {
+    pub fn is_valid(&self) -> bool {
+        self.repeat.is_none_or(|n| (1..=1000).contains(&n))
+            && self.path.len() <= 500
+            && self.path.iter().all(|p| p.iter().all(|v| v.is_finite() && v.abs() <= 100_000.0))
+            && self.stagger.is_none_or(|v| (0.0..=1.0).contains(&v))
+            && self.trigger_el.as_ref().is_none_or(|id| id.len() <= 128)
+            && self.trigger_mark.as_ref().is_none_or(|m| m.len() <= 64 && self.trigger_el.is_some())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RepeatUntil {
+    NextClick,
+    EndOfSlide,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AfterAnim {
+    /// 애니메이션 후 숨기기
+    Hide,
+    /// 다음 클릭 시 숨기기
+    HideOnClick,
+    /// 색 흐리게 (`dim_color`)
+    Dim,
 }
 
 /// 텍스트 애니메이션 시퀀스 (효과 옵션 › 시퀀스).
@@ -326,6 +400,10 @@ pub enum AnimSequence {
     AsOne,
     /// 단락별로: 클릭이면 단락마다 클릭 한 번, 아니면 단락이 차례로 이어서
     ByParagraph,
+    /// 텍스트 애니메이션: 단어 단위로 (한 번의 재생 안에서 차례로)
+    ByWord,
+    /// 텍스트 애니메이션: 글자 단위로
+    ByLetter,
 }
 
 impl AnimSequence {
@@ -404,6 +482,44 @@ pub enum AnimPreset {
     Wave,
     /// 지정한 상태로 옮겨 가기 (`Animation::to`). 끝 상태를 유지한다.
     MoveTo,
+    // ── 추가 나타내기 ──
+    Appear,
+    WipeInLeft,
+    WipeInRight,
+    WipeInUp,
+    WipeInDown,
+    SplitIn,
+    WheelIn,
+    GrowTurnIn,
+    SwivelIn,
+    BounceIn,
+    FloatIn,
+    RiseUp,
+    // ── 추가 끝내기 ──
+    Disappear,
+    WipeOutLeft,
+    WipeOutRight,
+    WipeOutUp,
+    WipeOutDown,
+    SplitOut,
+    WheelOut,
+    ShrinkTurnOut,
+    SwivelOut,
+    BounceOut,
+    FloatOut,
+    SinkDown,
+    // ── 추가 강조 ──
+    Teeter,
+    ColorPulse,
+    BoldFlash,
+    Darken,
+    Lighten,
+    Desaturate,
+    /// 크게/작게: `amount` 배율 (없으면 1.5). 유지.
+    GrowShrink,
+    // ── 이동 경로 ──
+    /// `AnimOptions::path` 를 따라 이동. 끝 위치를 유지한다.
+    MotionPath,
 }
 
 impl AnimPreset {
@@ -411,7 +527,25 @@ impl AnimPreset {
         use AnimPreset::*;
         matches!(
             self,
-            FadeOut | SlideOutLeft | SlideOutRight | SlideOutUp | SlideOutDown | ZoomOut | BlurOut
+            FadeOut
+                | SlideOutLeft
+                | SlideOutRight
+                | SlideOutUp
+                | SlideOutDown
+                | ZoomOut
+                | BlurOut
+                | Disappear
+                | WipeOutLeft
+                | WipeOutRight
+                | WipeOutUp
+                | WipeOutDown
+                | SplitOut
+                | WheelOut
+                | ShrinkTurnOut
+                | SwivelOut
+                | BounceOut
+                | FloatOut
+                | SinkDown
         )
     }
 
@@ -419,7 +553,23 @@ impl AnimPreset {
         use AnimPreset::*;
         matches!(
             self,
-            Pulse | Shake | Glow | Spin | Grow | FillColor | FontColor | Transparency | Underline | Wave
+            Pulse
+                | Shake
+                | Glow
+                | Spin
+                | Grow
+                | FillColor
+                | FontColor
+                | Transparency
+                | Underline
+                | Wave
+                | Teeter
+                | ColorPulse
+                | BoldFlash
+                | Darken
+                | Lighten
+                | Desaturate
+                | GrowShrink
         )
     }
 }

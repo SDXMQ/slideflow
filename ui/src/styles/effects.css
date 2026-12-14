@@ -1386,3 +1386,104 @@
   outline: 2px solid #111827;
   outline-offset: 1px;
 }
+
+/* ── 애니메이션: 이동 경로 색·효과 추가·트리거 ── */
+.sfx-gal-cell.is-path svg,
+.anim-kind.is-path {
+  color: #0ea5e9;
+}
+.st-chip.is-path,
+.at-tag.is-path {
+  background: #0ea5e9;
+}
+.st-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.st-label > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-add {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.35;
+  cursor: pointer;
+}
+.st-label:hover .st-add {
+  opacity: 0.8;
+}
+.st-add:hover {
+  background: var(--pressed);
+  opacity: 1;
+}
+.st-trig {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+}
+.st-trig-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.st-trig-row:hover,
+.st-trig-row.is-active {
+  background: var(--pressed);
+}
+.st-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: #6366f1;
+}
+.st-chip-dot.is-entrance {
+  background: #10b981;
+}
+.st-chip-dot.is-emphasis {
+  background: #f59e0b;
+}
+.st-chip-dot.is-exit {
+  background: #ef4444;
+}
+.st-chip-dot.is-path {
+  background: #0ea5e9;
+}
+.anim-row.has-trig-head {
+  position: relative;
+  margin-top: 22px;
+}
+.anim-row.has-trig-head::before {
+  content: attr(data-trigger-head);
+  position: absolute;
+  left: 4px;
+  top: -19px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+}
+.anim-edit label.anim-check {
+  cursor: pointer;
+}

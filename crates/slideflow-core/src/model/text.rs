@@ -19,6 +19,8 @@ pub enum Content {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         flip_v: bool,
     },
+    /// 사용자 경로 도형 (자유형·점 편집·도형 병합). 채우기·테두리는 도형과 같이 `Style` 을 쓴다.
+    Path(super::PathContent),
     Image {
         asset_id: Id,
         #[serde(default)]
@@ -29,6 +31,9 @@ pub enum Content {
         /// 도형에 맞춰 자르기: 이 도형 모양으로 그림을 오린다.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mask: Option<ShapeKind>,
+        /// 장식용 그림 여부 (스크린 리더에서 숨김: `alt=""` + `aria-hidden="true"`).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        decorative: bool,
     },
     /// 손그림(잉크). 점 좌표는 `0..view_width × 0..view_height` 공간이며, 내보낼 때
     /// SVG `viewBox` 로 쓰고 `preserveAspectRatio="none"` 으로 frame 에 늘린다.
@@ -109,7 +114,7 @@ pub struct SvgNode {
 }
 
 /// 비디오/오디오 재생 옵션.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaOptions {
     /// 슬라이드가 나타나면 자동 재생 (발표 런타임).
@@ -117,6 +122,73 @@ pub struct MediaOptions {
     pub autoplay: bool,
     #[serde(default, rename = "loop")]
     pub looping: bool,
+    /// 트리밍: 이 시각(ms)부터 재생한다.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub trim_start_ms: u32,
+    /// 트리밍: 이 시각(ms)에서 끝낸다. 없으면 파일 끝까지.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim_end_ms: Option<u32>,
+    /// 페이드 인 길이 (ms, 소리가 0 에서 커진다).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub fade_in_ms: u32,
+    /// 페이드 아웃 길이 (ms, 끝나기 전에 소리가 0 으로 줄어든다).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub fade_out_ms: u32,
+    /// 볼륨 0..=100 (없으면 100). 0 이면 음소거.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<u8>,
+    /// 책갈피: 재생이 이 시각에 닿으면 트리거 애니메이션을 시작할 수 있다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bookmarks: Vec<MediaBookmark>,
+}
+
+fn is_zero(v: &u32) -> bool {
+    *v == 0
+}
+
+/// 미디어 책갈피.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaBookmark {
+    /// 요소 안에서 고유한 id (영숫자·`-`·`_`, 64자 이하). 애니메이션 `triggerMark` 가 가리킨다.
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    pub time_ms: u32,
+}
+
+/// 미디어 길이 상한 (24시간).
+const MEDIA_MAX_MS: u32 = 86_400_000;
+
+impl MediaOptions {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.trim_start_ms > MEDIA_MAX_MS || self.trim_end_ms.is_some_and(|e| e > MEDIA_MAX_MS) {
+            return Err("트리밍 시각이 너무 큽니다".into());
+        }
+        if self.trim_end_ms.is_some_and(|e| e <= self.trim_start_ms) {
+            return Err("트리밍 끝은 시작보다 뒤여야 합니다".into());
+        }
+        if self.fade_in_ms > 600_000 || self.fade_out_ms > 600_000 {
+            return Err("페이드 길이는 10분 이하여야 합니다".into());
+        }
+        if self.volume.is_some_and(|v| v > 100) {
+            return Err("볼륨은 0~100 입니다".into());
+        }
+        if self.bookmarks.len() > 200 {
+            return Err("책갈피는 200개까지입니다".into());
+        }
+        let mut ids = std::collections::HashSet::new();
+        for b in &self.bookmarks {
+            let id_ok = !b.id.is_empty() && b.id.len() <= 64 && b.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if !id_ok || !ids.insert(b.id.as_str()) {
+                return Err(format!("책갈피 id 가 잘못됐습니다: {}", b.id));
+            }
+            if b.name.chars().count() > 200 || b.time_ms > MEDIA_MAX_MS {
+                return Err("책갈피 이름이나 시각이 너무 깁니다".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// 잉크 획 하나 (펜 누름 ~ 뗌).

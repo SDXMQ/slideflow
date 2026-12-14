@@ -213,6 +213,22 @@ pub fn shape_preview_svg(state: State<'_, AppState>, element_id: String, adjust:
     Ok(slideflow_core::export::shapes::preview_svg(el, &adjust))
 }
 
+/// 점 편집을 시작할 때: 도형의 모양을 경로 도형 내용으로 (문서는 그대로)
+#[tauri::command]
+pub fn shape_outline(state: State<'_, AppState>, element_id: String) -> IpcResult<slideflow_core::model::PathContent> {
+    let ed = editor(&state)?;
+    let el = ed.doc().element(&element_id).ok_or_else(|| "요소를 찾을 수 없습니다".to_string())?;
+    slideflow_core::shape_ops::outline(el).ok_or_else(|| "점을 편집할 수 없는 개체입니다".to_string())
+}
+
+/// 도형 병합 (합치기·결합·조각·교차·빼기) 커맨드를 만든다. 첫 요소가 결과를 이어받는다.
+/// UI 가 apply_command 로 적용한다 (Undo 1단계, 다른 명령과 같은 줄에서).
+#[tauri::command]
+pub fn merge_shapes_command(state: State<'_, AppState>, element_ids: Vec<String>, op: slideflow_core::shape_ops::MergeOp) -> IpcResult<Command> {
+    let ed = editor(&state)?;
+    slideflow_core::shape_ops::merge_command(ed.doc(), &element_ids, op)
+}
+
 /// 삽입 갤러리 미리보기 (모든 도형, size×size)
 #[tauri::command]
 pub fn shape_catalog(size: f32) -> serde_json::Value {

@@ -1,0 +1,165 @@
+/* 미디어 편집 창 (트리밍·책갈피) */
+.me-dialog {
+  width: min(640px, 92vw);
+}
+.me-player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 280px;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.me-player.is-audio {
+  height: 72px;
+  background: var(--accent-soft);
+}
+.me-player video {
+  max-width: 100%;
+  max-height: 100%;
+}
+.me-audio-time {
+  font: 600 20px/1 var(--font-mono, monospace);
+  color: var(--accent-strong);
+}
+.me-track {
+  position: relative;
+  height: 28px;
+  margin: 14px 8px 6px;
+  background: var(--hover, #f1f5f9);
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: none;
+}
+.me-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--accent-soft);
+  border-top: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+}
+.me-head {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: #ef4444;
+  pointer-events: none;
+}
+.me-handle {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 10px;
+  margin-left: -5px;
+  border-radius: 3px;
+  cursor: ew-resize;
+}
+.me-handle.is-start {
+  background: #16a34a;
+}
+.me-handle.is-end {
+  background: #dc2626;
+}
+.me-mark {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px #b45309;
+  cursor: pointer;
+}
+.me-mark.is-picked {
+  background: #b45309;
+}
+.me-controls,
+.me-times {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.me-now {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+.me-spacer {
+  flex: 1;
+}
+.me-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.me-time .ins-text {
+  width: 90px;
+}
+.me-marks {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 140px;
+  overflow: auto;
+}
+.me-marks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.me-marks li.is-picked .me-mark-time {
+  color: #b45309;
+  font-weight: 600;
+}
+.me-marks .ins-text {
+  flex: 1;
+}
+.me-mark-time {
+  width: 72px;
+  border: 0;
+  background: none;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* 녹화 중 막대 */
+.rec-bar {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  transform: translateX(-50%);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.rec-bar b {
+  font-variant-numeric: tabular-nums;
+}
+.rec-dot {
+  color: #dc2626;
+  fill: #dc2626;
+  animation: rec-blink 1s step-end infinite;
+}
+.rec-dot.is-paused {
+  animation: none;
+  opacity: 0.4;
+}
+@keyframes rec-blink {
+  50% {
+    opacity: 0.3;
+  }
+}

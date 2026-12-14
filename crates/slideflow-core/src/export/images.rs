@@ -163,6 +163,7 @@ mod tests {
                 alt: String::new(),
                 crop: Default::default(),
                 mask: None,
+                decorative: false,
             },
             interactions: vec![],
             start_hidden: false,

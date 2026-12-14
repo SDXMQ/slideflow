@@ -219,6 +219,10 @@ fn every_command_inverse_restores_document() {
             element_id: e2.clone(),
             content: TextContent::default(),
         },
+        Command::SetDocMeta {
+            title: Some("새 제목".into()),
+            lang: Some("en-US".into()),
+        },
         Command::Batch {
             commands: vec![
                 Command::SetSlideNotes {
@@ -325,7 +329,8 @@ fn export_follows_dom_contract() {
     let doc = sample::demo();
     let out = html::render_deck(&doc, &NoAssets, &ExportOptions::default());
     assert!(out.starts_with("<!DOCTYPE html>"));
-    assert!(out.contains(r#"<div class="sf-deck" data-width="1920" data-height="1080">"#));
+    assert!(out.contains(r#"<div class="sf-deck" data-width="1920" data-height="1080""#));
+    assert!(out.contains(r#"role="region" aria-roledescription="presentation""#));
     // 런타임 주석에도 예시 마크업이 있으므로 덱 본문만 센다.
     let body = out
         .split("<div class=\"sf-deck\"")
@@ -403,6 +408,7 @@ fn html_roundtrip_restores_document_and_assets() {
                 alt: "로고".into(),
                 crop: Default::default(),
                 mask: None,
+                decorative: false,
             },
             interactions: vec![],
             start_hidden: false,
@@ -534,6 +540,7 @@ fn anim_of(preset: AnimPreset, trigger: AnimTrigger, order: u32) -> Animation {
         color: None,
         amount: None,
         sequence: Default::default(),
+        more: Default::default(),
     }
 }
 
@@ -733,6 +740,56 @@ fn move_to_animation_exports_target_and_roundtrips() {
 }
 
 #[test]
+fn advanced_animation_options_export_and_validate() {
+    let mut ed = Editor::new(sample::demo());
+    let slide = ed.doc().slides[0].clone();
+    let (el, btn) = (slide.elements[0].id.clone(), slide.elements[1].id.clone());
+    let mut path = anim_of(AnimPreset::MotionPath, AnimTrigger::OnClick, 0);
+    path.more.path = vec![[0.0, 0.0], [100.0, 50.0]];
+    path.more.repeat_until = Some(RepeatUntil::NextClick);
+    path.more.trigger_el = Some(btn.clone());
+    let mut word = anim_of(AnimPreset::WipeInLeft, AnimTrigger::WithPrevious, 1);
+    word.sequence = AnimSequence::ByWord;
+    word.more.after = Some(AfterAnim::Dim);
+    word.more.rewind = true;
+    word.more.repeat = Some(3);
+    ed.apply(Command::SetAnimations {
+        element_id: el.clone(),
+        animations: vec![path.clone(), word.clone()],
+    })
+    .unwrap();
+    // 새 필드는 문서 JSON 에 camelCase 로 남고 되읽힌다
+    let json = serde_json::to_string(&path).unwrap();
+    assert!(json.contains("\"repeatUntil\":\"next-click\"") && json.contains(&format!("\"triggerEl\":\"{btn}\"")));
+    assert_eq!(serde_json::from_str::<Animation>(&json).unwrap(), path);
+    let out = html::render_slide_fragment(ed.doc(), &slide.id, &NoAssets).unwrap();
+    for want in [
+        "&quot;preset&quot;:&quot;motion-path&quot;",
+        "&quot;until&quot;:&quot;click&quot;",
+        &format!("&quot;trig&quot;:&quot;{btn}&quot;"),
+        "&quot;path&quot;:[[0,0],[100,50]]",
+        "&quot;preset&quot;:&quot;wipe-in-left&quot;",
+        "&quot;seq&quot;:&quot;word&quot;",
+        "&quot;repeat&quot;:3",
+        "&quot;rewind&quot;:true",
+        "&quot;after&quot;:&quot;dim&quot;",
+    ] {
+        assert!(out.contains(want), "{want} 없음");
+    }
+    // 잘못된 값은 거부 (Undo 기록 없이)
+    let mut bad = anim_of(AnimPreset::MotionPath, AnimTrigger::OnClick, 0);
+    bad.more.path = vec![[f32::NAN, 0.0]];
+    assert!(
+        ed.apply(Command::SetAnimations {
+            element_id: el,
+            animations: vec![bad],
+        })
+        .is_err()
+    );
+    assert!(AnimPreset::SinkDown.is_exit() && AnimPreset::Teeter.is_emphasis() && !AnimPreset::MotionPath.is_exit());
+}
+
+#[test]
 fn interactions_export_keyboard_attrs_and_reject_script_links() {
     let mut ed = Editor::new(sample::demo());
     let slide = ed.doc().slides[0].clone();
@@ -806,7 +863,8 @@ fn export_transition_hidden_multi_anim_and_theme() {
     // 요소 1(글래스 카드)에 두 번째 애니메이션: 강조 펄스를 맨 뒤에
     s1.elements[1].animations.push(anim_of(AnimPreset::Pulse, AnimTrigger::OnClick, 9));
     let out = html::render_deck(&doc, &NoAssets, &ExportOptions::default());
-    assert!(out.contains(r#"<div class="sf-deck" data-width="1920" data-height="1080" data-loop="true">"#));
+    assert!(out.contains(r#"<div class="sf-deck" data-width="1920" data-height="1080" data-loop="true""#));
+    assert!(out.contains(r#"role="region" aria-roledescription="slide""#));
     assert!(out.contains(r#"data-transition="cover" data-transition-duration="700""#));
     assert!(out.contains(
         r#"data-transition-direction="from-bottom" data-transition-sound="pop" data-advance-click="false" data-advance-after="2500" data-hidden="true""#
@@ -1309,4 +1367,114 @@ fn mark_saved_revision_keeps_dirty_when_edited_during_async_save() {
     let latest_rev = ed.revision();
     ed.mark_saved_revision(latest_rev);
     assert!(!ed.is_dirty());
+}
+
+#[test]
+fn semantic_html_and_aria_export() {
+    let mut ed = Editor::new(Presentation::new("접근성 덱"));
+    ed.apply(Command::SetDocMeta {
+        title: None,
+        lang: Some("en-US".into()),
+    })
+    .unwrap();
+    let sid = ed.doc().slides[0].id.clone();
+
+    let mut title = text_el("제목 텍스트");
+    title.id = "t1".into();
+    title.placeholder = Some(Placeholder {
+        kind: PlaceholderKind::Title,
+        index: 0,
+    });
+    let mut sub = text_el("부제목 텍스트");
+    sub.id = "t2".into();
+    sub.placeholder = Some(Placeholder {
+        kind: PlaceholderKind::Subtitle,
+        index: 0,
+    });
+    let mut deco = Element {
+        id: "img1".into(),
+        frame: Frame {
+            x: 0.0,
+            y: 0.0,
+            w: 100.0,
+            h: 100.0,
+            rotation: 0.0,
+        },
+        style: Style::default(),
+        effects: vec![],
+        animations: vec![],
+        content: Content::Image {
+            asset_id: "a1".into(),
+            alt: "무시됨".into(),
+            crop: Default::default(),
+            mask: None,
+            decorative: true,
+        },
+        interactions: vec![],
+        start_hidden: false,
+        anchor: None,
+        placeholder: None,
+        lock_aspect: false,
+        locked: false,
+        web: Default::default(),
+    };
+    let mut btn = text_el("");
+    btn.id = "btn1".into();
+    btn.content = Content::Shape {
+        shape: ShapeKind::RoundRect,
+        adjust: vec![],
+        flip_h: false,
+        flip_v: false,
+    };
+    btn.interactions = vec![Interaction {
+        trigger: InteractionTrigger::Click,
+        action: InteractionAction::NextSlide,
+    }];
+    let mut table = TableContent::new(2, 2);
+    table.first_column = true;
+    let tbl_el = Element {
+        id: "tbl1".into(),
+        content: Content::Table(table),
+        ..deco.clone()
+    };
+    deco.id = "img1".into();
+
+    let mut store = MemoryAssets::default();
+    let a = slideflow_core::assets::register_asset(
+        &mut Presentation::new("tmp"),
+        &mut store,
+        AssetKind::Image,
+        "image/png",
+        vec![1, 2],
+        None,
+    );
+    let mut doc = ed.doc().clone();
+    doc.assets.push(Asset { id: "a1".into(), ..a });
+    doc.footer = Some(Footer {
+        show_slide_number: true,
+        ..Footer::default()
+    });
+    let s = doc.slide_mut(&sid).unwrap();
+    s.elements = vec![title, sub, deco, btn, tbl_el];
+
+    let out = html::render_deck(&doc, &DataUriResolver(&store), &ExportOptions::default());
+    assert!(out.contains("<html lang=\"en-US\">"));
+    assert!(out.contains(r#"role="region" aria-roledescription="presentation" aria-label="접근성 덱""#));
+    assert!(out.contains(r#"role="region" aria-roledescription="slide" aria-label="슬라이드 1: 제목 텍스트""#));
+    assert!(out.contains("<h1 style=\"text-align:left\">제목 텍스트</h1>"));
+    assert!(out.contains("<h2 style=\"text-align:left\">부제목 텍스트</h2>"));
+    assert!(out.contains(r#"<img alt="" aria-hidden="true""#));
+    assert!(out.contains(r#"role="button" aria-label="다음 슬라이드""#));
+    assert!(out.contains("<thead>") && out.contains(r#"scope="col""#) && out.contains(r#"scope="row""#));
+    assert!(out.contains("<footer class=\"sf-footer\">"));
+
+    // 빈 언어 코드는 lang 제거로 복원 가능
+    ed.apply(Command::SetDocMeta {
+        title: None,
+        lang: Some(String::new()),
+    })
+    .unwrap();
+    assert_eq!(ed.doc().meta.lang, None);
+    ed.undo();
+    assert_eq!(ed.doc().meta.lang.as_deref(), Some("en-US"));
 }

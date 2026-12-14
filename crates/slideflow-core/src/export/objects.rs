@@ -43,19 +43,19 @@ pub(crate) fn render_table(out: &mut String, t: &TableContent, theme: &Theme) {
     for w in &t.columns {
         let _ = write!(out, "<col style=\"width:{}%\">", num(w / col_sum * 100.0));
     }
-    out.push_str("</colgroup><tbody>");
+    out.push_str("</colgroup>");
     let owner = t.covering();
-    for (ri, row) in t.rows.iter().enumerate() {
-        let header = t.header_row && ri == 0;
+    let render_row = |out: &mut String, ri: usize, row: &TableRow, header: bool| {
         let _ = write!(out, "<tr style=\"height:{}%\">", num(row.height / row_sum * 100.0));
         for (ci, cell) in row.cells.iter().enumerate() {
             if owner[ri][ci] != (ri, ci) {
                 continue; // 병합으로 가려진 칸
             }
             let (cs, rs) = covered_span(&owner, ri, ci);
-            let tag = if header { "th" } else { "td" };
+            let is_row_hdr = !header && t.first_column && ci == 0;
+            let tag = if header || is_row_hdr { "th" } else { "td" };
             let mut css = format!("text-align:{};", align_css(cell.align));
-            let banded = t.banded_rows && !header && (ri - usize::from(t.header_row)) % 2 == 0;
+            let banded = t.banded_rows && !header && (ri - usize::from(t.header_row)).is_multiple_of(2);
             match (&cell.fill, header, banded) {
                 (Some(f), _, _) => {
                     let _ = write!(css, "background:{};", color(f));
@@ -67,7 +67,7 @@ pub(crate) fn render_table(out: &mut String, t: &TableContent, theme: &Theme) {
             if let Some(c) = &cell.color {
                 let _ = write!(css, "color:{};", color(c));
             }
-            if cell.bold || header || (t.first_column && ci == 0) {
+            if cell.bold || header || is_row_hdr {
                 css.push_str("font-weight:700;");
             } else {
                 css.push_str("font-weight:400;");
@@ -75,6 +75,13 @@ pub(crate) fn render_table(out: &mut String, t: &TableContent, theme: &Theme) {
             if cell.italic {
                 css.push_str("font-style:italic;");
             }
+            let scope = if header {
+                " scope=\"col\""
+            } else if is_row_hdr {
+                " scope=\"row\""
+            } else {
+                ""
+            };
             let mut span = String::new();
             if cs > 1 {
                 let _ = write!(span, " colspan=\"{cs}\"");
@@ -84,13 +91,33 @@ pub(crate) fn render_table(out: &mut String, t: &TableContent, theme: &Theme) {
             }
             let _ = write!(
                 out,
-                "<{tag} data-cell=\"{ri},{ci}\"{span} style=\"{css}\">{}</{tag}>",
+                "<{tag} data-cell=\"{ri},{ci}\"{span}{scope} style=\"{css}\">{}</{tag}>",
                 text_lines(&cell.text)
             );
         }
         out.push_str("</tr>");
+    };
+    // row 0 이 아래 행과 세로 병합된 경우 HTML5 에서 thead/tbody 경계를 넘으면 rowspan 이 끊기므로 tbody 로 묶는다.
+    let split_thead = t.header_row
+        && !t.rows.is_empty()
+        && !(0..t.rows[0].cells.len()).any(|ci| owner[0][ci] == (0, ci) && covered_span(&owner, 0, ci).1 > 1);
+    let body_start = if split_thead {
+        out.push_str("<thead>");
+        render_row(out, 0, &t.rows[0], true);
+        out.push_str("</thead>");
+        1
+    } else {
+        0
+    };
+    if body_start < t.rows.len() {
+        out.push_str("<tbody>");
+        for (offset, row) in t.rows[body_start..].iter().enumerate() {
+            let ri = body_start + offset;
+            render_row(out, ri, row, t.header_row && ri == 0);
+        }
+        out.push_str("</tbody>");
     }
-    out.push_str("</tbody></table>");
+    out.push_str("</table>");
 }
 
 /// [`TableContent::covering`] 결과에서 (r, c) 칸이 실제로 차지하는 (열 수, 행 수).

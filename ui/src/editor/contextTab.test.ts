@@ -33,6 +33,8 @@ test("tabOnInsertOrActivate maps inserted or activated elements to contextual or
   assert.equal(contextTabForType("table"), "table");
   assert.equal(contextTabForType("zoom"), "zoom");
   assert.equal(contextTabForType("text"), null);
+  assert.equal(contextTabForType("video"), "playback");
+  assert.equal(contextTabForType("audio"), "playback");
 
   assert.equal(tabOnInsertOrActivate("image"), "picture");
   assert.equal(tabOnInsertOrActivate("table"), "table");

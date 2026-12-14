@@ -105,6 +105,14 @@
 .sf-el[data-autofit="resize"] > .sf-text-body {
   height: auto !important;
 }
+/* 시맨틱 제목 태그(h1·h2·h3)가 런 스타일·배치에 기본 여백·크기를 덮어쓰지 않도록 초기화 */
+.sf-text-body h1,
+.sf-text-body h2,
+.sf-text-body h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
 
 /* 슬라이드 배경 이미지 (core가 섹션 첫 자식으로 출력, 애니메이션 대상 아님) */
 .sf-bg {
@@ -129,6 +137,15 @@
 .sf-text-body .sf-pending,
 .sf-text-body .sf-gone {
   visibility: hidden;
+}
+/* 단어·글자 단위 애니메이션 조각 (변형이 먹도록 inline-block) */
+.sf-text-body .sf-split {
+  display: inline-block;
+  white-space: pre;
+}
+/* 트리거 애니메이션이 걸린 요소: 누를 수 있음 */
+.sf-el.sf-trigger {
+  cursor: pointer;
 }
 /* 동적 콘텐츠 전환: 떠나는 슬라이드는 배경 없이 내용만 보인다 */
 .sf-slide.sf-dyn-out {

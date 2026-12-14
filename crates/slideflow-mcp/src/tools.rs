@@ -48,6 +48,37 @@ const ANIM_PRESETS: &[&str] = &[
     "underline",
     "wave",
     "move-to",
+    "appear",
+    "wipe-in-left",
+    "wipe-in-right",
+    "wipe-in-up",
+    "wipe-in-down",
+    "split-in",
+    "wheel-in",
+    "grow-turn-in",
+    "swivel-in",
+    "bounce-in",
+    "float-in",
+    "rise-up",
+    "disappear",
+    "wipe-out-left",
+    "wipe-out-right",
+    "wipe-out-up",
+    "wipe-out-down",
+    "split-out",
+    "wheel-out",
+    "shrink-turn-out",
+    "swivel-out",
+    "bounce-out",
+    "float-out",
+    "sink-down",
+    "teeter",
+    "color-pulse",
+    "bold-flash",
+    "darken",
+    "lighten",
+    "desaturate",
+    "grow-shrink",
 ];
 
 const TRANSITIONS: &[&str] = &[
@@ -565,6 +596,7 @@ fn kind_name(c: &Content) -> &'static str {
     match c {
         Content::Text(_) => "text",
         Content::Shape { .. } => "shape",
+        Content::Path(_) => "path",
         Content::Image { .. } => "image",
         Content::Ink { .. } => "ink",
         Content::Icon { .. } => "icon",
@@ -1268,11 +1300,12 @@ fn set_animation(session: &mut Session, args: &Value) -> ToolResult<String> {
         },
         sequence: match opt_str(args, "sequence")? {
             Some(s) => {
-                check_enum(Some(s), &["as-one", "by-paragraph"], "sequence")?;
+                check_enum(Some(s), &["as-one", "by-paragraph", "by-word", "by-letter"], "sequence")?;
                 parse(json!(s), "sequence")?
             }
             None => Default::default(),
         },
+        more: Default::default(),
     };
     let mut animations = if replace { vec![] } else { el.animations.clone() };
     animations.push(anim);

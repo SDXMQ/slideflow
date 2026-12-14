@@ -6,7 +6,7 @@ use crate::model::*;
 
 use super::css::{align_css, color, css_font_name, esc_attr, esc_text, num, safe_link};
 
-pub(super) fn render_text(out: &mut String, t: &TextContent) {
+pub(super) fn render_text(out: &mut String, t: &TextContent, placeholder: Option<PlaceholderKind>) {
     let justify = match t.vertical_align {
         VerticalAlign::Top => "flex-start",
         VerticalAlign::Middle => "center",
@@ -30,8 +30,9 @@ pub(super) fn render_text(out: &mut String, t: &TextContent) {
     out.push_str("\">");
     // 열린 목록들 (바깥부터). 각 목록의 마지막 <li> 는 아직 닫지 않았다 (안쪽 목록이 그 안에 들어간다).
     let mut open: Vec<ListKind> = vec![];
+    let mut heading_emitted = false;
     for p in &t.paragraphs {
-        match p.list {
+        let block_tag = match p.list {
             Some(kind) => {
                 let depth = (p.level.min(MAX_LIST_LEVEL) as usize + 1).min(open.len() + 1);
                 while open.len() > depth {
@@ -49,14 +50,25 @@ pub(super) fn render_text(out: &mut String, t: &TextContent) {
                     open.push(kind);
                 }
                 out.push_str("<li");
+                "li"
             }
             None => {
                 while let Some(k) = open.pop() {
                     close_list(out, Some(k));
                 }
-                out.push_str("<p");
+                let tag = if !heading_emitted && placeholder == Some(PlaceholderKind::Title) {
+                    heading_emitted = true;
+                    "h1"
+                } else if !heading_emitted && placeholder == Some(PlaceholderKind::Subtitle) {
+                    heading_emitted = true;
+                    "h2"
+                } else {
+                    "p"
+                };
+                let _ = write!(out, "<{tag}");
+                tag
             }
-        }
+        };
         let _ = write!(out, " style=\"text-align:{}", align_css(p.align));
         paragraph_css(out, p);
         out.push_str("\">");
@@ -67,7 +79,7 @@ pub(super) fn render_text(out: &mut String, t: &TextContent) {
             render_run(out, r);
         }
         if p.list.is_none() {
-            out.push_str("</p>");
+            let _ = write!(out, "</{block_tag}>");
         }
     }
     while let Some(k) = open.pop() {

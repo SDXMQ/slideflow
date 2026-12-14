@@ -1,0 +1,109 @@
+/* 점 편집 (canvas/layers/pathEdit.tsx). 좌표는 스테이지 px */
+.pe-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pe-frame {
+  position: absolute;
+  transform-origin: 50% 50%;
+}
+.pe-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.pe-hit {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+  cursor: copy;
+}
+.pe-path {
+  fill: none;
+  stroke: #d1343b;
+  pointer-events: none;
+}
+.pe-node {
+  fill: #111;
+  stroke: #fff;
+  pointer-events: auto;
+  cursor: move;
+}
+.pe-node.is-on {
+  fill: #fff;
+  stroke: #111;
+}
+.pe-handles line {
+  stroke: #444;
+  pointer-events: none;
+}
+.pe-handles circle {
+  fill: #fff;
+  stroke: #444;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.pe-toolbar {
+  position: absolute;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--popover-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  white-space: nowrap;
+  pointer-events: auto;
+  font-size: 12px;
+}
+.pe-title {
+  padding: 0 6px;
+  color: var(--text-muted, inherit);
+  font-weight: 600;
+}
+.pe-toolbar button {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pe-toolbar button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.pe-toolbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pe-toolbar button.is-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 이동 경로 (canvas/layers/animpath.tsx) */
+.ap-line {
+  fill: none;
+  stroke: #6b7280;
+  pointer-events: none;
+}
+.ap-path.is-target .ap-line {
+  stroke: #2563eb;
+}
+.ap-ghost {
+  fill: none;
+  stroke: #9ca3af;
+  pointer-events: none;
+}
+.ap-start {
+  fill: #16a34a;
+  pointer-events: none;
+}
+.ap-end {
+  fill: #dc2626;
+  pointer-events: none;
+}

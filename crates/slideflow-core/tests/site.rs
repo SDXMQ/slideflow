@@ -52,6 +52,7 @@ fn deck_with_image() -> (Presentation, MemoryAssets) {
                 alt: "로고".into(),
                 crop: Default::default(),
                 mask: None,
+                decorative: false,
             },
             interactions: vec![],
             start_hidden: false,

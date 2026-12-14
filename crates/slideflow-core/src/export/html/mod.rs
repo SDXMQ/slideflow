@@ -155,7 +155,12 @@ pub use text::number_style_css;
 
 /// `<head>` 공통 부분: charset, viewport, generator, 제목, 웹폰트 링크.
 pub(crate) fn push_head_meta(out: &mut String, doc: &Presentation) {
-    out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
+    let lang = doc.meta.lang.as_deref().filter(|l| is_valid_lang(l)).unwrap_or("ko");
+    let _ = writeln!(
+        out,
+        "<!DOCTYPE html>\n<html lang=\"{}\">\n<head>\n<meta charset=\"utf-8\">",
+        esc_attr(lang)
+    );
     out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     let _ = writeln!(out, "<meta name=\"generator\" content=\"SlideFlow {}\">", env!("CARGO_PKG_VERSION"));
     let _ = writeln!(out, "<title>{}</title>", esc_text(&doc.meta.title));
@@ -187,7 +192,16 @@ pub fn render_deck_markup(doc: &Presentation, assets: &dyn AssetResolver) -> Str
             let _ = write!(out, " {attr}=\"{}\"", esc_attr(&c));
         }
     }
-    out.push_str(">\n");
+    let deck_label = if doc.meta.title.trim().is_empty() {
+        "프레젠테이션"
+    } else {
+        doc.meta.title.trim()
+    };
+    let _ = writeln!(
+        out,
+        " role=\"region\" aria-roledescription=\"presentation\" aria-label=\"{}\">",
+        esc_attr(deck_label)
+    );
     for slide in &doc.slides {
         render_slide(&mut out, doc, slide, assets);
     }
@@ -286,6 +300,37 @@ pub(super) fn render_slide(out: &mut String, doc: &Presentation, slide: &Slide, 
     }
 }
 
+fn slide_aria_label(doc: &Presentation, slide: &Slide) -> String {
+    let title = slide
+        .elements
+        .iter()
+        .find(|e| e.placeholder.as_ref().is_some_and(|p| p.kind == PlaceholderKind::Title))
+        .and_then(|e| match &e.content {
+            Content::Text(t) => {
+                let s = t
+                    .paragraphs
+                    .iter()
+                    .flat_map(|p| p.runs.iter().map(|r| r.text.as_str()))
+                    .collect::<String>();
+                let trimmed = s.split_whitespace().collect::<Vec<_>>().join(" ");
+                if trimmed.is_empty() { None } else { Some(trimmed) }
+            }
+            _ => None,
+        });
+    match doc.slide_index(&slide.id) {
+        Some(idx) => match title {
+            Some(t) => format!("슬라이드 {}: {t}", idx + 1),
+            None => format!("슬라이드 {}", idx + 1),
+        },
+        None => slide
+            .name
+            .as_deref()
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or("슬라이드 레이아웃")
+            .to_string(),
+    }
+}
+
 pub(super) fn render_slide_body(out: &mut String, doc: &Presentation, slide: &Slide, assets: &dyn AssetResolver) {
     let layers = backdrops(doc, slide);
     let bg = slide
@@ -303,6 +348,11 @@ pub(super) fn render_slide_body(out: &mut String, doc: &Presentation, slide: &Sl
         easing_css(t.easing),
     );
     write_slide_extras(out, slide);
+    let _ = write!(
+        out,
+        " role=\"region\" aria-roledescription=\"slide\" aria-label=\"{}\"",
+        esc_attr(&slide_aria_label(doc, slide))
+    );
     let _ = write!(
         out,
         " style=\"{}{}{}\">",
@@ -490,7 +540,7 @@ mod tests {
             ..Default::default()
         };
         let mut out = String::new();
-        render_text(&mut out, &t);
+        render_text(&mut out, &t, None);
         // 수준 5 는 한 단계 깊게만 (수준 2) 들어간다
         assert!(
             out.contains("<ul><li style=\"text-align:left\">하나<ul><li style=\"text-align:left\">둘<ul><li"),
@@ -618,6 +668,7 @@ mod tests {
                 media: MediaOptions {
                     autoplay: true,
                     looping: true,
+                    ..Default::default()
                 },
             },
             Style::default(),
@@ -713,6 +764,7 @@ mod tests {
                 media: MediaOptions {
                     autoplay: true,
                     looping: false,
+                    ..Default::default()
                 },
             },
             Style::default(),

@@ -179,6 +179,7 @@ pub(super) fn frame_css(f: &Frame) -> String {
 /// SVG 로 그리는 도형인지 (사각형·타원 등 CSS 로 그리는 도형이 아닌 것)
 pub(super) fn is_svg_shape(el: &Element) -> bool {
     matches!(&el.content, Content::Shape { shape, adjust, .. } if !shapes::css_drawn(*shape, adjust))
+        || matches!(&el.content, Content::Path(_))
 }
 
 /// 그림 채우기의 에셋과 주소 (채울 수 없는 요소·없는 에셋이면 None)
@@ -186,8 +187,9 @@ pub(super) fn fill_image<'a>(doc: &'a Presentation, el: &Element, assets: &dyn A
     let Fill::Image { asset_id, fit } = &el.style.fill else {
         return None;
     };
-    let fillable =
-        matches!(&el.content, Content::Text(_)) || matches!(&el.content, Content::Shape { shape, .. } if *shape != ShapeKind::Line);
+    let fillable = matches!(&el.content, Content::Text(_))
+        || matches!(&el.content, Content::Shape { shape, .. } if *shape != ShapeKind::Line)
+        || matches!(&el.content, Content::Path(p) if p.has_fill());
     if !fillable {
         return None;
     }
@@ -207,7 +209,8 @@ pub(super) fn style_css(css: &mut String, st: &Style, content: &Content) {
     // SVG 로 그리는 도형: 채우기·테두리·그림자는 SVG 쪽 (그림자는 drop-shadow)
     // 도형 모양으로 오린 그림도 같다: 사각 배경·테두리 대신 오린 모양을 따른다 (테두리는 SVG 로 덧그림)
     let svg_shape = matches!(content, Content::Shape { shape, adjust, .. } if !shapes::css_drawn(*shape, adjust))
-        || matches!(content, Content::Image { mask: Some(_), .. });
+        || matches!(content, Content::Image { mask: Some(_), .. })
+        || matches!(content, Content::Path(_));
     if !svg_shape {
         match &st.fill {
             Fill::None => {}
@@ -540,6 +543,38 @@ pub(super) fn anim_name(p: AnimPreset) -> &'static str {
         AnimPreset::Underline => "underline",
         AnimPreset::Wave => "wave",
         AnimPreset::MoveTo => "move-to",
+        AnimPreset::Appear => "appear",
+        AnimPreset::WipeInLeft => "wipe-in-left",
+        AnimPreset::WipeInRight => "wipe-in-right",
+        AnimPreset::WipeInUp => "wipe-in-up",
+        AnimPreset::WipeInDown => "wipe-in-down",
+        AnimPreset::SplitIn => "split-in",
+        AnimPreset::WheelIn => "wheel-in",
+        AnimPreset::GrowTurnIn => "grow-turn-in",
+        AnimPreset::SwivelIn => "swivel-in",
+        AnimPreset::BounceIn => "bounce-in",
+        AnimPreset::FloatIn => "float-in",
+        AnimPreset::RiseUp => "rise-up",
+        AnimPreset::Disappear => "disappear",
+        AnimPreset::WipeOutLeft => "wipe-out-left",
+        AnimPreset::WipeOutRight => "wipe-out-right",
+        AnimPreset::WipeOutUp => "wipe-out-up",
+        AnimPreset::WipeOutDown => "wipe-out-down",
+        AnimPreset::SplitOut => "split-out",
+        AnimPreset::WheelOut => "wheel-out",
+        AnimPreset::ShrinkTurnOut => "shrink-turn-out",
+        AnimPreset::SwivelOut => "swivel-out",
+        AnimPreset::BounceOut => "bounce-out",
+        AnimPreset::FloatOut => "float-out",
+        AnimPreset::SinkDown => "sink-down",
+        AnimPreset::Teeter => "teeter",
+        AnimPreset::ColorPulse => "color-pulse",
+        AnimPreset::BoldFlash => "bold-flash",
+        AnimPreset::Darken => "darken",
+        AnimPreset::Lighten => "lighten",
+        AnimPreset::Desaturate => "desaturate",
+        AnimPreset::GrowShrink => "grow-shrink",
+        AnimPreset::MotionPath => "motion-path",
     }
 }
 

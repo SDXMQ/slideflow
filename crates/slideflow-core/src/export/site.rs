@@ -84,7 +84,7 @@ fn ext_from_mime(mime: &str) -> &'static str {
         "image/webp" => "webp",
         "image/svg+xml" => "svg",
         "video/mp4" => "mp4",
-        "video/webm" => "webm",
+        "video/webm" | "audio/webm" => "webm",
         "audio/mpeg" => "mp3",
         "audio/wav" => "wav",
         "audio/ogg" => "ogg",

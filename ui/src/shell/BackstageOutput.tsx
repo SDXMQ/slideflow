@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { FileImage, FileText, Printer } from "lucide-react";
+import { FileImage, FileText, FileVideo, Printer } from "lucide-react";
 import { exportImages, exportPdf, parseSlideNumbers, type RasterExportResult, type SlideRange } from "../editor/exportRaster.ts";
 import { printSlides, type PrintOptions } from "../editor/print.ts";
+import { exportVideo, type VideoFormat } from "../editor/exportVideo.ts";
 import { useEditor } from "../editor/store.ts";
 
 /**
- * 파일(백스테이지)의 인쇄 쪽과 그림 내보내기 카드 (PDF·PNG·JPG).
+ * 파일(백스테이지)의 인쇄 쪽과 그림·비디오 내보내기 카드 (PDF·PNG·JPG·MP4·WebM·GIF).
  * 슬라이드 범위 고르기는 둘이 같이 쓴다.
  */
 
@@ -158,7 +159,121 @@ export function RasterExportCards() {
           <Done result={imgDone} busy={busy?.which === "img" ? busy.text : null} />
         </div>
       </div>
+      <VideoExportCard />
     </>
+  );
+}
+
+/** 비디오·GIF 카드: 애니메이션과 전환을 저절로 넘기며 녹화한 것처럼 저장 */
+function VideoExportCard() {
+  const range = useRange();
+  const [format, setFormat] = useState<VideoFormat>("mp4");
+  const [width, setWidth] = useState("1920");
+  const [gifWidth, setGifWidth] = useState("960");
+  const [fps, setFps] = useState("30");
+  const [gifFps, setGifFps] = useState("15");
+  const [seconds, setSeconds] = useState("5");
+  const [hidden, setHidden] = useState(false);
+  const [done, setDone] = useState<RasterExportResult | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const gif = format === "gif";
+  const secs = Number(seconds);
+  const badSecs = !(secs >= 0 && secs <= 600);
+  return (
+    <div className="bs-card">
+      <FileVideo size={32} strokeWidth={1.4} />
+      <div>
+        <h2>비디오 (MP4·WebM·GIF)</h2>
+        <p>
+          애니메이션과 화면 전환을 저절로 넘기며 동영상으로 저장합니다. 클릭 단계는 앞 효과가 끝나고 1초 뒤에 넘어가고, 슬라이드에 "다음 시간 후"가 있으면 그 시간만큼
+          머뭅니다. 소리와 슬라이드 속 비디오·웹 페이지·3D 는 들어가지 않습니다.
+        </p>
+        <label className="bs-field">
+          형식
+          <select value={format} onChange={(e) => setFormat(e.target.value as VideoFormat)}>
+            <option value="mp4">MP4 (어디서나 재생)</option>
+            <option value="webm">WebM (웹용)</option>
+            <option value="gif">GIF 애니메이션 (소리 없음, 파일 큼)</option>
+          </select>
+        </label>
+        <RangeField kind={range.kind} text={range.text} onKind={range.setKind} onText={range.setText} />
+        <label className="bs-field">
+          크기
+          {gif ? (
+            <select value={gifWidth} onChange={(e) => setGifWidth(e.target.value)}>
+              <option value="480">480px</option>
+              <option value="720">720px</option>
+              <option value="960">960px</option>
+            </select>
+          ) : (
+            <select value={width} onChange={(e) => setWidth(e.target.value)}>
+              <option value="1280">HD (1280px)</option>
+              <option value="1920">Full HD (1920px)</option>
+              <option value="3840">4K (3840px)</option>
+            </select>
+          )}
+        </label>
+        <label className="bs-field">
+          초당 프레임
+          {gif ? (
+            <select value={gifFps} onChange={(e) => setGifFps(e.target.value)}>
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="25">25</option>
+            </select>
+          ) : (
+            <select value={fps} onChange={(e) => setFps(e.target.value)}>
+              <option value="24">24</option>
+              <option value="30">30</option>
+              <option value="60">60</option>
+            </select>
+          )}
+        </label>
+        <label className="bs-field">
+          슬라이드마다 머무는 시간 (초)
+          <input
+            className={`bs-range${badSecs ? " is-bad" : ""}`}
+            type="number"
+            min={0}
+            max={600}
+            step={0.5}
+            value={seconds}
+            aria-invalid={badSecs}
+            onChange={(e) => setSeconds(e.target.value)}
+          />
+        </label>
+        {range.kind === "all" && <HiddenCheck value={hidden} onChange={setHidden} />}
+        <button
+          type="button"
+          className="bs-primary"
+          disabled={busy !== null || badSecs}
+          onClick={async () => {
+            setDone(null);
+            setBusy("준비 중…");
+            try {
+              setDone(
+                await exportVideo(
+                  {
+                    format,
+                    width: Number(gif ? gifWidth : width),
+                    fps: Number(gif ? gifFps : fps),
+                    slideSeconds: secs,
+                    range: range.range,
+                    includeHidden: hidden,
+                  },
+                  setBusy,
+                ),
+              );
+            } finally {
+              setBusy(null);
+            }
+          }}
+        >
+          비디오 만들기
+        </button>
+        <Done result={done} busy={busy} />
+      </div>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { frameOf, framesCommand } from "../editor/breakpoint.ts";
 import { Baseline, PaintBucket, Scaling, Sparkles, SquareDashed, TextCursorInput } from "lucide-react";
 import { boundsOf } from "../canvas/geometry.ts";
@@ -28,7 +28,7 @@ const round = (v: number) => Math.round(v * 10) / 10;
 const pct = (alpha: number) => Math.round((1 - alpha) * 100);
 
 /** 사각형·타원 말고 SVG 로 그리는 도형 (모서리 반경 대신 조절값을 쓴다) */
-const svgShape = (el: Element) => el.content.type === "shape" && !CSS_SHAPES.has(el.content.shape);
+const svgShape = (el: Element) => (el.content.type === "shape" && !CSS_SHAPES.has(el.content.shape)) || el.content.type === "path";
 
 /** 선택 요소들의 frame 을 한 번에 커밋 */
 function setFrames(els: Element[], fn: (f: Frame) => Frame) {
@@ -216,12 +216,16 @@ function ThemeSwatches({ onPick }: { onPick: (c: string) => void }) {
 
 function FillAndLine({ els }: { els: Element[] }) {
   const theme = useEditor((s) => s.doc?.theme.colors);
-  const images = useEditor((s) => s.doc?.assets.filter((a) => a.kind === "image") ?? []);
+  // 셀렉터는 같은 참조를 돌려줘야 한다 (매번 새 배열이면 다시 그리기가 끝없이 돈다)
+  const assets = useEditor((s) => s.doc?.assets);
+  const images = useMemo(() => assets?.filter((a) => a.kind === "image") ?? [], [assets]);
   const first = els[0].style;
   const fill = first.fill;
   const solid = fill.type === "solid" ? fill.color : null;
   const base = solid ?? (fill.type === "linearGradient" ? fill.stops[0]?.color : null) ?? theme?.[1] ?? "#2563eb";
-  const canImage = els.every((e) => e.content.type === "text" || (e.content.type === "shape" && e.content.shape !== "line"));
+  const canImage = els.every(
+    (e) => e.content.type === "text" || (e.content.type === "shape" && e.content.shape !== "line") || (e.content.type === "path" && e.content.subpaths.some((s) => s.closed)),
+  );
   const border = first.border;
   const setBorder = (b: Border | undefined) => setStyles((s) => ({ ...s, border: b }));
 

@@ -221,7 +221,7 @@ pub(crate) fn render_diagram(out: &mut String, d: &DiagramContent, theme: &Theme
     layout(&mut cx, &mut nodes);
     let _ = write!(
         out,
-        "<div class=\"sf-dg\"><svg class=\"sf-dg-lines\" viewBox=\"0 0 {} {}\" preserveAspectRatio=\"none\" aria-hidden=\"true\">{}</svg>{nodes}</div>",
+        "<div class=\"sf-dg\" role=\"region\" aria-label=\"다이어그램\"><svg class=\"sf-dg-lines\" viewBox=\"0 0 {} {}\" preserveAspectRatio=\"none\" aria-hidden=\"true\">{}</svg>{nodes}</div>",
         num(w),
         num(h),
         cx.svg

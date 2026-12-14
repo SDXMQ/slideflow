@@ -331,6 +331,7 @@ impl Ctx {
                 alt,
                 crop,
                 mask: None,
+                decorative: false,
             },
         );
         el.lock_aspect = true;

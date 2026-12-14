@@ -34,6 +34,7 @@ fn doc_with_picture(crop: ImageCrop, mask: Option<ShapeKind>) -> (Presentation, 
         alt: "그림".into(),
         crop,
         mask,
+        decorative: false,
     };
     doc.slides[0].elements.push(el);
     (doc, store)
