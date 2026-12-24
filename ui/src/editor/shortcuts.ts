@@ -3,7 +3,7 @@ import { toggleRunMark, groupSelection, ungroupSelection, copySelection, cutSele
 import { useSystemPaste } from "./clipboard.ts";
 import { openDocument, saveDocument } from "./file.ts";
 import { newPresentation } from "../shell/ModePickDialog.tsx";
-import { openBackstage } from "../shell/backstage.ts";
+import { closeBackstage, openBackstage } from "../shell/backstage.ts";
 import { currentSlide, editor } from "./store.ts";
 import { nextSpellTarget } from "./proofing.ts";
 
@@ -67,7 +67,10 @@ export function useGlobalShortcuts() {
       if (!ctrl && (e.key === "Enter" || e.key === " ") && t?.closest?.("button, a[href], summary, [role='button'], [role='menuitem'], [role='tab'], [role='radio'], [role='option'], [role='checkbox']")) return;
       if (e.key.startsWith("Arrow") && t?.closest?.("[role='menu'], [role='menubar'], [role='tablist'], [role='radiogroup'], [role='listbox'], [role='slider']")) return;
       // 파일(백스테이지) 화면이 열려 있으면 뒤에 숨은 캔버스를 건드리지 않는다
-      if (document.querySelector(".backstage")) return;
+      if (document.querySelector(".backstage")) {
+        if (e.key === "Escape" && !document.querySelector(".ins-modal-backdrop")) closeBackstage();
+        return;
+      }
 
       const run = (fn: () => unknown) => {
         e.preventDefault();

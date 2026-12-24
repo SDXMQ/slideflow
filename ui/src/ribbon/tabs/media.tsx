@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark,
@@ -38,24 +38,32 @@ const VOLUME_PRESETS = [
   { label: "낮음 (20%)", value: 0.2 },
 ];
 
+/** 캔버스에 그려진 미디어 요소. 왼쪽 축소판에도 같은 요소가 있으므로 캔버스 안에서만 찾는다 */
 function findMediaNode(elementId: string): HTMLMediaElement | null {
-  return document.querySelector<HTMLMediaElement>(
-    `.slide-render [data-el-id="${CSS.escape(elementId)}"] video, .slide-render [data-el-id="${CSS.escape(elementId)}"] audio`,
-  );
+  const el = `.canvas-stage .slide-render [data-el-id="${CSS.escape(elementId)}"]`;
+  return document.querySelector<HTMLMediaElement>(`${el} video, ${el} audio`);
 }
 
 function TrimDialog({
   title,
   media,
   durationMs,
+  previewSrc,
   onClose,
 }: {
   title: string;
   media: MediaOptions;
   durationMs: number;
+  /** 비디오면 자를 지점의 화면을 보여 줄 주소 */
+  previewSrc?: string;
   onClose: () => void;
 }) {
-  const maxMs = Math.max(durationMs || 0, media.trimEndMs ?? 0, (media.trimStartMs ?? 0) + 1000, 10_000);
+  // 길이를 아직 모르면 넉넉히 잡는다
+  const maxMs = durationMs || Math.max(media.trimEndMs ?? 0, (media.trimStartMs ?? 0) + 1000, 10_000);
+  const previewRef = useRef<HTMLVideoElement>(null);
+  const seek = (ms: number | null) => {
+    if (previewRef.current && ms !== null) previewRef.current.currentTime = ms / 1000;
+  };
   const [startText, setStartText] = useState(() => formatTimeMs(media.trimStartMs ?? 0));
   const [endText, setEndText] = useState(() => formatTimeMs(media.trimEndMs ?? (durationMs || maxMs)));
   const [err, setErr] = useState("");
@@ -82,7 +90,7 @@ function TrimDialog({
     }
     await setMediaOptions({
       trimStartMs: s > 0 ? s : undefined,
-      trimEndMs: e,
+      trimEndMs: durationMs && e >= durationMs ? undefined : e,
     });
     onClose();
   };
@@ -102,6 +110,9 @@ function TrimDialog({
           </button>
         </div>
         <div className="ins-modal-body media-trim-body">
+          {previewSrc && (
+            <video ref={previewRef} className="media-trim-preview" src={previewSrc} muted preload="auto" onLoadedMetadata={() => seek(media.trimStartMs ?? 0)} />
+          )}
           <label className="media-trim-row">
             <span>시작 시간</span>
             <input
@@ -110,6 +121,7 @@ function TrimDialog({
               onChange={(e) => {
                 setErr("");
                 setStartText(e.target.value);
+                seek(parseTimeMs(e.target.value));
               }}
             />
           </label>
@@ -122,6 +134,7 @@ function TrimDialog({
             onChange={(e) => {
               setErr("");
               setStartText(formatTimeMs(Number(e.target.value)));
+              seek(Number(e.target.value));
             }}
           />
           <label className="media-trim-row">
@@ -132,6 +145,7 @@ function TrimDialog({
               onChange={(e) => {
                 setErr("");
                 setEndText(e.target.value);
+                seek(parseTimeMs(e.target.value));
               }}
             />
           </label>
@@ -144,6 +158,7 @@ function TrimDialog({
             onChange={(e) => {
               setErr("");
               setEndText(formatTimeMs(Number(e.target.value)));
+              seek(Number(e.target.value));
             }}
           />
           {err && <div className="media-trim-err">{err}</div>}
@@ -178,30 +193,38 @@ function MediaTab() {
   const [trimOpen, setTrimOpen] = useState(false);
 
   const elId = el?.id ?? "";
+  const trimEndMs = el?.content.media.trimEndMs;
+  const trimEndRef = useRef(trimEndMs);
+  trimEndRef.current = trimEndMs;
   useEffect(() => {
     setPlaying(false);
     setCurMs(0);
     setDurMs(0);
     if (!elId) return;
-    const node = findMediaNode(elId);
-    if (!node) return;
+    // 옵션을 바꾸면 캔버스가 다시 그려져 미디어 요소가 새로 생긴다. 문서에서 이벤트를 받아 새 요소도 따라가고,
+    // 새 요소는 보던 위치와 재생 상태를 이어받는다.
+    let last: { node: HTMLMediaElement; time: number; playing: boolean } | null = null;
     const sync = () => {
+      const node = findMediaNode(elId);
+      if (!node) return;
+      if (last && last.node !== node) {
+        if (node.readyState < HTMLMediaElement.HAVE_METADATA) return;
+        node.currentTime = last.time;
+        if (last.playing) void node.play().catch(() => {});
+      }
+      const end = trimEndRef.current;
+      if (end !== undefined && !node.paused && node.currentTime * 1000 >= end) node.pause();
+      last = { node, time: node.currentTime || 0, playing: last && last.node !== node ? last.playing : !node.paused && !node.ended };
       setPlaying(!node.paused && !node.ended);
       setCurMs(Math.round((node.currentTime || 0) * 1000));
       setDurMs(Number.isFinite(node.duration) ? Math.round(node.duration * 1000) : 0);
     };
     sync();
-    node.addEventListener("play", sync);
-    node.addEventListener("pause", sync);
-    node.addEventListener("ended", sync);
-    node.addEventListener("timeupdate", sync);
-    node.addEventListener("loadedmetadata", sync);
+    // 미디어 이벤트는 버블링하지 않으므로 캡처로 받는다
+    const events = ["play", "pause", "ended", "timeupdate", "loadedmetadata"];
+    for (const e of events) document.addEventListener(e, sync, true);
     return () => {
-      node.removeEventListener("play", sync);
-      node.removeEventListener("pause", sync);
-      node.removeEventListener("ended", sync);
-      node.removeEventListener("timeupdate", sync);
-      node.removeEventListener("loadedmetadata", sync);
+      for (const e of events) document.removeEventListener(e, sync, true);
     };
   }, [elId, currentSlideId]);
 
@@ -219,9 +242,9 @@ function MediaTab() {
     if (node.paused || node.ended) {
       node.volume = effectiveVol;
       node.muted = !!media.muted;
-      if (media.trimStartMs && node.currentTime * 1000 < media.trimStartMs) {
-        node.currentTime = media.trimStartMs / 1000;
-      }
+      const at = node.currentTime * 1000;
+      const start = media.trimStartMs ?? 0;
+      if (at < start || (media.trimEndMs !== undefined && at >= media.trimEndMs)) node.currentTime = start / 1000;
       void node.play().catch(() => {});
     } else {
       node.pause();
@@ -431,6 +454,7 @@ function MediaTab() {
           title={isVideo ? "비디오 자르기" : "오디오 자르기"}
           media={media}
           durationMs={durMs}
+          previewSrc={isVideo ? findMediaNode(el.id)?.currentSrc : undefined}
           onClose={() => setTrimOpen(false)}
         />
       )}

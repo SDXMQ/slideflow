@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileImage, FileText, FileVideo, Printer } from "lucide-react";
 import { exportImages, exportPdf, parseSlideNumbers, type RasterExportResult, type SlideRange } from "../editor/exportRaster.ts";
 import { printSlides, type PrintOptions } from "../editor/print.ts";
 import { exportVideo, type VideoFormat } from "../editor/exportVideo.ts";
 import { useEditor } from "../editor/store.ts";
+import { useBackstage } from "./backstage.ts";
 
 /**
  * 파일(백스테이지)의 인쇄 쪽과 그림·비디오 내보내기 카드 (PDF·PNG·JPG·MP4·WebM·GIF).
@@ -168,7 +169,13 @@ export function RasterExportCards() {
 /** 비디오·GIF 카드: 애니메이션과 전환을 저절로 넘기며 녹화한 것처럼 저장 */
 function VideoExportCard() {
   const range = useRange();
-  const [format, setFormat] = useState<VideoFormat>("mp4");
+  // 녹음/녹화 탭의 "비디오로·GIF로 내보내기" 로 왔으면 그 형식으로 이 카드부터 보인다
+  const wanted = useBackstage((s) => s.video);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [format, setFormat] = useState<VideoFormat>(wanted ?? "mp4");
+  useEffect(() => {
+    if (wanted) cardRef.current?.scrollIntoView({ block: "center" });
+  }, [wanted]);
   const [width, setWidth] = useState("1920");
   const [gifWidth, setGifWidth] = useState("960");
   const [fps, setFps] = useState("30");
@@ -181,7 +188,7 @@ function VideoExportCard() {
   const secs = Number(seconds);
   const badSecs = !(secs >= 0 && secs <= 600);
   return (
-    <div className="bs-card">
+    <div ref={cardRef} className="bs-card">
       <FileVideo size={32} strokeWidth={1.4} />
       <div>
         <h2>비디오 (MP4·WebM·GIF)</h2>

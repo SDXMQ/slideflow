@@ -40,7 +40,9 @@ function CodeBlockPane() {
   if (!el || !c) {
     return (
       <div className="bg-pane bg-muted">
-        코드 블록을 선택하면 HTML·CSS·JS 를 고칠 수 있습니다. 삽입 탭의 <b>코드 블록</b>에서 three.js·p5.js·물리 같은 템플릿으로 넣을 수 있어요.
+        <span>
+          코드 블록을 선택하면 HTML·CSS·JS 를 고칠 수 있습니다. 삽입 탭의 <b>코드 블록</b>에서 three.js·p5.js·물리 같은 템플릿으로 넣을 수 있어요.
+        </span>
       </div>
     );
   }

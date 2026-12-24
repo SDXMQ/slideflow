@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Disc, Mic, Pause, Play, Square, Video, X } from "lucide-react";
 import { formatRecTime } from "../../editor/captureUtils.ts";
 import { insertMediaFile } from "../../editor/insert.ts";
@@ -17,6 +18,7 @@ export function ScreenRecordDialog({ mode, onClose }: { mode: "screen" | "audio"
   const chunksRef = useRef<Blob[]>([]);
   const sinceRef = useRef(0);
   const accumRef = useRef(0);
+  const openRef = useRef(true);
 
   const stopTracks = () => {
     streamRef.current?.getTracks().forEach((t) => {
@@ -30,7 +32,13 @@ export function ScreenRecordDialog({ mode, onClose }: { mode: "screen" | "audio"
     if (previewRef.current) previewRef.current.srcObject = null;
   };
 
-  useEffect(() => () => stopTracks(), []);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+      stopTracks();
+    };
+  }, []);
 
   useEffect(() => {
     if (state !== "recording") return;
@@ -57,6 +65,8 @@ export function ScreenRecordDialog({ mode, onClose }: { mode: "screen" | "audio"
         stream = await md.getUserMedia({ audio: true, video: false });
       }
       streamRef.current = stream;
+      // 권한을 묻는 사이 창을 닫았으면 녹화를 시작하지 않는다
+      if (!openRef.current) return stopTracks();
       if (mode === "screen" && previewRef.current) {
         previewRef.current.srcObject = stream;
         void previewRef.current.play().catch(() => {});
@@ -138,10 +148,10 @@ export function ScreenRecordDialog({ mode, onClose }: { mode: "screen" | "audio"
     }
   };
 
-  return (
-    <div className="ins-backdrop" onMouseDown={() => state === "idle" && onClose()}>
-      <div className="ins-modal rec-dialog" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="ins-modal-head">
+  return createPortal(
+    <div className="ins-modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && state === "idle" && onClose()}>
+      <div className="ins-modal rec-dialog" role="dialog" aria-label={mode === "screen" ? "화면 녹화" : "오디오 녹음"}>
+        <div className="ins-modal-title">
           <span>
             {mode === "screen" ? <Video size={16} /> : <Mic size={16} />}{" "}
             {mode === "screen" ? "화면 녹화" : "오디오 녹음"}
@@ -185,6 +195,7 @@ export function ScreenRecordDialog({ mode, onClose }: { mode: "screen" | "audio"
           {err && <p className="ins-error">{err}</p>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
