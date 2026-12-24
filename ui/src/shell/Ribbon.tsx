@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { isVisibleIn } from "../editor/mode.ts";
 import { useEditor } from "../editor/store.ts";
 import { ribbonTabs } from "../ribbon/registry.ts";
@@ -49,9 +49,9 @@ export function Ribbon() {
         </button>
       </nav>
       {!collapsed && current && (
-        <div className="ribbon" role="tabpanel">
+        <RibbonStrip key={current.id}>
           <current.Component />
-        </div>
+        </RibbonStrip>
       )}
       {bs && (
         <div className="backstage">
@@ -59,6 +59,61 @@ export function Ribbon() {
         </div>
       )}
     </>
+  );
+}
+
+/** 리본 본문: 창이 좁아 다 안 들어가면 양 끝 화살표나 휠로 옆으로 넘긴다 */
+function RibbonStrip({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
+    const onWheel = (e: WheelEvent) => {
+      // 리본 위에 뜬 메뉴·갤러리 안의 휠은 그대로 둔다
+      if (e.deltaX || el.scrollWidth <= el.clientWidth || (e.target as Element).closest(".popover")) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    update();
+    const size = new ResizeObserver(update);
+    size.observe(el);
+    // 선택에 따라 그룹이 늘거나 줄 때
+    const dom = new MutationObserver(update);
+    dom.observe(el, { childList: true, subtree: true });
+    el.addEventListener("scroll", update);
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      size.disconnect();
+      dom.disconnect();
+      el.removeEventListener("scroll", update);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+
+  const page = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.7, behavior: "smooth" });
+  return (
+    <div className="ribbon-wrap">
+      <div ref={ref} className="ribbon" role="tabpanel">
+        {children}
+      </div>
+      {more.left && (
+        <button type="button" className="ribbon-more is-left" title="리본 왼쪽 보기" onClick={() => page(-1)}>
+          <ChevronLeft size={16} />
+        </button>
+      )}
+      {more.right && (
+        <button type="button" className="ribbon-more is-right" title="리본 오른쪽 더 보기" onClick={() => page(1)}>
+          <ChevronRight size={16} />
+        </button>
+      )}
+    </div>
   );
 }
 

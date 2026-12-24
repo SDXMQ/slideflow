@@ -34,16 +34,6 @@ export function buildNarrationClearCommands(
   return cmds;
 }
 
-/** 비디오 내보내기 시 각 슬라이드의 재생 길이(ms) 계산 (advanceAfterMs 우선, 없으면 기본 초) */
-export function computeSlideDurations(doc: Presentation, slideIds: Id[], defaultSec: number): number[] {
-  const fallbackMs = Math.max(500, Math.round(defaultSec * 1000));
-  const map = new Map(doc.slides.map((s) => [s.id, s]));
-  return slideIds.map((id) => {
-    const ms = map.get(id)?.transition.advanceAfterMs;
-    return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? Math.max(500, ms) : fallbackMs;
-  });
-}
-
 /** 녹화 경과 시간 포맷 (mm:ss) */
 export function formatRecTime(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000));

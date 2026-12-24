@@ -1,7 +1,7 @@
 pub mod chart;
+pub mod code;
 pub mod diagram;
 pub mod effects;
-pub mod gif;
 pub mod html;
 pub mod images;
 pub mod objects;

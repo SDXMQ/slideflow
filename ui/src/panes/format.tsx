@@ -74,8 +74,8 @@ function setAnchors(next: (a: Anchor) => Anchor) {
   });
 }
 
-/** 프레젠테이션 모드에서도 쓰는 효과 (네온·텍스트 효과·반사·이동 경로·모핑 짝·3D 회전·3D 서식) */
-const PRESENTATION_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection", "motionPath", "morphKey", "tilt", "extrude"];
+/** 프레젠테이션 모드에서도 쓰는 효과 (네온·텍스트 효과·반사·이동 경로·모핑 짝·3D 회전·3D 서식·유리) */
+const PRESENTATION_EFFECTS: Effect["type"][] = ["neon", "gradientText", "textOutline", "textShadow", "reflection", "motionPath", "morphKey", "tilt", "extrude", "glass"];
 
 /**
  * 프레젠테이션 모드에서는 보이지 않는 프론트엔드 전용 설정이 이 개체에 들어 있는지 (있으면 서식 창에 안내를 띄운다).
@@ -437,6 +437,10 @@ function ShapeEffects({ els, frontend }: { els: Element[]; frontend: boolean }) 
         <ReflectionFields reflection={findEffect(els[0], "reflection")} />
       </Section>
 
+      <Section title="유리 (글래스)">
+        <GlassFields glass={findEffect(els[0], "glass")} />
+      </Section>
+
       <Section title="부드러운 가장자리">
         <RibbonNumber label="흐리게" value={first.blur} min={0} max={200} suffix="px" onCommit={(blur) => setStyles((s) => ({ ...s, blur }))} />
         <span className="bg-muted">개체 전체를 흐리게 합니다 (CSS blur).</span>
@@ -447,6 +451,25 @@ function ShapeEffects({ els, frontend }: { els: Element[]; frontend: boolean }) 
           <RibbonNumber label="흐리게" value={first.backdropBlur} min={0} max={200} suffix="px" onCommit={(backdropBlur) => setStyles((s) => ({ ...s, backdropBlur }))} />
           <span className="bg-muted">채우기가 반투명할 때 유리처럼 보입니다 (CSS backdrop-filter).</span>
         </Section>
+      )}
+    </>
+  );
+}
+
+const GLASS_DEFAULT: Omit<Extract<Effect, { type: "glass" }>, "type"> = { tint: "rgba(255,255,255,0.16)", blur: 24 };
+
+/** 유리 효과: 뒤 배경을 흐리게 비치는 반투명 카드 (런타임 .sf-fx-glass, 블러를 못 쓰는 환경은 진한 바탕색으로 대체) */
+function GlassFields({ glass }: { glass: Extract<Effect, { type: "glass" }> | undefined }) {
+  return (
+    <>
+      <Radio name="fmt-glass" label="유리 없음" checked={!glass} onChange={() => setEffect("glass", () => null)} />
+      <Radio name="fmt-glass" label="유리 효과" checked={!!glass} onChange={() => setEffect("glass", (cur) => cur ?? { type: "glass", ...GLASS_DEFAULT })} />
+      {glass && (
+        <>
+          <ColorAlpha label="바탕색" value={glass.tint} onCommit={(tint) => setEffect("glass", (cur) => (cur ? { ...cur, tint } : null))} />
+          <RibbonNumber label="흐리게" value={glass.blur} min={0} max={100} suffix="px" onCommit={(blur) => setEffect("glass", (cur) => (cur ? { ...cur, blur } : null))} />
+          <span className="bg-muted">도형 뒤의 배경이 흐리게 비칩니다. 채우기는 "채우기 없음"으로 두세요.</span>
+        </>
       )}
     </>
   );

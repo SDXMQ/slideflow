@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, FolderOpen, GitCompareArrows, X } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { diffPresentations, type SlideDiff } from "../editor/docTools.ts";
@@ -62,10 +63,10 @@ export function CompareDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  return (
-    <div className="ins-backdrop" onMouseDown={onClose}>
-      <div className="ins-modal cmp-dialog" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="ins-modal-head">
+  return createPortal(
+    <div className="ins-modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ins-modal cmp-dialog" role="dialog" aria-label="프레젠테이션 비교">
+        <div className="ins-modal-title">
           <span>
             <GitCompareArrows size={16} /> 프레젠테이션 비교
           </span>
@@ -121,6 +122,7 @@ export function CompareDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

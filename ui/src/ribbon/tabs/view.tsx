@@ -130,11 +130,14 @@ function ViewTab() {
         {paneList.length === 0 ? (
           <span className="placeholder">등록된 작업 창 없음</span>
         ) : (
-          <RibbonStack>
-            {paneList.map((p) => (
-              <RibbonButton key={p.id} icon={PanelRight} label={p.title} active={rightPane === p.id} onClick={() => toggleRightPane(p.id)} />
-            ))}
-          </RibbonStack>
+          // 한 열에 세 개까지만 들어가므로 열을 나눈다
+          Array.from({ length: Math.ceil(paneList.length / 3) }, (_, col) => (
+            <RibbonStack key={col}>
+              {paneList.slice(col * 3, col * 3 + 3).map((p) => (
+                <RibbonButton key={p.id} icon={PanelRight} label={p.title} active={rightPane === p.id} onClick={() => toggleRightPane(p.id)} />
+              ))}
+            </RibbonStack>
+          ))
         )}
       </RibbonGroup>
 

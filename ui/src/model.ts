@@ -625,7 +625,21 @@ export type Content =
   /** 확대/축소: 다른 슬라이드(구역)의 축소판. 쇼에서 누르면 확대해 가고 다 보면 돌아온다 */
   | ({ type: "zoom" } & ZoomContent)
   /** 카메오: 발표자 실시간 카메라 피드 */
-  | ({ type: "cameo" } & CameoContent);
+  | ({ type: "cameo" } & CameoContent)
+  /** 코드 블록: 사용자 HTML·CSS·JS 를 쇼·내보낸 HTML 에서 격리된 iframe 으로 실행 (편집 화면은 자리 표시) */
+  | ({ type: "code" } & CodeContent);
+
+/** 코드 블록 개체. js 는 module 스크립트로 돈다. libraries: editor/codeTemplates.ts CODE_LIBRARIES 의 id */
+export interface CodeContent {
+  html: string;
+  css: string;
+  js: string;
+  libraries?: string[];
+  /** 쇼에서 마우스·키를 코드가 받는다. false 면 누르면 슬라이드가 넘어간다 */
+  interactive: boolean;
+  /** 편집 화면 자리 표시에 보이는 이름 */
+  name?: string;
+}
 
 /** 발표자 카메라(카메오) 개체 */
 export interface CameoContent {

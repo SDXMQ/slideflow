@@ -163,18 +163,48 @@ button {
 }
 
 /* ---------- 리본 ---------- */
+.ribbon-wrap {
+  position: relative;
+  margin: 0 8px 6px;
+  flex: none;
+}
+.ribbon-more {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: var(--ribbon-bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ribbon-more:hover {
+  color: inherit;
+  background: var(--hover);
+}
+.ribbon-more.is-left {
+  left: 1px;
+  border-right: 1px solid var(--border);
+  border-radius: 8px 0 0 8px;
+}
+.ribbon-more.is-right {
+  right: 1px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 8px 8px 0;
+}
 .ribbon {
   display: flex;
   align-items: stretch;
   height: 104px;
-  margin: 0 8px 6px;
   padding: 4px 4px 0;
   background: var(--ribbon-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow-x: auto;
   overflow-y: hidden;
-  flex: none;
+  scrollbar-width: none;
   user-select: none;
 }
 .rb-group {

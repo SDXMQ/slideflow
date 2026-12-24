@@ -67,6 +67,8 @@ pub enum Content {
     Diagram(DiagramContent),
     Equation(EquationContent),
     Model3d(Model3dContent),
+    /// 코드 블록 (사용자 HTML·CSS·JS, 쇼에서 격리 실행)
+    Code(CodeContent),
     /// 프레임 (프론트엔드 모드 컨테이너, 오토 레이아웃)
     Frame(FrameContent),
     /// 확대/축소: 다른 슬라이드(또는 구역)의 축소판. 쇼에서 누르면 그 슬라이드로 확대해 넘어간다.

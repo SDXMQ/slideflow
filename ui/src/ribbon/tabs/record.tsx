@@ -4,7 +4,7 @@ import { batch } from "../../editor/actions.ts";
 import { captureScreenshot, insertCameo } from "../../editor/capture.ts";
 import { buildNarrationClearCommands, isNarrationElement } from "../../editor/captureUtils.ts";
 import { editor, useCurrentSlide, useEditor } from "../../editor/store.ts";
-import { openBackstage } from "../../shell/backstage.ts";
+import { openVideoExport } from "../../shell/backstage.ts";
 import { useShowRecord } from "../../slideshow/ShowRecorder.tsx";
 import { ScreenRecordDialog } from "../insert/ScreenRecordDialog.tsx";
 import { MenuHeader, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGroup } from "../components.tsx";
@@ -160,8 +160,8 @@ function RecordTab() {
           icon={FileVideo}
           label="비디오로 내보내기"
           disabled={!hasDoc}
-          title="프레젠테이션을 WebM 비디오 파일로 내보냅니다"
-          onClick={() => openBackstage("file", "export")}
+          title="프레젠테이션을 비디오 파일(MP4·WebM)로 내보냅니다"
+          onClick={() => openVideoExport("mp4")}
         />
         <RibbonButton
           size="large"
@@ -169,7 +169,7 @@ function RecordTab() {
           label="GIF로 내보내기"
           disabled={!hasDoc}
           title="슬라이드를 애니메이션 GIF로 내보냅니다"
-          onClick={() => openBackstage("file", "export")}
+          onClick={() => openVideoExport("gif")}
         />
         <span className="rb-hint" style={{ alignSelf: "center", padding: "0 6px" }}>
           <Film size={12} style={{ verticalAlign: "-2px" }} /> 시간 {timedCount}장 · 설명 {narrationCount}개
