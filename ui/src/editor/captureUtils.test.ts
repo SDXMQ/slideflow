@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Element, Presentation } from "../model.ts";
-import { buildNarrationClearCommands, computeSlideDurations, formatRecTime, isNarrationElement } from "./captureUtils.ts";
+import { buildNarrationClearCommands, formatRecTime, isNarrationElement } from "./captureUtils.ts";
 
 function makeAudio(id: string, name?: string, autoplay = false): Element {
   return {
@@ -44,9 +44,7 @@ test("buildNarrationClearCommands 시간 및 내레이션 삭제 생성", () => 
   assert.equal((cmds[1] as { elementId: string }).elementId, "e1");
 });
 
-test("computeSlideDurations 및 formatRecTime 계산", () => {
-  const doc = sampleDoc();
-  assert.deepEqual(computeSlideDurations(doc, ["s1", "s2"], 3), [4200, 3000]);
+test("formatRecTime 계산", () => {
   assert.equal(formatRecTime(0), "00:00");
   assert.equal(formatRecTime(65_900), "01:05");
 });

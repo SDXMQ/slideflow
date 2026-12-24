@@ -50,15 +50,36 @@ export async function renderSlideImages(ids: Id[], opts: RasterOptions, onProgre
   const htmls = hasBackend
     ? await Promise.all(ids.map((id) => api.renderSlide(id, true)))
     : ids.map((id) => st.slideHtml[id] ?? "");
-  const fonts = await fontCss(htmls);
-  const css = [st.runtimeCss, EDITOR_CSS, st.doc?.stylesheet?.trim() ? scopeStylesheet(st.doc.stylesheet) : "", fonts.css].join("\n");
+  const { css, fontsMissing } = await rasterCss(htmls, EDITOR_CSS);
   const blobs: Blob[] = [];
   onProgress?.(0, ids.length);
   for (let i = 0; i < htmls.length; i++) {
     blobs.push(await renderOne(htmls[i], css, w, h, opts));
     onProgress?.(i + 1, ids.length);
   }
-  return { blobs, fontsMissing: fonts.missing };
+  return { blobs, fontsMissing };
+}
+
+/** 그림 안에 넣을 CSS: 런타임 CSS + extra + 문서 스타일시트 + 글꼴 (htmls 에 쓰인 글자의 웹 글꼴만) */
+export async function rasterCss(htmls: string[], extra: string): Promise<{ css: string; fontsMissing: boolean }> {
+  const st = editor();
+  const fonts = await fontCss(htmls);
+  const css = [st.runtimeCss, extra, st.doc?.stylesheet?.trim() ? scopeStylesheet(st.doc.stylesheet) : "", fonts.css].join("\n");
+  return { css, fontsMissing: fonts.missing };
+}
+
+/** 직렬화한 XHTML 조각(스테이지 w×h)을 outW×outH 그림으로 읽는다 */
+export async function markupImage(markup: string, css: string, w: number, h: number, outW: number, outH: number): Promise<HTMLImageElement> {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">` +
+    `<foreignObject x="0" y="0" width="${w}" height="${h}">` +
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;margin:0">` +
+    `<style><![CDATA[${css.replace(/]]>/g, "]] >")}]]></style>${markup}</div></foreignObject></svg>`;
+  const img = new Image();
+  img.decoding = "sync";
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  await img.decode();
+  return img;
 }
 
 async function renderOne(html: string, css: string, w: number, h: number, opts: RasterOptions): Promise<Blob> {
@@ -81,16 +102,7 @@ async function renderOne(html: string, css: string, w: number, h: number, opts: 
   const scale = opts.width / w;
   const outW = Math.max(1, Math.round(w * scale));
   const outH = Math.max(1, Math.round(h * scale));
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${w} ${h}">` +
-    `<foreignObject x="0" y="0" width="${w}" height="${h}">` +
-    `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;margin:0">` +
-    `<style><![CDATA[${css.replace(/]]>/g, "]] >")}]]></style>${markup}</div></foreignObject></svg>`;
-
-  const img = new Image();
-  img.decoding = "sync";
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  await img.decode();
+  const img = await markupImage(markup, css, w, h, outW, outH);
 
   const canvas = document.createElement("canvas");
   canvas.width = outW;
