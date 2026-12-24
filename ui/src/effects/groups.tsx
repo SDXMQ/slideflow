@@ -8,6 +8,7 @@ import {
   Layers3,
   Link2,
   Move3d,
+  Palette,
   PenLine,
   Rotate3d,
   Route,
@@ -19,7 +20,7 @@ import { useState } from "react";
 import { useIsFrontend } from "../editor/mode.ts";
 import { editor, useCurrentSlide, useEditor, useSelectedElements } from "../editor/store.ts";
 import type { AmbientEffect, Easing, Element } from "../model.ts";
-import { MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonStack } from "../ribbon/components.tsx";
+import { ColorDropdown, MenuItem, MenuSeparator, RibbonButton, RibbonDropdown, RibbonGallery, RibbonGroup, RibbonNumber, RibbonStack } from "../ribbon/components.tsx";
 import { applyAmbientToAll, autoMatchMorph, findFx, setAmbient, setSelectionFx, setSlideTransitionKind, updateAmbient } from "./actions.ts";
 import { MOTION_PATH_PRESETS, reverseMotionPath } from "./motionPaths.ts";
 import {
@@ -93,6 +94,7 @@ export function ElementMotionGroup() {
   const first = sel[0];
   const cur = findFx(first, "motion");
   const none = sel.length === 0;
+  const theme = useEditor((s) => s.doc?.theme.colors);
   return (
     <RibbonGroup label="상시 모션">
       <RibbonGallery
@@ -115,13 +117,33 @@ export function ElementMotionGroup() {
         <RibbonNumber label="세기" value={Math.round((cur?.amount ?? 0.5) * 100)} min={0} max={100} step={10} suffix="%" disabled={!cur} onCommit={(v) => setSelectionFx("motion", (el) => withMotion(el, { amount: v / 100 }))} />
         <RibbonButton icon={Ban} label="모션 없음" disabled={!cur} title={none ? SOON : undefined} onClick={() => setSelectionFx("motion", () => null)} />
       </RibbonStack>
+      <RibbonStack>
+        <ColorDropdown
+          icon={Palette}
+          label="빛 색"
+          size="small"
+          color={cur?.color ?? GLOW_DEFAULT}
+          themeColors={theme}
+          allowNone
+          noneLabel="기본 색"
+          disabled={cur?.kind !== "glow"}
+          onPick={(c) => setSelectionFx("motion", (el) => withMotion(el, { color: c ?? undefined }))}
+        />
+      </RibbonStack>
     </RibbonGroup>
   );
 }
 
-function withMotion(el: Element, patch: { speed?: number; amount?: number }) {
+/** 빛 번짐 기본 색 (runtime/effects/motion.css 의 --sf-fx-color 기본값) */
+const GLOW_DEFAULT = "#78c8ff";
+
+function withMotion(el: Element, patch: { speed?: number; amount?: number; color?: string }) {
   const m = findFx(el, "motion");
-  return m ? { ...m, ...patch } : null;
+  if (!m) return null;
+  const next = { ...m, ...patch };
+  // color 를 비우면 키 자체를 지워 런타임 기본 색을 쓴다
+  if ("color" in patch && patch.color === undefined) delete next.color;
+  return next;
 }
 
 /** 텍스트 효과 (글자 쪼개기·타자기·해독·카운트업) + 선 그리기 */
@@ -152,7 +174,9 @@ export function TextEffectGroup() {
         }
       />
       <RibbonStack>
+        {/* 간격: 글자·단어 하나가 나오고 다음이 나오기까지 (0 = 길이에 맞춰 자동) */}
         <RibbonNumber label="길이" value={cur?.durationMs ?? 1200} min={100} max={10000} step={100} suffix="ms" disabled={!cur} onCommit={(v) => setSelectionFx("textEffect", (el) => { const t = findFx(el, "textEffect"); return t ? { ...t, durationMs: v } : null; })} />
+        <RibbonNumber label="간격" value={cur?.staggerMs ?? 0} min={0} max={2000} step={10} suffix="ms" disabled={!cur} onCommit={(v) => setSelectionFx("textEffect", (el) => { const t = findFx(el, "textEffect"); return t ? { ...t, staggerMs: v } : null; })} />
         <RibbonButton icon={Ban} label="효과 없음" disabled={!cur} onClick={() => setSelectionFx("textEffect", () => null)} />
         <RibbonButton
           icon={PenLine}
@@ -256,6 +280,17 @@ export function KeyframeGroup() {
             </>
           )}
         </RibbonDropdown>
+        <RibbonNumber
+          label="경로 길이"
+          value={Math.round((path?.durationMs ?? 2200) / 100) / 10}
+          min={0.1}
+          max={120}
+          step={0.1}
+          suffix="초"
+          width={52}
+          disabled={!path}
+          onCommit={(v) => setSelectionFx("motionPath", (el) => { const p = findFx(el, "motionPath"); return p ? { ...p, durationMs: Math.round(v * 1000) } : null; })}
+        />
         <RibbonButton icon={Trash2} label="경로 지우기" disabled={!path} onClick={() => setSelectionFx("motionPath", () => null)} />
       </RibbonStack>
     </RibbonGroup>
@@ -269,6 +304,7 @@ export function ThreeDGroup() {
   const first = sel[0];
   const tilt = findFx(first, "tilt");
   const extrude = findFx(first, "extrude");
+  const theme = useEditor((s) => s.doc?.theme.colors);
   return (
     <RibbonGroup label="3D">
       <RibbonGallery
@@ -294,6 +330,39 @@ export function ThreeDGroup() {
           disabled={!extrude}
           active={!!extrude?.spin}
           onClick={() => setSelectionFx("extrude", (el) => { const x = findFx(el, "extrude"); return x ? { ...x, spin: !x.spin } : null; })}
+        />
+      </RibbonStack>
+      <RibbonStack>
+        <RibbonNumber
+          label="기울기"
+          value={tilt?.maxDeg ?? 14}
+          min={1}
+          max={45}
+          step={1}
+          suffix="°"
+          width={48}
+          disabled={!tilt}
+          onCommit={(v) => setSelectionFx("tilt", (el) => (findFx(el, "tilt") ? { type: "tilt", maxDeg: v } : null))}
+        />
+        <RibbonNumber
+          label="깊이"
+          value={extrude?.depth ?? 8}
+          min={1}
+          max={40}
+          step={1}
+          suffix="px"
+          width={48}
+          disabled={!extrude}
+          onCommit={(v) => setSelectionFx("extrude", (el) => { const x = findFx(el, "extrude"); return x ? { ...x, depth: v } : null; })}
+        />
+        <ColorDropdown
+          icon={Palette}
+          label="입체 색"
+          size="small"
+          color={extrude?.color ?? "#3730a3"}
+          themeColors={theme}
+          disabled={!extrude}
+          onPick={(c) => c && setSelectionFx("extrude", (el) => { const x = findFx(el, "extrude"); return x ? { ...x, color: c } : null; })}
         />
       </RibbonStack>
     </RibbonGroup>
