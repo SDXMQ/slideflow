@@ -1,4 +1,5 @@
 pub mod chart;
+pub mod code;
 pub mod diagram;
 pub mod effects;
 pub mod gif;

@@ -1801,6 +1801,7 @@
     this.destroy = function () {
       if (self.tools) self.tools.destroy();
       stopCameoStreams(root);
+      stopCode(root);
       finishTransition();
       stopRunning();
       stopLoops();
@@ -1841,6 +1842,21 @@
           default: return;
         }
         e.preventDefault();
+      });
+    }
+
+    // 코드 블록 iframe 안에서 누른 넘김 키 (코드가 preventDefault 하지 않은 것만 온다)
+    if (opts.keyboard) {
+      listen(global, 'message', function (e) {
+        var k = e.data && typeof e.data === 'object' ? e.data.sfCodeKey : null;
+        if (typeof k !== 'string' || k.length > 12) return;
+        var frames = root.querySelectorAll('.sf-code-frame');
+        for (var i = 0; i < frames.length; i++) {
+          if (frames[i].contentWindow === e.source) {
+            root.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+            return;
+          }
+        }
       });
     }
 
@@ -2158,6 +2174,50 @@
       });
     });
   }
+  /* ── 코드 블록 (Content::Code): 보이는 슬라이드에서만 iframe 으로 실행, 떠나면 없앤다 ── */
+  // sandbox 에 allow-same-origin 이 없어 코드는 불투명 출처에서 돈다 (덱·부모 창에 손댈 수 없음).
+  // 앱은 웹뷰 CSP 가 srcdoc 스크립트를 막으므로 window.SlideFlowCodeUrl(요소 id) 로 문서 URL 을 준다.
+  function codeFrameFor(box) {
+    var f = global.document.createElement('iframe');
+    f.className = 'sf-code-frame';
+    f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
+    f.setAttribute('allow', 'autoplay; fullscreen');
+    var name = box.querySelector('.sf-code-name');
+    f.setAttribute('title', name ? name.textContent : 'code');
+    var el = box.closest ? box.closest('[data-el-id]') : null;
+    var urlFn = global.SlideFlowCodeUrl;
+    if (typeof urlFn === 'function' && el) f.src = urlFn(el.getAttribute('data-el-id'));
+    else f.srcdoc = box.getAttribute('data-sf-code') || '';
+    return f;
+  }
+  function syncCode(root) {
+    if (!root || !root.querySelectorAll) return;
+    toArray(root.querySelectorAll('.sf-code-box[data-sf-code]')).forEach(function (box) {
+      var slide = box.closest ? box.closest('.sf-slide') : null;
+      // sf:slidechange 는 덱 인스턴스만 보내므로 편집 캔버스에서는 불리지 않는다
+      var on = !!slide && slide.classList.contains('sf-current');
+      var frame = box.querySelector('.sf-code-frame');
+      if (on && !frame) {
+        box.appendChild(codeFrameFor(box));
+        box.classList.add('sf-code-live');
+      } else if (!on && frame) {
+        box.removeChild(frame);
+        box.classList.remove('sf-code-live');
+      }
+    });
+  }
+  function stopCode(root) {
+    if (!root || !root.querySelectorAll) return;
+    toArray(root.querySelectorAll('.sf-code-frame')).forEach(function (f) {
+      if (f.parentNode) {
+        f.parentNode.classList.remove('sf-code-live');
+        f.parentNode.removeChild(f);
+      }
+    });
+  }
+  function syncCodeOnSlide(e) {
+    syncCode(e.target);
+  }
   function stopCameoStreams(root) {
     if (!root || !root.querySelectorAll) return;
     toArray(root.querySelectorAll('.sf-cameo-box')).forEach(function (box) {
@@ -2216,6 +2276,7 @@
   if (global.document) {
     global.document.addEventListener('sf:slidechange', syncMedia);
     global.document.addEventListener('sf:slidechange', syncCameoOnSlide);
+    global.document.addEventListener('sf:slidechange', syncCodeOnSlide);
     if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', fillAutoDates);
     else fillAutoDates();
   }
