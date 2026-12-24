@@ -46,7 +46,16 @@ let dom = "";
 try {
   dom = execFileSync(
     browser,
-    ["--headless=new", "--no-sandbox", "--disable-gpu", "--dump-dom", "--virtual-time-budget=5000", url],
+    [
+      "--headless=new",
+      "--no-sandbox",
+      "--disable-gpu",
+      // CI 의 Windows Server 는 애니메이션 효과가 꺼져 있어 동작 줄이기로 잡힌다. 재생 순서를 검사하려면 끈 상태여야 한다.
+      "--force-prefers-no-reduced-motion",
+      "--dump-dom",
+      "--virtual-time-budget=5000",
+      url,
+    ],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   );
 } catch (err) {
